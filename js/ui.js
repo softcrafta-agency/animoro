@@ -42,6 +42,10 @@ export function createArticleCard(id, post) {
   const authorName = rawAuthorName
     ? escapeHtml(rawAuthorName)
     : '';
+  const authorSlug = typeof post.authorSlug === 'string' &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+    ? post.authorSlug
+    : '';
   const authorInitial = rawAuthorName ? escapeHtml(rawAuthorName[0].toUpperCase()) : '';
   const publishedAt = post.publishedAt;
   const imageUrl = escapeHtml(getSafeImageUrl(
@@ -62,7 +66,9 @@ export function createArticleCard(id, post) {
       <p class="card-excerpt">${excerpt}</p>
       <div class="card-footer">
         <div class="author-info">
-          ${authorName ? `<div class="author-avatar">${authorInitial}</div><span>${authorName}</span>` : ''}
+          ${authorName ? `<div class="author-avatar">${authorInitial}</div><span>Author: ${authorSlug
+    ? `<a href="/author/${encodeURIComponent(authorSlug)}">${authorName}</a>`
+    : authorName}</span>` : ''}
         </div>
         <a href="${articlePath}" style="color: var(--accent-crimson); font-weight: 600; display: flex; align-items: center; gap: 4px;">
           Read
@@ -222,11 +228,10 @@ export function setupMobileNav() {
     { href: '/anime-list', label: 'Anime List', key: 'anime' },
     { href: '/manhwa', label: 'Comics & Webcomics', key: 'manhwa' },
     { href: '/upcoming-anime', label: 'Upcoming Anime', key: 'upcoming' },
-    { href: '/category.html?category=Anime%20News', label: 'Anime News', key: 'news' },
     { href: '/blogs.html', label: 'Articles', key: 'articles' },
-    { href: '/search.html', label: 'Search', key: 'search' },
     { href: '/my-list.html', label: 'My List', key: 'my-list' },
     { href: '/anime-calendar.html', label: 'Anime Airing Today', key: 'calendar' },
+    { href: '/search.html', label: 'Search', key: 'search' },
   ];
   const pathname = window.location.pathname;
   const fallbackActiveKey = pathname === '/'
@@ -235,11 +240,9 @@ export function setupMobileNav() {
       ? 'anime'
       : pathname.startsWith('/upcoming-anime')
         ? 'upcoming'
-        : pathname === '/category.html' && new URLSearchParams(window.location.search).get('category') === 'Anime News'
-          ? 'news'
-          : pathname === '/blogs.html' || pathname.startsWith('/blog/') ||
+        : pathname === '/blogs.html' || pathname.startsWith('/blog/') ||
             pathname.startsWith('/blog.html/') ||
-            pathname === '/category.html'
+            pathname === '/category.html' || pathname.startsWith('/author/')
           ? 'articles'
           : pathname === '/search.html'
             ? 'search'

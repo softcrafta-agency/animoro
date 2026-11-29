@@ -21,7 +21,7 @@ test('sitemap requests do not generate or persist missing slugs', async () => {
   const records = {
     posts: [
       { id: 'missing-post-slug', title: 'Post without stored slug', status: 'published' },
-      { id: 'valid-post', title: 'Valid post', slug: 'valid-post', status: 'published' },
+      { id: 'valid-post', title: 'Valid post', slug: 'valid-post', status: 'published', authorId: 'writer-1' },
     ],
     anime: [
       { id: 'missing-anime-slug', title: 'Anime without stored slug', visibility: 'published' },
@@ -31,6 +31,9 @@ test('sitemap requests do not generate or persist missing slugs', async () => {
       { id: 'missing-upcoming-slug', title: 'Upcoming without stored slug', status: 'published' },
       { id: 'valid-upcoming', title: 'Valid upcoming', slug: 'valid-upcoming', status: 'published' },
     ],
+    authors: [
+      { id: 'writer-1', name: 'Shoaib', slug: 'shoaib', updatedAt: new Date('2026-10-25T00:00:00Z') },
+    ],
   };
   const firestore = {
     collection(name) {
@@ -38,7 +41,7 @@ test('sitemap requests do not generate or persist missing slugs', async () => {
         where() { return this; },
         async get() {
           return {
-            docs: records[name].map(record => ({
+            docs: (records[name] || []).map(record => ({
               id: record.id,
               data: () => record,
             })),
@@ -61,6 +64,7 @@ test('sitemap requests do not generate or persist missing slugs', async () => {
   assert.doesNotMatch(response.body, /blog\.html\//);
   assert.match(response.body, /\/anime\/valid-anime/);
   assert.match(response.body, /\/upcoming-anime\/valid-upcoming/);
+  assert.match(response.body, /\/author\/shoaib/);
   assert.doesNotMatch(response.body, /post-without-stored-slug|anime-without-stored-slug|upcoming-without-stored-slug/);
 });
 
@@ -115,6 +119,36 @@ test('sitemap data retrieval includes public anime and upcoming collections with
   await handler({ method: 'GET' }, response);
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(collections.sort(), ['anime', 'posts', 'upcomingAnime']);
+  assert.deepEqual(collections.sort(), ['anime', 'authors', 'posts', 'upcomingAnime']);
   assert.match(response.body, /https:\/\/www\.animoro\.in/);
+});
+
+test('author profiles enter the sitemap only when linked to a published article', async () => {
+  const records = {
+    posts: [
+      { id: 'published-post', slug: 'published-post', status: 'published', authorId: 'writer-1' },
+    ],
+    authors: [
+      { id: 'writer-1', name: 'Amit', slug: 'amit' },
+      { id: 'writer-2', name: 'Hidden', slug: 'hidden-author' },
+    ],
+  };
+  const firestore = {
+    collection(name) {
+      return {
+        where() { return this; },
+        async get() {
+          return { docs: (records[name] || []).map(record => ({ id: record.id, data: () => record })) };
+        },
+      };
+    },
+  };
+  const handler = createSitemapHandler({ getServices: () => ({ firestore }) });
+  const response = createResponse();
+
+  await handler({ method: 'GET' }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /https:\/\/www\.animoro\.in\/author\/amit/);
+  assert.doesNotMatch(response.body, /\/author\/hidden-author/);
 });

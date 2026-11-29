@@ -34,6 +34,7 @@ import {
 import { getArticleSeo } from './article-seo.js';
 import { setupEditorSeoCopilot } from './article-editor-seo-copilot.js';
 import { linkDraftRecommendations } from './seo-copilot-client.js';
+import { getAuthors, getDefaultAuthorId } from './admin-authors.js';
 
 let currentAdminUser = null;
 let editingPostId = null;
@@ -51,6 +52,10 @@ let lastSelectedAnimeTitle = '';
 let lastAutoAnimeSlug = '';
 let animeSlugWasManuallyEdited = false;
 let originalAuthorName = '';
+let originalAuthorId = '';
+let originalAuthorSlug = '';
+let articleAuthors = [];
+let authorLoadError = false;
 let uploadedCoverUrl = '';
 let currentUploadedCoverData = null;
 let currentCoverMode = 'upload';
@@ -1031,6 +1036,7 @@ export async function initAdminEditor() {
   requireAdminAuth(async (user) => {
     currentAdminUser = user;
     setupFormControls();
+    await loadArticleAuthors();
     await loadArticleCategories();
 
     const params = new URLSearchParams(window.location.search);
@@ -1041,17 +1047,43 @@ export async function initAdminEditor() {
       document.getElementById('publishSubmitBtn').textContent = 'Save Changes';
       await loadPostForEditing(id);
     } else {
-      // Set default author name
-      const authorInput = document.getElementById('postAuthor');
-      if (authorInput && user) {
-        authorInput.value = user.displayName || user.email.split('@')[0];
-      }
       editorInitialSnapshot = getEditorSnapshot();
       restoreEditorAutosave();
     }
     updateEditorStatistics();
     setupEditorSeoCopilot();
   });
+}
+
+async function loadArticleAuthors() {
+  const select = document.getElementById('postAuthor');
+  const status = document.getElementById('postAuthorStatus');
+  if (!select) return;
+  select.disabled = true;
+  try {
+    articleAuthors = await getAuthors();
+    select.replaceChildren(new Option('Select an author…', ''));
+    articleAuthors.forEach(author => select.add(new Option(author.name, author.id)));
+    if (!new URLSearchParams(window.location.search).has('id')) {
+      const defaultAuthorId = await getDefaultAuthorId();
+      if (articleAuthors.some(author => author.id === defaultAuthorId)) {
+        select.value = defaultAuthorId;
+      }
+    }
+    if (status) {
+      status.textContent = articleAuthors.length
+        ? `${articleAuthors.length} author${articleAuthors.length === 1 ? '' : 's'} available.`
+        : 'No authors exist yet. Add one in Authors Management before creating an article.';
+    }
+    authorLoadError = false;
+  } catch (error) {
+    authorLoadError = true;
+    articleAuthors = [];
+    if (status) status.textContent = `Could not load authors: ${error.message}`;
+    handleFirestoreError(error, 'list', 'authors');
+  } finally {
+    select.disabled = false;
+  }
 }
 
 function setupFormControls() {
@@ -2541,8 +2573,23 @@ async function loadPostForEditing(postId) {
     document.getElementById('postSeoDescription').value = post.seoDescription || '';
     document.getElementById('postSearchIntent').value =
       isValidSearchIntent(post.searchIntent) ? post.searchIntent : 'informational';
-    document.getElementById('postAuthor').value = post.authorName || '';
     originalAuthorName = typeof post.authorName === 'string' ? post.authorName : '';
+    originalAuthorId = typeof post.authorId === 'string' ? post.authorId : '';
+    originalAuthorSlug = typeof post.authorSlug === 'string' ? post.authorSlug : '';
+    const authorSelect = document.getElementById('postAuthor');
+    let existingAuthor = articleAuthors.find(author =>
+      author.id === originalAuthorId ||
+      (originalAuthorSlug && author.slug === originalAuthorSlug && author.name === originalAuthorName)
+    );
+    if (existingAuthor) {
+      authorSelect.value = existingAuthor.id;
+    } else if (originalAuthorName) {
+      const legacyOption = new Option(`Existing attribution: ${originalAuthorName}`, 'legacy-existing');
+      authorSelect.add(legacyOption);
+      authorSelect.value = 'legacy-existing';
+    } else {
+      authorSelect.value = '';
+    }
     document.getElementById('postStatus').value = post.status || 'draft';
     document.getElementById('postFeatured').checked = !!post.featured;
     document.getElementById('postFeaturedOrder').value = post.featuredOrder ?? 1;
@@ -2652,10 +2699,12 @@ async function submitArticle(e) {
   let seoTitle = document.getElementById('postSeoTitle').value.trim();
   let seoDescription = document.getElementById('postSeoDescription').value.trim();
   const searchIntent = document.getElementById('postSearchIntent')?.value || '';
-  const authorName = document.getElementById('postAuthor').value.trim() ||
-    originalAuthorName ||
-    currentUser.displayName ||
-    'Animoro Editor';
+  const authorSelection = document.getElementById('postAuthor').value;
+  const selectedAuthor = articleAuthors.find(author => author.id === authorSelection);
+  const preservingLegacyAuthor = editingPostId &&
+    authorSelection === 'legacy-existing' &&
+    Boolean(originalAuthorName);
+  const authorName = selectedAuthor?.name || (preservingLegacyAuthor ? originalAuthorName : '');
   const status = document.getElementById('postStatus').value;
   const featured = document.getElementById('postFeatured').checked;
   const featuredOrderValue = document.getElementById('postFeaturedOrder').value;
@@ -2693,6 +2742,12 @@ async function submitArticle(e) {
     originalPostCategories
   )) {
     showFeedback(feedbackEl, "Choose at least one registered article category.", "error");
+    return;
+  }
+  if ((!selectedAuthor && !preservingLegacyAuthor) || (authorLoadError && !preservingLegacyAuthor)) {
+    showFeedback(feedbackEl, authorLoadError
+      ? 'Authors could not be loaded. Refresh the editor before choosing an author.'
+      : 'Select an author from Authors Management before saving this article.', "error");
     return;
   }
   if (authorName.length > 100) {
@@ -2847,7 +2902,9 @@ async function submitArticle(e) {
     searchIntent,
     tags: normalizeArticleTags(postTags),
     authorName,
-    authorId: currentUser.uid,
+    authorId: selectedAuthor?.id || originalAuthorId || currentUser.uid,
+    authorSlug: selectedAuthor?.slug || originalAuthorSlug || '',
+    authorUid: currentUser.uid,
     authorEmail: currentUser.email || '',
     status,
     featured,

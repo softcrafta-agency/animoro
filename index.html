@@ -72,10 +72,11 @@
 
       <nav class="main-nav" aria-label="Main Navigation">
         <a href="/" class="nav-link active" aria-current="page">Home</a>
+        <a href="/search.html" class="nav-link">Discover</a>
         <a href="/anime-list" class="nav-link">Anime List</a>
+        <a href="/anime-list?genre=Romance" class="nav-link">Genres</a>
         <a href="/manhwa" class="nav-link">Comics &amp; Webcomics</a>
         <a href="/upcoming-anime" class="nav-link">Upcoming Anime</a>
-        <a href="/category.html?category=Anime%20News" class="nav-link">Anime News</a>
         <a href="/blogs.html" class="nav-link">Articles</a>
         <a href="/my-list.html" class="nav-link">My List</a>
         <a href="/anime-calendar.html" class="nav-link">Anime Airing Today</a>
@@ -103,10 +104,11 @@
     </div>
     <nav class="mobile-nav-links">
       <a href="/" class="active" aria-current="page">Home</a>
+      <a href="/search.html">Discover</a>
       <a href="/anime-list">Anime List</a>
+      <a href="/anime-list?genre=Romance">Genres</a>
       <a href="/manhwa">Comics &amp; Webcomics</a>
       <a href="/upcoming-anime">Upcoming Anime</a>
-      <a href="/category.html?category=Anime%20News">Anime News</a>
       <a href="/blogs.html">Articles</a>
       <a href="/my-list.html">My List</a>
       <a href="/search.html">Search</a>
@@ -116,10 +118,81 @@
 
   <!-- Main Content -->
   <main id="main-content" class="home-page">
+    <section class="home-discovery-search" aria-labelledby="homeDiscoveryHeading">
+      <div class="container">
+        <div class="home-discovery-search-panel">
+          <p class="eyebrow">Anime discovery</p>
+          <h2 id="homeDiscoveryHeading">Find your next obsession</h2>
+          <form id="homeDiscoveryForm" role="search" action="/search.html">
+            <label class="visually-hidden" for="homeDiscoveryInput">Search anime</label>
+            <input id="homeDiscoveryInput" name="q" type="search" placeholder="Search a title or describe a vibe..." autocomplete="off" />
+            <button type="submit">Explore</button>
+          </form>
+          <div class="home-vibe-links" aria-label="Popular discovery searches">
+            <a href="/search.html?q=overpowered%20main%20character">Overpowered</a>
+            <a href="/search.html?q=dark%20fantasy">Dark fantasy</a>
+            <a href="/search.html?q=best%20revenge%20anime">Revenge</a>
+            <a href="/search.html?q=psychological%20anime">Psychological</a>
+            <a href="/search.html?q=hidden%20gem%20anime">Hidden gems</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-padded home-anime-section" aria-labelledby="homePopularAnimeHeading">
+      <div class="container">
+        <div class="section-header">
+          <div><p class="eyebrow">Community favorites</p><h2 class="section-title" id="homePopularAnimeHeading">Popular anime</h2></div>
+          <a href="/anime-list" class="btn-outline">Explore all &rarr;</a>
+        </div>
+        <div class="articles-grid anime-card-grid" id="homePopularAnimeContainer" aria-live="polite">
+          <div class="home-loading-state" role="status" aria-label="Loading popular anime"><span class="home-loading-line"></span><span class="home-loading-line"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-padded home-anime-section" aria-labelledby="homeSeasonalAnimeHeading">
+      <div class="container">
+        <div class="section-header">
+          <div><p class="eyebrow">Fresh this season</p><h2 class="section-title" id="homeSeasonalAnimeHeading">Seasonal anime</h2></div>
+          <a href="/anime-list?status=airing" class="btn-outline">View airing &rarr;</a>
+        </div>
+        <div class="articles-grid anime-card-grid" id="homeSeasonalAnimeContainer" aria-live="polite">
+          <div class="home-loading-state" role="status" aria-label="Loading seasonal anime"><span class="home-loading-line"></span><span class="home-loading-line"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-padded home-anime-section" aria-labelledby="homeUpcomingAnimeHeading">
+      <div class="container">
+        <div class="section-header">
+          <div><p class="eyebrow">Coming soon</p><h2 class="section-title" id="homeUpcomingAnimeHeading">Upcoming anime</h2></div>
+          <a href="/upcoming-anime" class="btn-outline">View calendar &rarr;</a>
+        </div>
+        <div class="articles-grid anime-card-grid" id="homeUpcomingAnimeContainer" aria-live="polite">
+          <div class="home-loading-state" role="status" aria-label="Loading upcoming anime"><span class="home-loading-line"></span><span class="home-loading-line"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-padded home-genre-section" aria-labelledby="homeGenreHeading">
+      <div class="container">
+        <div class="section-header"><div><p class="eyebrow">Browse by mood</p><h2 class="section-title" id="homeGenreHeading">Discover by genre</h2></div></div>
+        <div class="home-genre-grid">
+          <a href="/anime-list?genre=Action">Action</a>
+          <a href="/anime-list?genre=Romance">Romance</a>
+          <a href="/anime-list?genre=Fantasy">Fantasy</a>
+          <a href="/anime-list?genre=Psychological">Psychological</a>
+          <a href="/anime-list?genre=Slice%20of%20Life">Slice of Life</a>
+          <a href="/anime-list?genre=Horror">Horror</a>
+        </div>
+      </div>
+    </section>
+
     <!-- Hero Slider Section -->
     <section class="hero-section" aria-labelledby="featuredStoriesHeading">
       <div class="container">
-        <h1 class="section-title home-page-title">Anime News, Reviews &amp; Guides</h1>
+        <h1 class="section-title home-page-title">Anime Stories, Reviews &amp; Guides</h1>
         <h2 class="sr-only" id="featuredStoriesHeading">Featured Stories</h2>
         <div class="hero-slider-container" id="heroSliderContainer">
           <!-- Populated by js/home.js from Firestore -->
@@ -130,37 +203,50 @@
           </div>
         </div>
       </div>
-    </section>
-
-    <!-- Latest Articles -->
-    <section class="section-padded">
-      <div class="container home-layout-grid">
-        <div class="latest-articles-column">
-          <div class="section-header">
-            <div>
-              <h2 class="section-title">Latest Articles</h2>
-              <p class="section-subtitle">Fresh stories, watch guides, reviews, and analysis.</p>
-            </div>
-            <a href="blogs.html" class="btn-outline">Browse All &rarr;</a>
-          </div>
-
-          <div class="articles-grid" id="latestArticlesContainer">
-            <!-- Populated by js/home.js from Cloud Firestore -->
-            <div class="home-loading-state" role="status" aria-label="Loading latest articles">
-              <span class="home-loading-line"></span>
-              <span class="home-loading-line"></span>
-              <span class="home-loading-line"></span>
-            </div>
-          </div>
-
-          <div class="home-load-more">
-            <button class="btn-outline" id="loadMoreArticlesBtn" style="display: none;">
-              Load More Stories
-            </button>
-          </div>
-        </div>
+      <div class="section-header home-section-heading">
+        <div><h2 class="section-title">Featured Articles</h2><p class="section-subtitle">Editor-selected stories from across Animoro.</p></div>
+        <a href="/blogs.html" class="btn-outline">View All &rarr;</a>
       </div>
     </section>
+
+    <div class="home-category-sections" id="homeCategorySections">
+      <section class="section-padded home-article-section" id="homeNewsSection" aria-labelledby="homeNewsHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeNewsHeading">Latest Anime News</h2><p class="section-subtitle">The newest announcements and updates.</p></div><a href="/category.html?category=Anime%20News" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="homeNewsArticles"></div>
+        </div>
+      </section>
+      <section class="section-padded home-article-section" id="homeRecommendationsSection" aria-labelledby="homeRecommendationsHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeRecommendationsHeading">Anime Recommendations</h2><p class="section-subtitle">Discover your next favorite series.</p></div><a href="/category.html?category=Recommendations" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="homeRecommendationsArticles"></div>
+        </div>
+      </section>
+      <section class="section-padded home-article-section" id="homeGuidesSection" aria-labelledby="homeGuidesHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeGuidesHeading">Anime Guides</h2><p class="section-subtitle">Watch orders, story explainers, and character guides.</p></div><a href="/category.html?category=Guides" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="homeGuidesArticles"></div>
+        </div>
+      </section>
+      <section class="section-padded home-article-section" id="homeRankingsSection" aria-labelledby="homeRankingsHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeRankingsHeading">Anime Rankings</h2><p class="section-subtitle">Lists and rankings from across anime.</p></div><a href="/category.html?category=Rankings" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="homeRankingsArticles"></div>
+        </div>
+      </section>
+      <section class="section-padded home-article-section" id="homeRomanceSection" aria-labelledby="homeRomanceHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeRomanceHeading">Romance Anime</h2><p class="section-subtitle">Romance stories and recommendations.</p></div><a href="/category.html?category=Romance%20Anime" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="homeRomanceArticles"></div>
+        </div>
+      </section>
+      <section class="section-padded home-article-section" id="homeLatestSection" aria-labelledby="homeLatestHeading" hidden>
+        <div class="container">
+          <div class="section-header"><div><h2 class="section-title" id="homeLatestHeading">Latest Articles</h2><p class="section-subtitle">Recent stories from every category.</p></div><a href="/blogs.html" class="btn-outline">View All &rarr;</a></div>
+          <div class="articles-grid" id="latestArticlesContainer"></div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Site Footer -->

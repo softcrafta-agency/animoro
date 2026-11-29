@@ -43,7 +43,8 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /"dateModified":"2026-10-03T10:00:00\.000Z"/);
   assert.match(html, /Published <time datetime="2026-10-01T10:00:00\.000Z">Oct 1, 2026<\/time>/);
   assert.match(html, /Updated <time datetime="2026-10-03T10:00:00\.000Z">Oct 3, 2026<\/time>/);
-  assert.match(html, /Published by <a href="\/about\.html" class="article-author-name">Animoro<\/a>/);
+  assert.match(html, /Written by <span class="article-author-name">Editor One<\/span>/);
+  assert.match(html, /<section class="article-author-profile" aria-labelledby="articleAuthorHeading">/);
 });
 
 test('links Animoro article bylines to the Organization entity', () => {
@@ -75,9 +76,33 @@ test('does not display missing author, category, or publication metadata', () =>
   assert.doesNotMatch(html, /"author":\{"@type":"Person"/);
   assert.doesNotMatch(html, /"datePublished":/);
   assert.doesNotMatch(html, />Updated <time/);
-  assert.match(html, /Published by <a href="\/about\.html" class="article-author-name">Animoro<\/a>/);
+  assert.doesNotMatch(html, /article-author-profile|Written by|Published by/);
   assert.match(html, /<title>Article Without Display Metadata — Animoro<\/title>/);
   assert.match(html, /<meta name="description" content="Body text\." \/>/);
+});
+
+test('links managed article authors to their profile and includes profile details in Person schema', () => {
+  const html = renderArticleDocument(template, {
+    id: 'article-with-managed-author',
+    title: 'Amit Guide',
+    slug: 'amit-guide',
+    authorName: 'Amit',
+    authorSlug: 'amit',
+    authorProfileImage: 'https://images.example.test/amit.webp',
+    authorBio: 'Anime writer and guide contributor.',
+    authorRole: 'Anime Writer',
+    authorSocialUrl: 'https://social.example.test/amit',
+    content: '<p>Article body.</p>',
+  });
+  const schema = JSON.parse(html.match(/<script id="articleJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+
+  assert.match(html, /href="\/author\/amit" class="article-author-name">Amit<\/a>/);
+  assert.match(html, /href="\/author\/amit">Amit<\/a>/);
+  assert.match(html, /Anime writer and guide contributor\./);
+  assert.equal(schema.author['@type'], 'Person');
+  assert.equal(schema.author.url, 'https://www.animoro.in/author/amit');
+  assert.equal(schema.author.jobTitle, 'Anime Writer');
+  assert.deepEqual(schema.author.sameAs, ['https://social.example.test/amit']);
 });
 
 test('renders all assigned categories and retains the legacy primary category', () => {

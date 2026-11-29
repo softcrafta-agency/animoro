@@ -124,6 +124,16 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
   const authorName = typeof post.authorName === 'string' && post.authorName.trim()
     ? post.authorName.trim()
     : '';
+  const authorSlug = typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+    ? post.authorSlug
+    : '';
+  const authorProfileUrl = authorSlug
+    ? new URL(`/author/${encodeURIComponent(authorSlug)}`, SITE_ORIGIN).toString()
+    : '';
+  const authorImage = getSafeImageUrl(post.authorProfileImage);
+  const authorRole = typeof post.authorRole === 'string' ? post.authorRole.trim() : '';
+  const authorBio = typeof post.authorBio === 'string' ? post.authorBio.trim() : '';
+  const authorSocialUrl = getSafeImageUrl(post.authorSocialUrl);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -146,7 +156,15 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
     ...(authorName ? {
       author: authorName.toLowerCase() === 'animoro'
         ? { '@id': `${SITE_ORIGIN}/#organization` }
-        : { '@type': 'Person', name: authorName },
+        : {
+          '@type': 'Person',
+          name: authorName,
+          ...(authorProfileUrl ? { '@id': `${authorProfileUrl}#person`, url: authorProfileUrl } : {}),
+          ...(authorImage ? { image: authorImage } : {}),
+          ...(authorRole ? { jobTitle: authorRole } : {}),
+          ...(authorBio ? { description: authorBio } : {}),
+          ...(authorSocialUrl ? { sameAs: [authorSocialUrl] } : {}),
+        },
     } : {}),
     ...(image ? { image: [image] } : {}),
     ...(datePublished ? { datePublished } : {}),
@@ -299,6 +317,9 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
   const authorName = typeof post.authorName === 'string' && post.authorName.trim()
     ? post.authorName.trim()
     : '';
+  const authorSlug = typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+    ? post.authorSlug
+    : '';
   const coverImage = getSafeCoverSource(post.coverImage);
   const articleContent = sanitizeArticleContent(post.content, title);
   const readingTime = getReadingTime(articleContent);
@@ -328,8 +349,9 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
           <div class="article-author-details">
             ${authorName ? `
             <div class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</div>
-            <span class="article-author-name">${escapeHtml(authorName)}</span>` : ''}
-            <span>Published by <a href="/about.html" class="article-author-name">Animoro</a></span>
+            <span>Written by ${authorSlug
+    ? `<a href="/author/${encodeURIComponent(authorSlug)}" class="article-author-name">${escapeHtml(authorName)}</a>`
+    : `<span class="article-author-name">${escapeHtml(authorName)}</span>`}</span>` : ''}
           </div>
           <span class="article-reading-time">${readingTime} min read</span>
         </div>
@@ -356,7 +378,33 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
         </div>
       </div>
     </div>
+    ${renderAuthorInformation(post)}
     ${relatedHtml}`;
+}
+
+function renderAuthorInformation(post) {
+  const name = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  if (!name) return '';
+  const slug = typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+    ? post.authorSlug
+    : '';
+  const image = getSafeImageUrl(post.authorProfileImage);
+  const role = typeof post.authorRole === 'string' ? post.authorRole.trim() : '';
+  const bio = typeof post.authorBio === 'string' ? post.authorBio.trim() : '';
+  const socialUrl = getSafeImageUrl(post.authorSocialUrl);
+
+  return `<section class="article-author-profile" aria-labelledby="articleAuthorHeading">
+    <h2 id="articleAuthorHeading">Written by</h2>
+    ${image ? `<img class="article-author-profile-image" src="${escapeHtml(image)}" alt="${escapeHtml(name)}" width="96" height="96" loading="lazy" decoding="async" />` : ''}
+    <div class="article-author-profile-copy">
+      <h3>${slug
+    ? `<a href="/author/${encodeURIComponent(slug)}">${escapeHtml(name)}</a>`
+    : escapeHtml(name)}</h3>
+      ${role ? `<p class="article-author-role">${escapeHtml(role)}</p>` : ''}
+      ${bio ? `<p>${escapeHtml(bio)}</p>` : ''}
+      ${socialUrl ? `<a href="${escapeHtml(socialUrl)}" rel="noopener noreferrer">Social profile</a>` : ''}
+    </div>
+  </section>`;
 }
 
 function renderRelatedArticles(posts, currentId) {

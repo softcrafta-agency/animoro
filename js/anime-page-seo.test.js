@@ -77,8 +77,13 @@ test('homepage metadata and structured data declare the Animoro identity and fun
   assert.equal(description.length, 135);
   assert.equal(homeHtml.match(/<meta property="og:description" content="([^"]+)"/)?.[1], description);
   assert.equal(homeHtml.match(/<meta name="twitter:description" content="([^"]+)"/)?.[1], description);
-  assert.match(homeHtml, /<h1 class="section-title home-page-title">Anime News, Reviews &amp; Guides<\/h1>/);
-  assert.match(homeHtml, /<h2 class="section-title">Latest Articles<\/h2>/);
+  assert.match(homeHtml, /<h1 class="section-title home-page-title">Anime Stories, Reviews &amp; Guides<\/h1>/);
+  assert.match(homeHtml, /id="homeNewsSection"/);
+  assert.match(homeHtml, /id="homeRecommendationsSection"/);
+  assert.match(homeHtml, /id="homeGuidesSection"/);
+  assert.match(homeHtml, /id="homeRankingsSection"/);
+  assert.match(homeHtml, /id="homeRomanceSection"/);
+  assert.match(homeHtml, /id="homeLatestSection"/);
   assert.match(homeHtml, /<h2 class="sr-only" id="featuredStoriesHeading">Featured Stories<\/h2>/);
   assert.match(homeJs, /<h3 class="slide-title">/);
   assert.equal((homeHtml.match(/<h1\b/g) || []).length, 1);

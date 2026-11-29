@@ -9,7 +9,7 @@ import { getArticlePath } from './article-url.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { selectPopularAnime } from './anime-popular.js';
 import { getUpcomingReleaseTimestamp } from './upcoming-date.js';
-import { getTopAnime, getUpcomingAnime } from './anime-api.js';
+import { getTopAnime, getUpcomingAnime, getCurrentSeasonAnime } from './anime-api.js';
 import { getArticleCategories } from './article-editor-fields.js';
 
 export { createArticleCard, formatDate, formatViews, setupMobileNav } from './ui.js';
@@ -20,6 +20,7 @@ let slideInterval = null;
 let lastArticleDoc = null;
 let isLoadingMore = false;
 let latestArticlesPromise = null;
+let homeArticlesPromise = null;
 let featuredFeedPromise = null;
 let firestoreDependenciesPromise = null;
 const ARTICLES_PER_PAGE = 6;
@@ -189,6 +190,10 @@ function renderSlides(container, slides) {
     const authorName = typeof post.authorName === 'string' && post.authorName.trim()
       ? escapeHtml(post.authorName.trim())
       : '';
+    const authorSlug = typeof post.authorSlug === 'string' &&
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+      ? post.authorSlug
+      : '';
     const publishedAt = post.publishedAt;
     return `
     <div class="slider-slide ${idx === 0 ? 'active' : ''}" data-index="${idx}">
@@ -204,7 +209,9 @@ function renderSlides(container, slides) {
         <div class="slide-meta">
           ${authorName ? `<div class="slide-meta-item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            <span>${authorName}</span>
+            <span>${authorSlug
+      ? `<a href="/author/${encodeURIComponent(authorSlug)}">${authorName}</a>`
+      : authorName}</span>
           </div>` : ''}
           ${publishedAt ? `<div class="slide-meta-item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -386,7 +393,7 @@ function setupSliderControls(container) {
 /**
  * Load and render Latest Articles from Firestore
  */
-async function initLatestArticles() {
+async function initLatestArticlesLegacy() {
   const container = document.getElementById('latestArticlesContainer');
   const loadMoreBtn = document.getElementById('loadMoreArticlesBtn');
   if (!container) return;
@@ -714,6 +721,20 @@ async function initPopularAnime() {
   }
 }
 
+async function initSeasonalAnime() {
+  const container = document.getElementById('homeSeasonalAnimeContainer');
+  if (!container) return;
+
+  try {
+    const result = await getCurrentSeasonAnime({ limit: 6 });
+    if (!result.items.length) throw new Error('No seasonal anime returned by Tenrai.');
+    container.replaceChildren(...result.items.map(item => createAnimeCard({ ...item, featured: true })));
+  } catch (error) {
+    console.warn('Could not load the live seasonal anime feed.', error);
+    renderHomeDataMessage(container, 'Seasonal anime are temporarily unavailable.', () => initSeasonalAnime());
+  }
+}
+
 async function initUpcomingAnime() {
   const container = document.getElementById('homeUpcomingAnimeContainer');
   if (!container) return;
@@ -796,12 +817,137 @@ function renderTrendingError(container, onRetry) {
     ?.addEventListener('click', onRetry);
 }
 
+async function initLatestArticles() {
+  const sections = [
+    { category: 'Anime News', section: 'homeNewsSection', container: 'homeNewsArticles', count: 6 },
+    { category: 'Recommendations', section: 'homeRecommendationsSection', container: 'homeRecommendationsArticles', count: 4 },
+    { category: 'Guides', section: 'homeGuidesSection', container: 'homeGuidesArticles', count: 4 },
+    { category: 'Rankings', section: 'homeRankingsSection', container: 'homeRankingsArticles', count: 4 },
+    { category: 'Romance Anime', section: 'homeRomanceSection', container: 'homeRomanceArticles', count: 4 },
+  ];
+  const latestContainer = document.getElementById('latestArticlesContainer');
+  if (!latestContainer) return;
+
+  try {
+    const runtime = await getFirestoreDependencies();
+    const { collection, db, getDocs, handleFirestoreError, isConfigured, limit, orderBy, query, where } = runtime;
+    if (!isConfigured || !db) {
+      document.getElementById('homeLatestSection')?.setAttribute('hidden', '');
+      return;
+    }
+
+    if (!homeArticlesPromise) {
+      homeArticlesPromise = (async () => {
+        try {
+          return await getDocs(query(
+            collection(db, 'posts'),
+            where('status', '==', 'published'),
+            orderBy('publishedAt', 'desc'),
+            limit(100)
+          ));
+        } catch (error) {
+          console.warn('Ordered homepage article query failed; sorting the published fallback locally.', error);
+          return getDocs(query(
+            collection(db, 'posts'),
+            where('status', '==', 'published'),
+            limit(100)
+          ));
+        }
+      })().catch(error => {
+        homeArticlesPromise = null;
+        throw error;
+      });
+    }
+
+    const snapshot = await homeArticlesPromise;
+    const articles = snapshot.docs
+      .map(document => ({ id: document.id, ...document.data() }))
+      .filter(post =>
+        post.status === 'published' &&
+        post.deleted !== true &&
+        post.isDeleted !== true &&
+        post.deletedAt == null &&
+        post.isPrivate !== true &&
+        post.private !== true &&
+        post.isPublic !== false &&
+        post.public !== false
+      )
+      .sort((left, right) => getPublishedTime(right.publishedAt) - getPublishedTime(left.publishedAt));
+    const sectionArticleIds = new Set();
+
+    sections.forEach(({ category, section, container: containerId, count }) => {
+      const sectionElement = document.getElementById(section);
+      const articleContainer = document.getElementById(containerId);
+      if (!sectionElement || !articleContainer) return;
+      const matching = articles
+        .filter(post =>
+          !sectionArticleIds.has(post.id) &&
+          getArticleCategories(post).includes(category)
+        )
+        .slice(0, count);
+      if (!matching.length) {
+        sectionElement.hidden = true;
+        return;
+      }
+      sectionElement.hidden = false;
+      articleContainer.replaceChildren(...matching.map(post => createArticleCard(post.id, post)));
+      matching.forEach(post => sectionArticleIds.add(post.id));
+    });
+
+    const featuredIds = new Set(featuredSlides.map(post => post.id).filter(Boolean));
+    const latest = articles
+      .filter(post => !sectionArticleIds.has(post.id) && !featuredIds.has(post.id))
+      .slice(0, 6);
+    const latestSection = document.getElementById('homeLatestSection');
+    if (latest.length && latestSection) {
+      latestSection.hidden = false;
+      latestContainer.replaceChildren(...latest.map(post => createArticleCard(post.id, post)));
+    } else if (latestSection) {
+      latestSection.hidden = true;
+    }
+  } catch (error) {
+    console.error('Could not load homepage category sections.', error);
+    const runtime = await getFirestoreDependencies().catch(() => null);
+    runtime?.handleFirestoreError?.(error, 'list', 'posts');
+    latestContainer.innerHTML = `
+      <div class="empty-state" style="grid-column: 1 / -1;">
+        <h3 class="empty-state-title">Unable to load articles</h3>
+        <p class="empty-state-desc">Please check your connection and permissions.</p>
+        <button class="btn-outline" id="retryLatestArticlesBtn" type="button">Retry loading articles</button>
+      </div>
+    `;
+    document.getElementById('homeLatestSection')?.removeAttribute('hidden');
+    latestContainer.querySelector('#retryLatestArticlesBtn')
+      ?.addEventListener('click', () => {
+        homeArticlesPromise = null;
+        initLatestArticles();
+      });
+  }
+}
+
+function getPublishedTime(value) {
+  const date = value?.toDate ? value.toDate() : new Date(value || 0);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
 /**
  * Mobile Navigation Menu Handler
  */
 // Initialize on page load
 function initHomepage() {
   setupMobileNav();
+  const discoveryForm = document.getElementById('homeDiscoveryForm');
+  discoveryForm?.addEventListener('submit', event => {
+    const input = document.getElementById('homeDiscoveryInput');
+    const query = input?.value.trim();
+    if (!query) {
+      event.preventDefault();
+      input?.focus();
+    }
+  });
+  initPopularAnime();
+  initSeasonalAnime();
+  initUpcomingAnime();
   initHeroSlider().then(() => {
     let secondaryContentStarted = false;
     const loadSecondaryContent = () => {

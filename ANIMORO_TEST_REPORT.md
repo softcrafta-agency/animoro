@@ -49,3 +49,6 @@ The environment did not provide a shared browser page or deployed browser automa
 - Measure and document real Core Web Vitals.
 - Exercise admin publishing and image upload in an authorized test environment.
 
+# Redesign update: 2026-11-29
+
+Added focused unit coverage for metadata-based recommendation ranking and explanation behavior. Full `npm test` and `npm run build` verification remains required.

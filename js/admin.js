@@ -21,6 +21,7 @@ import { setupUpcomingManager } from './admin-upcoming.js';
 import { setupVisitorAnalytics } from './admin-visitor-analytics.js';
 import { setupAdminArticlePerformance } from './admin-article-performance.js';
 import { setupAdminSeoCopilot } from './admin-seo-copilot.js';
+import { setupAuthorManager } from './admin-authors.js';
 
 let currentAdmin = null;
 
@@ -37,6 +38,7 @@ async function initAdminDashboard() {
     setupCategoryManager();
     setupAnimeManager();
     setupUpcomingManager();
+    setupAuthorManager();
     setupFirebaseSettings();
 
     const logoutBtn = document.getElementById('adminLogoutBtn');
@@ -76,6 +78,7 @@ function setupTabs() {
         analytics: 'Visitor Analytics',
         'seo-copilot': 'Smart SEO Copilot',
         posts: 'Articles Management',
+        authors: 'Authors Management',
         anime: 'Anime List',
         upcoming: 'Upcoming Anime',
         categories: 'Categories Manager',

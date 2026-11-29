@@ -28,6 +28,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isPostAuthor(data) {
+      return isSignedIn() &&
+        data.get('authorUid', data.get('authorId', '')) == request.auth.uid;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -61,8 +66,27 @@ service cloud.firestore {
              (!('featuredOrder' in data) || data.featuredOrder is number) &&
              (!('views' in data) || data.views is number) &&
              (!('authorId' in data) || (data.authorId is string && data.authorId.size() <= 128)) &&
+             (!('authorSlug' in data) || (data.authorSlug is string && data.authorSlug.size() <= 100)) &&
+             (!('authorUid' in data) || (data.authorUid is string && data.authorUid.size() <= 128)) &&
              (!('authorEmail' in data) || (data.authorEmail is string && data.authorEmail.size() <= 200)) &&
              (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100));
+    }
+
+    function isValidAuthor(data) {
+      return data.keys().hasOnly([
+               'name', 'slug', 'profileImage', 'bio', 'role', 'socialUrl', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasAll(['name', 'slug', 'profileImage', 'bio', 'role', 'socialUrl', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.slug is string && data.slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$') && data.slug.size() <= 100 &&
+             data.profileImage is string && data.profileImage.size() <= 2048 &&
+             (data.profileImage == '' || data.profileImage.matches('^https://[^ ]+$')) &&
+             data.bio is string && data.bio.size() <= 1000 &&
+             data.role is string && data.role.size() <= 100 &&
+             data.socialUrl is string && data.socialUrl.size() <= 2048 &&
+             (data.socialUrl == '' || data.socialUrl.matches('^https://[^ ]+$')) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             data.updatedAt is timestamp;
     }
 
     function isValidImageAsset(data) {
@@ -132,16 +156,19 @@ service cloud.firestore {
     match /posts/{postId} {
       allow get: if (resource.data.status == 'published') ||
                     isSuperOrDocAdmin() ||
-                    (isSignedIn() && resource.data.authorId == request.auth.uid);
+                    isPostAuthor(resource.data);
       allow list: if (resource.data.status == 'published') ||
                      isAdmin() ||
-                     (isSignedIn() && resource.data.authorId == request.auth.uid);
+                     isPostAuthor(resource.data);
       allow create: if isValidPost(incoming()) &&
-                       (isSuperOrDocAdmin() || (isSignedIn() && incoming().authorId == request.auth.uid));
+                       incoming().authorName is string && incoming().authorName.size() > 0 &&
+                       incoming().authorId is string && incoming().authorId.size() > 0 &&
+                       incoming().authorSlug is string && incoming().authorSlug.size() > 0 &&
+                       (isSuperOrDocAdmin() || isPostAuthor(incoming()));
       allow update: if (
                        (
                          (isSuperOrDocAdmin() ||
-                          (isSignedIn() && resource.data.authorId == request.auth.uid)) &&
+                           isPostAuthor(resource.data)) &&
                          !incoming().diff(existing()).affectedKeys().hasAny(['views', 'lastViewedAt']) &&
                          isValidPost(incoming())
                        ) ||
@@ -156,7 +183,24 @@ service cloud.firestore {
                          incoming().lastViewedAt is timestamp
                        )
                      );
-      allow delete: if isSuperOrDocAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
+      allow delete: if isSuperOrDocAdmin() || isPostAuthor(resource.data);
+    }
+
+    match /authors/{authorId} {
+      allow get, list: if true;
+      allow create, update: if isSuperOrDocAdmin() && isValidAuthor(incoming());
+      allow delete: if isSuperOrDocAdmin();
+    }
+
+    match /siteSettings/{settingId} {
+      allow get: if true;
+      allow list: if isSuperOrDocAdmin();
+      allow create, update: if isSuperOrDocAdmin() &&
+        settingId == 'defaultAuthor' &&
+        incoming().keys().hasOnly(['authorId', 'updatedAt']) &&
+        incoming().authorId is string && incoming().authorId.size() <= 128 &&
+        incoming().updatedAt is timestamp;
+      allow delete: if isSuperOrDocAdmin();
     }
 
     match /posts/{postId}/viewers/{visitorId} {

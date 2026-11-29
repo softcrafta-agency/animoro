@@ -1013,6 +1013,131 @@ input, textarea, select {
   min-width: 0;
 }
 
+.home-section-heading {
+  max-width: 1200px;
+  margin: 28px auto 0;
+  padding: 0 24px;
+}
+
+.home-category-sections .home-article-section {
+  padding: 38px 0;
+}
+
+.home-category-sections .section-header {
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+
+.home-category-sections .section-title {
+  margin-bottom: 6px;
+}
+
+.author-info a,
+.article-author-profile-copy a {
+  color: var(--text-primary);
+}
+
+.author-info a:hover,
+.article-author-profile-copy a:hover {
+  color: var(--accent-crimson);
+}
+
+.article-author-profile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 24px;
+  align-items: center;
+  width: min(100% - 48px, 820px);
+  margin: 44px auto 0;
+  padding: 24px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.article-author-profile > h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.article-author-profile-image {
+  grid-column: 2;
+  grid-row: 2;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.article-author-profile-copy {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.article-author-profile-copy h3,
+.article-author-profile-copy p {
+  margin: 0 0 8px;
+}
+
+.article-author-role,
+.author-page-role {
+  color: var(--text-muted);
+}
+
+.author-page-profile {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  margin: 0 0 40px;
+  padding: 32px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.author-page-avatar,
+.author-page-avatar img {
+  display: grid;
+  width: 160px;
+  height: 160px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--accent-crimson);
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.author-page-avatar img {
+  object-fit: cover;
+}
+
+.author-page-copy h1 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.author-page-copy p {
+  max-width: 760px;
+}
+
+.author-page-copy .eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent-crimson);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.author-page-count {
+  color: var(--text-muted);
+}
+
 .home-page .articles-grid.anime-card-grid {
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
 }
@@ -3486,4 +3611,124 @@ html.auth-checking body {
   .calendar-release-time {
     flex-basis: auto;
   }
+}
+/* Anime discovery homepage additions */
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent-color, #a78bfa);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.home-discovery-search {
+  padding: 28px 0 10px;
+}
+
+.home-discovery-search-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 32px;
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(249, 115, 22, 0.14), transparent 28%),
+    linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(8, 10, 15, 0.92));
+}
+
+.home-discovery-search-panel h2 {
+  margin: 0 0 18px;
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+}
+
+.home-discovery-search-panel form {
+  display: flex;
+  max-width: 760px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.home-discovery-search-panel input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 12px 16px;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.home-discovery-search-panel button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 22px;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #f97316);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.home-vibe-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.home-vibe-links a,
+.home-genre-grid a {
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.035);
+  text-decoration: none;
+}
+
+.home-anime-section {
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+
+.anime-card-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.home-genre-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-genre-grid a {
+  min-height: 88px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  color: var(--text-primary);
+  font-weight: 800;
+  text-align: center;
+  background: linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(249, 115, 22, 0.07));
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.home-genre-grid a:hover {
+  transform: translateY(-3px);
+  border-color: rgba(167, 139, 250, 0.55);
+}
+
+@media (max-width: 1100px) {
+  .anime-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-genre-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .home-discovery-search-panel { padding: 22px 16px; }
+  .home-discovery-search-panel form { border-radius: 16px; }
+  .home-discovery-search-panel button { padding-inline: 14px; }
+  .anime-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-genre-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

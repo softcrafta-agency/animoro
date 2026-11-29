@@ -430,3 +430,63 @@ test('returns 503 instead of crashing when Firestore returns an invalid query re
   assert.equal(response.statusCode, 503);
   assert.match(logged[0][1], /"stage":"query_article"/);
 });
+
+test('hydrates article author details from the managed author record', async () => {
+  const article = {
+    title: 'Amit Article',
+    slug: 'amit-article',
+    status: 'published',
+    authorId: 'author-amit',
+    authorName: 'Legacy Snapshot',
+    authorSlug: 'legacy-snapshot',
+    content: '<p>Article body.</p>',
+  };
+  const author = {
+    name: 'Amit',
+    slug: 'amit',
+    profileImage: 'https://images.example.test/amit.webp',
+    bio: 'Amit writes anime guides.',
+    role: 'Anime Writer',
+    socialUrl: 'https://social.example.test/amit',
+  };
+  const firestore = {
+    collection(name) {
+      if (name === 'authors') {
+        return {
+          doc(id) {
+            return {
+              async get() {
+                return { exists: id === 'author-amit', data: () => author };
+              },
+            };
+          },
+        };
+      }
+      return {
+        where() { return this; },
+        orderBy() { return this; },
+        limit() { return this; },
+        async get() {
+          return {
+            docs: name === 'posts'
+              ? [{ id: 'article-amit', data: () => article }]
+              : [],
+          };
+        },
+      };
+    },
+  };
+  const handler = createArticleHandler({
+    getServices: () => ({ firestore }),
+    logger: { error(...args) { assert.fail(`Managed author article must render: ${args}`); } },
+  });
+  const response = createResponse();
+
+  await handler({ method: 'GET', query: { slug: article.slug } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /Written by <a href="\/author\/amit" class="article-author-name">Amit<\/a>/);
+  assert.match(response.body, /Amit writes anime guides\./);
+  assert.match(response.body, /https:\/\/images\.example\.test\/amit\.webp/);
+  assert.doesNotMatch(response.body, /Legacy Snapshot/);
+});

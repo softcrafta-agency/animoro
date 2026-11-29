@@ -14,12 +14,13 @@ const pageFiles = [
   'category.html',
   'about.html',
 ];
-const [pages, style, responsive, searchPage, ui] = await Promise.all([
+const [pages, style, responsive, searchPage, ui, categoryData] = await Promise.all([
   Promise.all(pageFiles.map(async file => [file, await readFile(new URL(file, root), 'utf8')])),
   readFile(new URL('css/style.css', root), 'utf8'),
   readFile(new URL('css/responsive.css', root), 'utf8'),
   readFile(new URL('search.html', root), 'utf8'),
   readFile(new URL('js/ui.js', root), 'utf8'),
+  readFile(new URL('js/category-data.js', root), 'utf8'),
 ]);
 
 test('all site headers use one consistent icon-only search link', () => {
@@ -55,6 +56,17 @@ test('the Search page keeps its working form without adding a duplicate header i
   assert.equal((searchPage.match(/class="nav-search-btn"/g) || []).length, 0);
   assert.equal((searchPage.match(/href="\/upcoming-anime"/g) || []).length, 2);
   assert.doesNotMatch(searchPage, /href="upcoming-anime\.html"/);
+});
+
+test('Anime News remains a category but is absent from desktop and mobile site navigation', () => {
+  for (const [file, html] of pages) {
+    const mainNavigation = html.match(/<nav\b[^>]*class="main-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
+    const mobileNavigation = html.match(/<nav\b[^>]*class="mobile-nav-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
+    assert.doesNotMatch(mainNavigation, /Anime News/, `${file} desktop navigation should omit Anime News`);
+    assert.doesNotMatch(mobileNavigation, /Anime News/, `${file} mobile navigation should omit Anime News`);
+  }
+  assert.match(categoryData, /'Anime News'/, 'the Anime News category must remain available');
+  assert.doesNotMatch(ui, /label: 'Anime News'/);
 });
 
 test('mobile bottom navigation keeps its other links without duplicating header search', () => {

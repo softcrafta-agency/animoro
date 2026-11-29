@@ -203,7 +203,7 @@ export function getReleaseInstant(schedule) {
 }
 
 export function formatCalendarDate(date, timeZone, options = {}) {
-  return new Intl.DateTimeFormat(undefined, { ...options, timeZone }).format(date);
+  return new Intl.DateTimeFormat('en-US', { ...options, timeZone }).format(date);
 }
 
 export function getCalendarDateKey(date, timeZone) {

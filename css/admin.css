@@ -4115,3 +4115,19 @@ html[data-theme='light'] .analytics-visitor-details {
     max-height: 60vh;
   }
 }
+
+.admin-author-manager {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 24px;
+}
+
+.admin-author-manager > .editor-card:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 800px) {
+  .admin-author-manager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

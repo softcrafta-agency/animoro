@@ -296,7 +296,7 @@ async function savePostBulkRecord(post, draft) {
     seoTitle: draft.seoTitle.trim(),
     seoDescription: draft.seoDescription.trim(),
     searchIntent: draft.searchIntent,
-    authorName: draft.authorName.trim() || post.authorName || 'Animoro Editor',
+    authorName: draft.authorName.trim() || post.authorName || '',
     status: draft.status,
     featured: Boolean(draft.featured),
     featuredOrder,

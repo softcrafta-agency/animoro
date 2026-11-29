@@ -114,7 +114,7 @@ test('renders crawlable pagination links with distinct page canonicals', async (
   assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/blogs\.html\?page=2"/);
   assert.match(response.body, /<title>Anime News, Reviews &amp; Guides — Page 2 \| Animoro<\/title>/);
   assert.match(response.body, /<meta name="twitter:title" content="Anime News, Reviews &amp; Guides — Page 2 \| Animoro"/);
-  assert.match(response.body, /<meta name="twitter:description" content="Page 2 of Animoro's latest anime news/);
+  assert.match(response.body, /<meta name="twitter:description" content="Page 2 of Animoro&#39;s latest anime news/);
   assert.match(response.body, /Article 10/);
   assert.doesNotMatch(response.body, /Article 1</);
 });

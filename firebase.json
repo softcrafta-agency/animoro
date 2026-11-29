@@ -12,6 +12,10 @@
         "destination": "/blog.html"
       },
       {
+        "source": "/author/**",
+        "destination": "/author.html"
+      },
+      {
         "source": "/anime-list",
         "destination": "/anime.html"
       },

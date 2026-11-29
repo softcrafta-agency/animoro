@@ -46,6 +46,11 @@
         Articles
       </div>
 
+      <div class="admin-nav-item" data-tab="authors">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
+        Authors
+      </div>
+
       <div class="admin-nav-item" data-tab="anime">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
         Anime List
@@ -726,6 +731,67 @@
                 <tbody id="categoriesTableBody">
                   <!-- Loaded from Firestore -->
                 </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-authors" style="display: none;">
+        <div class="admin-author-manager">
+          <div class="editor-card" style="grid-column: 1 / -1;">
+            <h2 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 12px;">Default Author</h2>
+            <p class="editor-field-hint">Choose an existing contributor to preselect for new articles. Saving also assigns them to articles that currently have no author attribution.</p>
+            <div id="defaultAuthorFeedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <select id="defaultAuthorSelect" class="form-select" style="max-width: 360px;"><option value="">No default author</option></select>
+              <button type="button" class="btn-cta" id="saveDefaultAuthorButton">Save Default &amp; Assign Missing</button>
+            </div>
+          </div>
+          <div class="editor-card">
+            <h2 id="authorManagerTitle" style="font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 16px;">Add Author</h2>
+            <div id="authorsManagerFeedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+            <form id="authorManagerForm">
+              <input type="hidden" id="authorRecordId" />
+              <div class="form-group">
+                <label class="form-label" for="authorNameInput">Author Name</label>
+                <input class="form-input" id="authorNameInput" maxlength="100" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorSlugInput">Author Slug</label>
+                <input class="form-input" id="authorSlugInput" maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorProfileImageInput">Profile Image URL</label>
+                <input class="form-input" id="authorProfileImageInput" type="url" placeholder="https://…" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorRoleInput">Role / Designation</label>
+                <input class="form-input" id="authorRoleInput" maxlength="100" placeholder="Anime Writer" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorBioInput">Short Biography</label>
+                <textarea class="form-textarea" id="authorBioInput" maxlength="1000" rows="4"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorSocialUrlInput">Social Profile URL (optional)</label>
+                <input class="form-input" id="authorSocialUrlInput" type="url" placeholder="https://…" />
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn-cta" type="submit">Save Author</button>
+                <button class="action-btn-sm" type="reset">Clear</button>
+              </div>
+            </form>
+          </div>
+          <div class="data-table-container">
+            <div class="table-toolbar">
+              <h2 style="font-family: var(--font-display); font-size: 1.1rem;">Authors</h2>
+              <button type="button" class="action-btn-sm" id="refreshAuthorsButton">Refresh</button>
+            </div>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead><tr><th>Name</th><th>Slug</th><th>Role</th><th>Manage</th></tr></thead>
+                <tbody id="authorsTableBody"><tr><td colspan="4">Loading authors…</td></tr></tbody>
               </table>
             </div>
           </div>

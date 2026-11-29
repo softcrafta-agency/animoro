@@ -55,3 +55,6 @@ The initial audit confirmed substantial existing SEO work: canonical metadata, O
 - Verify no draft/private sitemap entries leak.
 - Confirm indexable 200 responses and no unintended noindex directives.
 
+# Redesign update: 2026-11-29
+
+The redesign added internal discovery links, a homepage search entry point and descriptive H2 section headings while preserving existing canonical and server-rendered SEO infrastructure.

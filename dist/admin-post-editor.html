@@ -22,15 +22,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/assets/admin-post-editor-BNJBdS_k.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/style-DrXUPGNG.js">
-  <link rel="modulepreload" crossorigin href="/assets/auth-CisrxLRE.js">
-  <link rel="modulepreload" crossorigin href="/assets/seo-copilot-client-Bi83O2xz.js">
-  <link rel="modulepreload" crossorigin href="/assets/article-editor-fields-DuUQm-qK.js">
+  <script type="module" crossorigin src="/assets/admin-post-editor-CxVqT3Fq.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/style-CbciSXVK.js">
+  <link rel="modulepreload" crossorigin href="/assets/auth-CWXTgTYZ.js">
+  <link rel="modulepreload" crossorigin href="/assets/article-editor-fields-DhdyJoGx.js">
+  <link rel="modulepreload" crossorigin href="/assets/admin-authors-BGBOIyh_.js">
   <link rel="modulepreload" crossorigin href="/assets/article-content-C2qxFj9R.js">
   <link rel="modulepreload" crossorigin href="/assets/article-seo-BhW3mpU9.js">
-  <link rel="stylesheet" crossorigin href="/assets/style-D7HBx0d_.css">
-  <link rel="stylesheet" crossorigin href="/assets/admin-TWN6g6J0.css">
+  <link rel="stylesheet" crossorigin href="/assets/style-CuN8q8_9.css">
+  <link rel="stylesheet" crossorigin href="/assets/admin-D9VyeB7K.css">
 </head>
 <body class="admin-body">
 
@@ -38,8 +38,7 @@
   <aside class="admin-sidebar">
     <div class="admin-sidebar-header">
       <a href="/" class="brand-logo">
-        <img class="brand-logo-image" src="/logo-small.webp" alt="" width="176" height="118" />
-        <span class="brand-logo-text" style="font-size: 1.3rem;">ANIMORO</span>
+        <img class="brand-logo-image" src="/animoro-logo-circle.webp" alt="Animoro" width="384" height="384" />
         <span class="brand-badge">ADMIN</span>
       </a>
     </div>
@@ -185,7 +184,16 @@
                       <button type="button" class="tool-btn" data-action="distraction-free" title="Distraction-free mode" aria-label="Toggle distraction-free mode">⛶ Focus</button>
                     </div>
                   </div>
+                  <details id="articleStructureInspector" class="article-structure-inspector" open>
+                    <summary>Article structure <span id="articleStructureSummary" class="article-structure-summary">0 headings · 0 paragraphs</span></summary>
+                    <div class="article-structure-content">
+                      <div id="articleStructureCounts" class="article-structure-counts" aria-live="polite"></div>
+                      <p id="articleStructureWarnings" class="article-structure-warnings" role="status" hidden></p>
+                      <ol id="articleStructureOutline" class="article-structure-outline" aria-label="Article heading outline"></ol>
+                    </div>
+                  </details>
                   <div id="richEditorArea" class="rich-editor-area" contenteditable="true" role="textbox" aria-label="Article body content" aria-multiline="true" spellcheck="true"></div>
+                  <div id="articleBlockLabels" class="article-block-labels" aria-hidden="true"></div>
                   <section id="articlePreview" class="article-preview article-content-container" aria-label="Article preview" hidden></section>
                   <div class="editor-statistics" aria-live="polite">
                     <span><strong id="editorWordCount">0</strong> words</span>
@@ -356,7 +364,11 @@
 
               <div class="form-group">
                 <label for="postAuthor" class="form-label">Author Name</label>
-                <input type="text" id="postAuthor" class="form-input" placeholder="Editorial Staff" />
+                <select id="postAuthor" class="form-select" required>
+                  <option value="">Select an author…</option>
+                </select>
+                <small class="editor-field-hint" id="postAuthorStatus" role="status" aria-live="polite">Loading authors…</small>
+                <a class="editor-field-hint" href="/admin.html#authors">Manage authors</a>
               </div>
 
               <div class="form-group">
@@ -396,6 +408,7 @@
         </div>
       </form>
     </div>
+    <footer class="footer-credit admin-site-credit">Made by <a href="https://softcrafta.in/">Softcrafta</a></footer>
   </div>
 
   <dialog id="editorInsertDialog" class="editor-insert-dialog" aria-labelledby="editorDialogTitle">

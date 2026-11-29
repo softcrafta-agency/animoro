@@ -54,6 +54,7 @@ const templates = {
   anime: '<head><title>directory</title><meta name="description" content="directory"><meta property="og:title" content="directory"><meta property="og:description" content="directory"><meta property="og:url" content="directory"><link rel="canonical" href="directory"></head><h1 id="animePageTitle">Directory</h1><p id="animePageDescription">Directory</p><div id="animeDetail" hidden></div><section id="animeDirectorySection"></section>',
   upcoming: '<head><title>directory</title><meta name="description" content="directory"><meta property="og:title" content="directory"><meta property="og:description" content="directory"><meta property="og:url" content="directory"><link rel="canonical" href="directory"></head><div id="upcomingPageHeader"><h1>Upcoming Anime</h1></div><div id="upcomingDetail"></div><div id="upcomingFilters"></div><section id="verifiedUpcomingSection"></section><section><h2 id="upcomingDatabaseHeading">Directory</h2></section>',
   category: '<head><title>Anime Category — Animoro</title><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><link rel="canonical" href="generic"></head><h1 id="categoryTitle">Anime News</h1><p id="categoryDescription">Loading</p><div id="categoryArticlesContainer"></div><!-- CATEGORY_PAGINATION -->',
+  author: '<head><title>Author — Animoro</title><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><meta name="twitter:title" content="generic"><meta name="twitter:description" content="generic"><meta name="twitter:image" content="generic"><link rel="canonical" href="generic"></head><nav id="authorBreadcrumbCurrent">Author</nav><section id="authorProfile"></section><h2 id="authorArticlesHeading">Latest Articles</h2><div id="authorArticlesContainer"></div><!-- AUTHOR_PAGINATION -->',
 };
 
 test('valid anime detail renders unique metadata and an www self-canonical in the initial response', async () => {
@@ -257,4 +258,62 @@ test('empty categories return noindex HTTP 404', async () => {
 
   assert.equal(response.statusCode, 404);
   assert.match(response.body, /noindex, nofollow/);
+});
+
+test('author pages render published articles, unique SEO metadata, and Person structured data', async () => {
+  const author = {
+    id: 'author-amit',
+    name: 'Amit',
+    slug: 'amit',
+    role: 'Anime Writer',
+    bio: 'Amit writes anime guides and recommendations.',
+    profileImage: 'https://images.example.test/amit.webp',
+    socialUrl: 'https://social.example.test/amit',
+  };
+  const handler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        authors: [author],
+        posts: [
+          { id: 'amit-article', title: 'Amit Article', slug: 'amit-article', status: 'published', authorId: author.id, authorSlug: author.slug },
+          { id: 'amit-draft', title: 'Draft', slug: 'amit-draft', status: 'draft', authorId: author.id, authorSlug: author.slug },
+        ],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('A valid author page must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('author', { slug: 'amit' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<title>Amit \| Anime Writer &amp; Articles \| Animoro<\/title>/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/author\/amit"/);
+  assert.match(response.body, /<h1>Amit<\/h1>/);
+  assert.match(response.body, /Amit writes anime guides and recommendations\./);
+  assert.match(response.body, /1 published article/);
+  assert.match(response.body, /href="\/blog\/amit-article"/);
+  assert.doesNotMatch(response.body, /amit-draft/);
+  const person = JSON.parse(response.body.match(/<script id="authorPersonJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(person['@type'], 'Person');
+  assert.equal(person.name, 'Amit');
+  assert.equal(person.url, 'https://www.animoro.in/author/amit');
+  assert.equal(person.image, author.profileImage);
+  assert.match(response.body, /profile/);
+});
+
+test('invalid author slugs return 404 without querying author records', async () => {
+  const handler = createSeoPageHandler({
+    getServices() {
+      assert.fail('Invalid author slugs should be rejected before database access.');
+    },
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('Invalid author slugs are not server errors.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('author', { slug: '../amit' }), response);
+
+  assert.equal(response.statusCode, 404);
 });

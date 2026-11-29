@@ -26,6 +26,10 @@ export function renderArticleCard(post) {
   ).join('');
   const excerpt = escapeHtml(post.excerpt || '');
   const authorName = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  const authorSlug = typeof post.authorSlug === 'string' &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+    ? post.authorSlug
+    : '';
   const imageUrl = escapeHtml(getSafeImageUrl(post.coverImage, FALLBACK_IMAGE));
   const publishedDate = formatPublishedDate(post.publishedAt);
 
@@ -41,7 +45,9 @@ export function renderArticleCard(post) {
       <p class="card-excerpt">${excerpt}</p>
       <div class="card-footer">
         <div class="author-info">
-          ${authorName ? `<div class="author-avatar">${escapeHtml(authorName[0].toUpperCase())}</div><span>${escapeHtml(authorName)}</span>` : ''}
+          ${authorName ? `<div class="author-avatar">${escapeHtml(authorName[0].toUpperCase())}</div><span>Author: ${authorSlug
+    ? `<a href="/author/${encodeURIComponent(authorSlug)}">${escapeHtml(authorName)}</a>`
+    : escapeHtml(authorName)}</span>` : ''}
         </div>
         <a href="${articlePath}" style="color: var(--accent-crimson); font-weight: 600; display: flex; align-items: center; gap: 4px;">
           Read

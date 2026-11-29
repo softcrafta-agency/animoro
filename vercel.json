@@ -13,6 +13,10 @@
                          "destination":  "/api/article"
                      },
                      {
+                         "source":  "/author/:slug",
+                         "destination":  "/api/seo-page?type=author&slug=:slug"
+                     },
+                     {
                          "source":  "/anime.html/:slug*",
                          "destination":  "/anime.html"
                      },

@@ -48,6 +48,7 @@ export default defineConfig(() => {
           account: path.resolve(__dirname, 'account.html'),
           blogs: path.resolve(__dirname, 'blogs.html'),
           blog: path.resolve(__dirname, 'blog.html'),
+          author: path.resolve(__dirname, 'author.html'),
           anime: path.resolve(__dirname, 'anime.html'),
           manhwa: path.resolve(__dirname, 'manhwa.html'),
           'upcoming-anime': path.resolve(__dirname, 'upcoming-anime.html'),

@@ -9,6 +9,7 @@ import {
   normalizeAnimeSlug
 } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
+import { isValidAuthorSlug } from '../../js/author-data.js';
 
 export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
 
@@ -87,6 +88,10 @@ function upcomingAnimeUrl(slug) {
   return new URL(`/upcoming-anime/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
 }
 
+function authorUrl(slug) {
+  return new URL(`/author/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
 export function assignPostSlugs(posts) {
   const reservedSlugs = new Set(
     posts
@@ -130,7 +135,7 @@ function appendUrl(urls, location, lastModified = null) {
   );
 }
 
-export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = []) {
+export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = []) {
   const urls = [];
   const seenLocations = new Set();
 
@@ -156,6 +161,16 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
   const publicUpcoming = upcomingEntries.filter(anime =>
     anime.status === 'published' && isPublicRecord(anime) && isValidAnimeSlug(anime.slug)
   );
+  const publicAuthors = authors.filter(author =>
+    typeof author.name === 'string' &&
+    author.name.trim() &&
+    isValidAuthorSlug(author.slug) &&
+    publicPosts.some(post =>
+      post.authorId === author.id ||
+      post.authorSlug === author.slug ||
+      (!post.authorSlug && post.authorName === author.name)
+    )
+  );
   const categoryLastModified = new Map();
 
   for (const post of publicPosts) {
@@ -175,6 +190,10 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
 
   for (const [name, lastModified] of [...categoryLastModified.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     add(categoryUrl(name), lastModified);
+  }
+
+  for (const author of publicAuthors) {
+    add(authorUrl(author.slug), getLastModified(author));
   }
 
   for (const post of publicPosts) {

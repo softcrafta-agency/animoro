@@ -4,6 +4,7 @@ import { getAdminServices } from './_lib/firebase-admin.js';
 import { renderArticleDocument } from './_lib/article-html.js';
 import { isValidArticleSlug } from '../js/article-url.js';
 import { isValidAnimeSlug } from '../js/anime-url.js';
+import { isValidAuthorSlug } from '../js/author-data.js';
 import {
   getArticleCategories,
   getArticleSecondaryKeywords,
@@ -184,6 +185,35 @@ async function hasPublishedAnimeProfile(firestore, post) {
   }
 }
 
+async function loadArticleAuthor(firestore, post) {
+  let authorDocument = null;
+  if (typeof post.authorId === 'string' && post.authorId) {
+    const snapshot = await firestore.collection('authors').doc(post.authorId).get();
+    if (snapshot.exists) authorDocument = snapshot;
+  }
+  if (!authorDocument && isValidAuthorSlug(post.authorSlug)) {
+    const snapshot = await firestore.collection('authors')
+      .where('slug', '==', post.authorSlug)
+      .limit(1)
+      .get();
+    authorDocument = snapshot.docs.find(document => document.data().slug === post.authorSlug) || null;
+  }
+  if (!authorDocument) return post;
+
+  const author = authorDocument.data();
+  if (typeof author.name !== 'string' || !author.name.trim() ||
+      typeof author.slug !== 'string' || !isValidAuthorSlug(author.slug)) return post;
+  return {
+    ...post,
+    authorName: author.name.trim(),
+    authorSlug: author.slug,
+    authorProfileImage: typeof author.profileImage === 'string' ? author.profileImage : '',
+    authorBio: typeof author.bio === 'string' ? author.bio : '',
+    authorRole: typeof author.role === 'string' ? author.role : '',
+    authorSocialUrl: typeof author.socialUrl === 'string' ? author.socialUrl : '',
+  };
+}
+
 export function createArticleHandler({
   getServices = getAdminServices,
   loadTemplate = () => readFile(ARTICLE_TEMPLATE_PATH, 'utf8'),
@@ -225,13 +255,15 @@ export function createArticleHandler({
       }
 
       const post = { id: articleDocument.id, ...articleDocument.data() };
-      const [hasAnimeProfile, relatedPosts] = await Promise.all([
+      const [hasAnimeProfile, relatedPosts, articleWithAuthor] = await Promise.all([
         hasPublishedAnimeProfile(firestore, post),
         loadRelatedPosts(firestore, post, articleDocument.id),
+        loadArticleAuthor(firestore, post),
       ]);
+      const renderedPost = articleWithAuthor;
       if (!hasAnimeProfile) {
-        post.animeSlug = '';
-        post.animeTitle = '';
+        renderedPost.animeSlug = '';
+        renderedPost.animeTitle = '';
       }
       stage = 'load_template';
       const template = await loadTemplate();
@@ -239,7 +271,7 @@ export function createArticleHandler({
         throw new TypeError('Article template is empty or invalid.');
       }
       stage = 'render_article';
-      const html = renderArticleDocument(template, post, relatedPosts);
+      const html = renderArticleDocument(template, renderedPost, relatedPosts);
       return sendHtml(
         response,
         200,
