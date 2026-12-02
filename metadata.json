@@ -1,15 +1,6 @@
-<<<<<<< HEAD
 {
   "name": "Animoro",
   "description": "A modern, premium anime blog website with Firebase Authentication and Cloud Firestore.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
-=======
-{
-  "name": "Animoro",
-  "description": "A modern, premium anime blog website with Firebase Authentication and Cloud Firestore.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
->>>>>>> 9769f963da0883e7eae32e2f5dba5be5c6f06426
