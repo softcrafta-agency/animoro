@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animoro | Anime News, Reviews &amp; Guides</title>
+  <meta name="description" content="Animoro brings anime news, reviews, guides, rankings and discovery together, with seasonal picks and upcoming release updates for fans." />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="Animoro | Anime News, Reviews &amp; Guides" />
+  <meta property="og:description" content="Animoro brings anime news, reviews, guides, rankings and discovery together, with seasonal picks and upcoming release updates for fans." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.animoro.in/" />
+  <meta property="og:image" content="https://www.animoro.in/animoro-logo-social.jpg" />
+  <meta property="og:image:alt" content="Animoro" />
+  <meta property="og:site_name" content="Animoro" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Animoro | Anime News, Reviews &amp; Guides" />
+  <meta name="twitter:description" content="Animoro brings anime news, reviews, guides, rankings and discovery together, with seasonal picks and upcoming release updates for fans." />
+  <meta name="twitter:image" content="https://www.animoro.in/animoro-logo-social.jpg" />
+  <meta name="twitter:image:alt" content="Animoro" />
+  <meta name="theme-color" content="#07070a" />
+  <link rel="canonical" href="https://www.animoro.in/" />
+  <link rel="icon" type="image/png" href="/favicon-small.png" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.animoro.in/#organization",
+          "name": "Animoro",
+          "url": "https://www.animoro.in/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://www.animoro.in/animoro-logo-circle.webp"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.animoro.in/#website",
+          "name": "Animoro",
+          "url": "https://www.animoro.in/",
+          "publisher": {
+            "@id": "https://www.animoro.in/#organization"
+          },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://www.animoro.in/search.html?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        }
+      ]
+    }
+  </script>
+  <link rel="apple-touch-icon" href="/favicon-small.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/css/animoro.css" />
+</head>
+<body class="home-page">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header" data-shell="animoro-2">
+    <div class="container header-inner">
+      <a href="/" class="brand" aria-label="Animoro home">
+        <img src="/logo-small.webp" alt="" width="36" height="36" />
+        <span class="brand-word">ANIMORO</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation"><a href="/" data-nav="home" aria-current="page">Home</a><a href="/discover" data-nav="discover">Discover</a><a href="/anime-list" data-nav="anime">Anime</a><a href="/genres" data-nav="genres">Genres</a><a href="/recommendations" data-nav="recommendations">Recommendations</a><a href="/schedule" data-nav="schedule">Schedule</a><a href="/news" data-nav="news">News</a></nav>
+      <div class="header-actions">
+        <a href="/search.html" class="icon-btn header-search-btn" data-open-search aria-label="Search anime" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></a>
+        <a href="/my-list" class="header-mylist" data-nav="my-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span>My List</span></a>
+        <div class="user-menu" id="headerUserMenu">
+          <a href="/login.html" class="btn btn-primary user-signin" id="headerSignInBtn">Log in</a>
+        </div>
+        <button class="icon-btn menu-btn" id="hamburgerBtn" type="button" aria-controls="mobileNavDrawer" aria-expanded="false" aria-label="Open menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></button>
+      </div>
+    </div>
+  </header>
+  <div class="drawer-backdrop" id="mobileBackdrop"></div>
+  <aside class="drawer" id="mobileNavDrawer" aria-label="Site menu" aria-hidden="true" inert>
+    <div class="drawer-head">
+      <a href="/" class="brand" aria-label="Animoro home"><img src="/logo-small.webp" alt="" width="36" height="36" /><span class="brand-word">ANIMORO</span></a>
+      <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    </div>
+    <nav class="drawer-nav" aria-label="Mobile navigation"><a href="/" data-nav="home" aria-current="page">Home</a><a href="/discover" data-nav="discover">Discover</a><a href="/anime-list" data-nav="anime">Anime</a><a href="/genres" data-nav="genres">Genres</a><a href="/recommendations" data-nav="recommendations">Recommendations</a><a href="/schedule" data-nav="schedule">Schedule</a><a href="/news" data-nav="news">News</a></nav>
+    <p class="drawer-label">Your account</p>
+    <nav class="drawer-nav" aria-label="Account">
+      <a href="/my-list" data-nav="my-list">My List</a>
+      <a href="/account.html" data-nav="profile" data-auth="signed-in" hidden>Profile</a>
+      <a href="/login.html" data-nav="login" data-auth="signed-out">Log in</a>
+    </nav>
+  </aside>
+  <nav class="bottom-nav" id="mobileBottomNav" aria-label="Quick navigation">
+    <a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"></path></svg><span>Home</span></a>
+    <a href="/discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg><span>Discover</span></a>
+    <a href="/search.html" data-open-search><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><span>Search</span></a>
+    <a href="/my-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span>My List</span></a>
+    <button type="button" id="mobileMoreNavButton" aria-controls="mobileNavDrawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg><span>Menu</span></button>
+  </nav>
+  <main id="main-content">
+    <section class="hero" aria-labelledby="homeTitle">
+      <div class="hero-wall" id="heroWall" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero-copy">
+          <h1 id="homeTitle">Explore Beyond Anime.</h1>
+          <p class="hero-lede">Find your next anime by mood, story or genre, see what airs today, and read news, reviews and guides from the Animoro editors.</p>
+          <form class="hero-search" action="/discover" method="get" role="search" id="homeSearchForm">
+            <div class="searchbar searchbar-lg">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+              <label class="sr-only" for="homeSearchInput">Search anime</label>
+              <input id="homeSearchInput" name="q" type="search" placeholder="Search anime by title, e.g. Frieren" autocomplete="off" enterkeyhint="search" />
+              <button class="btn btn-primary" type="submit"><span>Search</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </form>
+          <div class="hero-prompts" aria-label="Quick starts">
+            <a class="chip" href="/recommendations?profile=relaxing">Something relaxing</a>
+            <a class="chip" href="/recommendations?profile=dark">Dark and intense</a>
+            <a class="chip" href="/genre/isekai">Isekai</a>
+            <a class="chip" href="/schedule">Airing this week</a>
+          </div>
+          <a class="hero-feature" id="heroFeature" href="/discover" hidden></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="trendingHeading">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="trendingHeading">Trending now</h2><p>The most-watched series airing right now.</p></div>
+          <div class="rail-controls"><button class="icon-btn" type="button" data-rail="prev" aria-label="Scroll trending left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="icon-btn" type="button" data-rail="next" aria-label="Scroll trending right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+        </div>
+        <div class="rail is-ranked"><div class="rail-track" id="trendingRail"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="moodHeading">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="moodHeading">Discover by mood</h2><p>Tell us how you want to feel. We match genres, themes and story details.</p></div>
+          <a class="section-link" href="/recommendations">All recommendation filters</a>
+        </div>
+        <div class="mood-grid" id="moodGrid"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="popularHeading">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="popularHeading">Popular anime</h2><p>All-time favourites by community size.</p></div>
+          <a class="section-link" href="/anime-list?sort=popularity">Full catalogue</a>
+        </div>
+        <div class="rail"><div class="rail-track" id="popularRail"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="seasonHeading" id="homeSeasonSection">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="seasonHeading">Seasonal anime</h2><p id="seasonSubtitle">New series this season, best rated first.</p></div>
+          <div class="tabs" role="tablist" aria-label="Choose season" id="seasonTabs">
+            <button class="tab" role="tab" type="button" aria-selected="true" data-season="now">This season</button>
+            <button class="tab" role="tab" type="button" aria-selected="false" data-season="previous">Last season</button>
+            <button class="tab" role="tab" type="button" aria-selected="false" data-season="next">Next season</button>
+          </div>
+        </div>
+        <div class="rail"><div class="rail-track" id="seasonRail" role="tabpanel" aria-labelledby="seasonHeading"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="genresHeading">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="genresHeading">Browse genres</h2><p>Every genre page explains where to start and links to related genres.</p></div>
+          <a class="section-link" href="/genres">All genres</a>
+        </div>
+        <nav class="genre-cloud" id="genreCloud" aria-label="Anime genres"></nav>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="gemsHeading" data-lazy="gems">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="gemsHeading">Hidden gems</h2><p>Rated 7.6 or higher by fans, but outside the most-watched titles.</p></div>
+          <a class="section-link" href="/recommendations?profile=hidden-gems">More hidden gems</a>
+        </div>
+        <div class="rail"><div class="rail-track" id="gemsRail"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="similarHeading" data-lazy="similar">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="similarHeading">If you liked…</h2><p>Pick an anime you enjoyed and we find titles with the same genres, themes and era.</p></div>
+        </div>
+        <form class="similar-picker" id="similarForm" role="search">
+          <div class="searchbar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <label class="sr-only" for="similarInput">Anime you liked</label>
+            <input id="similarInput" type="search" placeholder="Type an anime you liked" autocomplete="off" />
+          </div>
+          <div class="chip-row" id="similarSeeds"></div>
+        </form>
+        <p class="because" id="similarBecause" aria-live="polite"></p>
+        <div class="rail"><div class="rail-track" id="similarRail"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="collectionsHeading" data-lazy="collections">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="collectionsHeading">Anime collections</h2><p>Hand-picked themes built from catalogue tags and story details.</p></div>
+        </div>
+        <div class="collections" id="collectionsGrid"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="upcomingHeading" data-lazy="upcoming">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="upcomingHeading">Upcoming anime</h2><p>Announced series with confirmed or expected premieres.</p></div>
+          <a class="section-link" href="/upcoming-anime">All upcoming anime</a>
+        </div>
+        <div class="rail"><div class="rail-track" id="upcomingRail"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="todayHeading" data-lazy="today">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="todayHeading">Airing today</h2><p class="tz-note" id="todayNote">Broadcast times shown in your time zone.</p></div>
+          <a class="section-link" href="/schedule">Weekly schedule</a>
+        </div>
+        <div class="today-list" id="todayList"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="newsHeading" data-lazy="editorial" id="homeNewsSection">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="newsHeading">Latest anime news</h2><p>Announcements, release dates and industry updates.</p></div>
+          <a class="section-link" href="/news">All news</a>
+        </div>
+        <div class="editorial-split" id="newsSplit"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="articlesHeading" id="homeArticlesSection">
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="articlesHeading">Editorial: reviews, guides and rankings</h2><p>Long reads from the Animoro team.</p></div>
+          <a class="section-link" href="/blogs.html">All articles</a>
+        </div>
+        <div class="articles-grid" id="articlesGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-top">
+      <div class="footer-brand">
+        <a href="/" class="brand" aria-label="Animoro home"><img src="/logo-small.webp" alt="" width="36" height="36" loading="lazy" /><span class="brand-word">ANIMORO</span></a>
+        <p class="footer-tagline">Explore Beyond Anime.</p>
+        <p>Animoro helps you find your next anime by mood, story and genre, follow what airs this week, and read news and guides from our editors.</p>
+        
+      </div>
+      <div class="footer-col">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="/discover">Discover</a></li>
+          <li><a href="/anime-list">Anime catalogue</a></li>
+          <li><a href="/genres">Genres</a></li>
+          <li><a href="/recommendations">Recommendations</a></li>
+          <li><a href="/schedule">Schedule</a></li>
+          <li><a href="/anime-calendar.html">Anime Airing Today</a></li>
+          <li><a href="/upcoming-anime">Upcoming anime</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Read</h2>
+        <ul>
+          <li><a href="/news">News</a></li>
+          <li><a href="/blogs.html">Articles</a></li>
+          <li><a href="/category.html?category=Guides">Guides</a></li>
+          <li><a href="/category.html?category=Reviews">Reviews</a></li>
+          <li><a href="/manhwa">Comics &amp; webcomics</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Animoro</h2>
+        <ul>
+          <li><a href="/about.html">About Animoro</a></li>
+          <li><a href="/contact.html">Contact</a></li>
+          <li><a href="/privacy.html">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+          <li><a href="/my-list">My List</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>&copy; <span data-year>2026</span> Animoro. Anime titles and artwork belong to their creators and studios.</p>
+      <p>Made by <a href="https://softcrafta.in/">Softcrafta</a></p>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>

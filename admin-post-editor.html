@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function() {
+      try {
+        const storedTheme = localStorage.getItem('animoro-theme');
+        const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        document.documentElement.setAttribute('data-theme', storedTheme || (prefersLight ? 'light' : 'dark'));
+      } catch (error) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <title>Article Editor — Animoro Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#080a0f" />
+  <link rel="icon" type="image/png" href="/favicon-small.png" />
+  <link rel="apple-touch-icon" href="/favicon-small.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="admin-body">
+
+  <!-- Sidebar -->
+  <aside class="admin-sidebar">
+    <div class="admin-sidebar-header">
+      <a href="/" class="brand-logo">
+        <img class="brand-logo-image" src="/animoro-logo-circle.webp" alt="Animoro" width="384" height="384" />
+        <span class="brand-badge">ADMIN</span>
+      </a>
+    </div>
+
+    <nav class="admin-nav">
+      <a href="admin.html#overview" class="admin-nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        Overview
+      </a>
+      <a href="admin.html#posts" class="admin-nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+        Articles
+      </a>
+      <a href="admin-post-editor.html" class="admin-nav-item active">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add New Article
+      </a>
+      <a href="admin.html#categories" class="admin-nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        Categories
+      </a>
+      <a href="admin.html#slider" class="admin-nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        Hero Slider
+      </a>
+      <a href="admin.html#settings" class="admin-nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Settings
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Wrapper -->
+  <div class="admin-main-wrapper">
+    <header class="admin-topbar">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a href="admin.html#posts" class="action-btn-sm">&larr; Back to Articles</a>
+        <h1 class="admin-topbar-title" id="editorPageTitle">Add New Article</h1>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle light and dark theme">☀</button>
+        <button type="button" id="saveDraftBtn" class="action-btn-sm" style="padding: 8px 16px;">
+          Save as Draft
+        </button>
+        <button type="button" id="publishSubmitBtn" onclick="document.getElementById('postEditorForm').requestSubmit()" class="btn-cta" style="padding: 8px 20px;">
+          Publish Article
+        </button>
+      </div>
+    </header>
+
+    <div class="admin-content">
+      <div id="editorFeedback" class="form-feedback" style="display: none; margin-bottom: 24px;"></div>
+
+      <form id="postEditorForm">
+        <div class="editor-layout">
+          <!-- Main Content Area (Left) -->
+          <div>
+            <div class="editor-card">
+              <div class="form-group">
+                <label for="postTitle" class="form-label">Article Title</label>
+                <input type="text" id="postTitle" class="form-input" placeholder="e.g. Attack on Titan: The Thematic Masterpiece of Freedom" required style="font-size: 1.15rem; font-weight: 600;" />
+              </div>
+
+              <div class="form-group">
+                <label for="postSlug" class="form-label">URL Slug (Auto-generated)</label>
+                <input type="text" id="postSlug" class="form-input" placeholder="attack-on-titan-thematic-masterpiece" style="font-family: var(--font-mono); font-size: 0.88rem;" />
+              </div>
+
+              <div class="form-group">
+                <label for="postExcerpt" class="form-label">Article Excerpt / Summary (Lead Paragraph)</label>
+                <textarea id="postExcerpt" class="form-textarea" placeholder="A compelling 1-2 sentence hook for cards and search engines..." style="min-height: 80px;"></textarea>
+              </div>
+
+              <!-- Rich Text Editor -->
+              <div class="form-group" style="margin-top: 24px;">
+                  <label class="form-label" for="richEditorArea">Article Body Content</label>
+                  <div class="editor-workspace" id="editorWorkspace">
+                  <div class="editor-toolbar">
+                    <div class="toolbar-group" aria-label="Font size">
+                      <button type="button" class="tool-btn" data-action="font-step" data-step="-1" title="Decrease font size (A−)" aria-label="Decrease font size">A−</button>
+                      <select id="editorFontSize" class="editor-toolbar-select" aria-label="Font size">
+                        <option value="">Font size</option>
+                        <option value="12">12px</option><option value="14">14px</option><option value="16">16px</option>
+                        <option value="18">18px</option><option value="20">20px</option><option value="24">24px</option>
+                        <option value="28">28px</option><option value="32">32px</option><option value="36">36px</option>
+                        <option value="reset">Reset size</option>
+                      </select>
+                      <span id="editorCurrentFontSize" class="editor-current-size" aria-live="polite">—</span>
+                      <button type="button" class="tool-btn" data-action="font-step" data-step="1" title="Increase font size (A+)" aria-label="Increase font size">A+</button>
+                    </div>
+                    <div class="toolbar-group" aria-label="Text formatting">
+                      <button type="button" class="tool-btn" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
+                      <button type="button" class="tool-btn" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
+                      <button type="button" class="tool-btn" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+                      <button type="button" class="tool-btn" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+                      <button type="button" class="tool-btn" data-action="block" data-val="P" title="Normal paragraph" aria-label="Normal paragraph">¶</button>
+                      <button type="button" class="tool-btn" data-action="block" data-val="H1" title="Heading 1" aria-label="Heading 1">H1</button>
+                      <button type="button" class="tool-btn" data-action="block" data-val="H2" title="Heading 2" aria-label="Heading 2">H2</button>
+                      <button type="button" class="tool-btn" data-action="block" data-val="H3" title="Heading 3" aria-label="Heading 3">H3</button>
+                      <button type="button" class="tool-btn" data-action="paragraph" title="Paragraph" aria-label="Paragraph">P</button>
+                      <button type="button" class="tool-btn" data-cmd="superscript" title="Superscript" aria-label="Superscript">x²</button>
+                      <button type="button" class="tool-btn" data-cmd="subscript" title="Subscript" aria-label="Subscript">x₂</button>
+                    </div>
+                    <div class="toolbar-group" aria-label="Alignment and lists">
+                      <button type="button" class="tool-btn" data-cmd="justifyLeft" title="Align left" aria-label="Align left">≡</button>
+                      <button type="button" class="tool-btn" data-cmd="justifyCenter" title="Align center" aria-label="Align center">☷</button>
+                      <button type="button" class="tool-btn" data-cmd="justifyRight" title="Align right" aria-label="Align right">≣</button>
+                      <button type="button" class="tool-btn" data-cmd="justifyFull" title="Justify text" aria-label="Justify text">☰</button>
+                      <button type="button" class="tool-btn" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">• List</button>
+                      <button type="button" class="tool-btn" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1. List</button>
+                      <button type="button" class="tool-btn" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent">⇤</button>
+                      <button type="button" class="tool-btn" data-cmd="indent" title="Increase indent" aria-label="Increase indent">⇥</button>
+                    </div>
+                    <div class="toolbar-group" aria-label="Text color">
+                      <label class="editor-color-control" title="Text color">A <input type="color" data-action="color" aria-label="Text color" value="#e2e8f0" /></label>
+                      <label class="editor-color-control" title="Highlight color">▰ <input type="color" data-action="highlight" aria-label="Highlight color" value="#facc15" /></label>
+                      <button type="button" class="tool-btn" data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting">Tx</button>
+                      <button type="button" class="tool-btn" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+                      <button type="button" class="tool-btn" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+                    </div>
+                    <div class="toolbar-group" aria-label="Insert content">
+                      <button type="button" class="tool-btn" data-action="insert-link" title="Insert or edit link (Ctrl+K)" aria-label="Insert link">↗ Link</button>
+                      <button type="button" class="tool-btn" data-action="insert-image" title="Insert image from URL" aria-label="Insert image from URL">▧ Image</button>
+                      <button type="button" class="tool-btn" data-action="upload-image" title="Upload images to Cloudflare R2" aria-label="Upload image">↑ Upload</button>
+                      <button type="button" class="tool-btn" data-action="insert-video" title="Embed a YouTube video" aria-label="Embed YouTube video">▶ Video</button>
+                      <button type="button" class="tool-btn" data-action="block" data-val="BLOCKQUOTE" title="Blockquote" aria-label="Blockquote">❝ Quote</button>
+                      <button type="button" class="tool-btn" data-cmd="insertHorizontalRule" title="Horizontal separator" aria-label="Horizontal separator">―</button>
+                      <button type="button" class="tool-btn" data-action="insert-table" title="Insert table" aria-label="Insert table">▦ Table</button>
+                      <button type="button" class="tool-btn" data-action="code-block" title="Insert code block" aria-label="Insert code block">&lt;/&gt;</button>
+                      <button type="button" class="tool-btn" data-action="toc" title="Generate a table of contents from H2 and H3" aria-label="Generate table of contents">☷ TOC</button>
+                      <button type="button" class="tool-btn" data-action="find-replace" title="Find and replace (Ctrl+H)" aria-label="Find and replace">⌕ Find</button>
+                    </div>
+                  </div>
+                  <div class="editor-mode-bar">
+                    <div class="editor-mode-tabs" role="tablist" aria-label="Editor mode">
+                      <button type="button" id="editorEditMode" class="editor-mode-tab active" role="tab" aria-selected="true">Edit</button>
+                      <button type="button" id="editorPreviewMode" class="editor-mode-tab" role="tab" aria-selected="false">Preview</button>
+                    </div>
+                    <div class="editor-utility-actions">
+                      <span id="editorSaveStatus" class="editor-save-status" role="status" aria-live="polite">Changes are saved when you publish.</span>
+                      <button type="button" class="tool-btn" data-action="expand-editor" title="Expand writing area" aria-label="Expand writing area">↕ Expand</button>
+                      <button type="button" class="tool-btn" data-action="distraction-free" title="Distraction-free mode" aria-label="Toggle distraction-free mode">⛶ Focus</button>
+                    </div>
+                  </div>
+                  <details id="articleStructureInspector" class="article-structure-inspector" open>
+                    <summary>Article structure <span id="articleStructureSummary" class="article-structure-summary">0 headings · 0 paragraphs</span></summary>
+                    <div class="article-structure-content">
+                      <div id="articleStructureCounts" class="article-structure-counts" aria-live="polite"></div>
+                      <p id="articleStructureWarnings" class="article-structure-warnings" role="status" hidden></p>
+                      <ol id="articleStructureOutline" class="article-structure-outline" aria-label="Article heading outline"></ol>
+                    </div>
+                  </details>
+                  <div id="richEditorArea" class="rich-editor-area" contenteditable="true" role="textbox" aria-label="Article body content" aria-multiline="true" spellcheck="true"></div>
+                  <div id="articleBlockLabels" class="article-block-labels" aria-hidden="true"></div>
+                  <section id="articlePreview" class="article-preview article-content-container" aria-label="Article preview" hidden></section>
+                  <div class="editor-statistics" aria-live="polite">
+                    <span><strong id="editorWordCount">0</strong> words</span>
+                    <span><strong id="editorCharacterCount">0</strong> characters</span>
+                    <span><strong id="editorReadingTime">0 min</strong> read</span>
+                  </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metadata & Publishing Sidebar (Right) -->
+          <div>
+            <!-- Cover Image Box -->
+            <div class="editor-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
+                <h3 style="font-family: var(--font-display); font-size: 1.05rem; margin: 0;">Cover Image</h3>
+                <div class="cover-image-mode-toggle" aria-label="Choose cover image source">
+                  <button type="button" class="cover-mode-toggle active" data-cover-mode="upload">Upload Image</button>
+                  <button type="button" class="cover-mode-toggle" data-cover-mode="url">Direct URL</button>
+                </div>
+              </div>
+
+              <div id="coverUploadPanel" class="form-group" style="margin-bottom: 12px;">
+                <input type="file" id="coverFileInput" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden />
+                <div id="coverUploadBox" class="cover-upload-box" tabindex="0" role="button" aria-label="Upload cover image">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="margin: 0 auto 10px auto; opacity: 0.7; display: block;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                  <div class="cover-upload-title">Drag &amp; drop your cover image here</div>
+                  <div class="cover-upload-subtitle">or click to browse</div>
+                  <div class="cover-upload-format">PNG, JPG, JPEG, WEBP</div>
+                </div>
+              </div>
+
+              <div id="coverUrlPanel" class="form-group" style="margin-bottom: 12px; display: none;">
+                <label for="coverUrlInput" class="form-label" style="font-size: 0.8rem;">Image URL (Optional)</label>
+                <input type="url" id="coverUrlInput" class="form-input" placeholder="https://images.unsplash.com/..." style="font-size: 0.85rem;" />
+                <span style="font-size: 0.73rem; color: var(--text-muted); margin-top: 5px; display: block; line-height: 1.4;">
+                  Enter an HTTPS image URL (JPG, JPEG, PNG, WebP, GIF, or AVIF). Image CDN URLs without file extensions are supported.
+                </span>
+              </div>
+
+              <div id="coverPreviewContainer" style="position: relative; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-card); border: 1px dashed var(--border-subtle); min-height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px;">
+                <div id="coverPlaceholder" role="status" aria-live="polite" style="color: var(--text-muted); font-size: 0.78rem; padding: 12px;">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin: 0 auto 6px auto; opacity: 0.6; display: block;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                  <span>No cover image selected. Choose an upload or enter a direct URL.</span>
+                </div>
+                <img id="coverPreview" class="cover-preview" alt="Cover Preview" width="300" height="160" decoding="async" style="display: none; width: 100%; height: 160px; object-fit: cover; border-radius: var(--radius-sm);" />
+              </div>
+
+              <div id="coverSelectedMeta" style="display: none; margin-top: 12px; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);">
+                <div style="display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;">
+                  <div style="min-width: 0; overflow: hidden;">
+                    <div id="coverFileName" style="font-weight: 600; color: #fff; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">cover-image.webp</div>
+                    <div id="coverFileMeta" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; line-height: 1.5;">0 KB • 0 × 0</div>
+                        <progress id="coverUploadProgress" class="image-transfer-progress" max="100" value="0" hidden aria-label="Cover image upload progress"></progress>
+                  </div>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+                    <button type="button" id="replaceCoverBtn" class="action-btn-sm" style="font-size: 0.75rem; padding: 5px 10px;">
+                      Replace Image
+                    </button>
+                    <button type="button" id="clearCoverBtn" class="action-btn-sm" style="font-size: 0.75rem; color: #ef4444; border-color: rgba(239, 68, 68, 0.3); padding: 5px 10px;">
+                      Remove Image
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Publishing Settings -->
+            <div class="editor-card">
+              <h3 style="font-family: var(--font-display); font-size: 1.05rem; margin-bottom: 16px;">Publishing Details</h3>
+
+              <div class="form-group">
+                <label for="postCategorySearch" class="form-label">Category</label>
+                <div class="category-multi-select">
+                  <input type="search" id="postCategorySearch" class="form-input" placeholder="Loading categories..." autocomplete="off" disabled aria-label="Search categories" aria-controls="postCategoryOptions" />
+                  <div id="postCategoryOptions" class="category-selection-options" role="listbox" aria-label="Available categories"></div>
+                  <div id="postCategoryChips" class="category-selection-chips" aria-label="Selected categories" aria-live="polite"></div>
+                </div>
+                <small id="postCategoryStatus" class="editor-field-hint" role="status" aria-live="polite">Loading categories...</small>
+                <button type="button" id="refreshPostCategories" class="action-btn-sm" style="margin-top: 8px; padding: 5px 10px;">Refresh categories</button>
+              </div>
+
+              <div class="form-group">
+                <label for="postAnimeTitle" class="form-label">Related Anime (Optional)</label>
+                <input type="search" id="postAnimeTitle" class="form-input" list="articleAnimeSuggestions" placeholder="Search anime by title or Japanese title" autocomplete="off" aria-describedby="articleAnimeSearchStatus" />
+                <datalist id="articleAnimeSuggestions"></datalist>
+                <small id="articleAnimeSearchStatus" class="editor-field-hint" role="status" aria-live="polite">Search existing anime records by title or alternative title.</small>
+                <button type="button" id="clearRelatedAnime" class="action-btn-sm" style="margin-top: 8px; padding: 5px 10px;">Clear related anime</button>
+              </div>
+
+              <div class="form-group">
+                <label for="postAnimeSlug" class="form-label">Anime Page Slug (Optional)</label>
+                <input type="text" id="postAnimeSlug" class="form-input" placeholder="anime-page-slug" />
+              </div>
+
+              <div class="form-group">
+                <label for="postSeoTitle" class="form-label">SEO Title (Optional)</label>
+                <input type="text" id="postSeoTitle" class="form-input" maxlength="200" aria-describedby="postSeoTitleCounter postSeoTitleGuidance" />
+                <small id="postSeoTitleCounter" class="editor-field-hint" aria-live="polite">0 / 200 characters</small>
+                <small id="postSeoTitleGuidance" class="editor-field-hint">Aim for approximately 50–60 characters.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="postSeoDescription" class="form-label">Meta Description (Optional)</label>
+                <textarea id="postSeoDescription" class="form-textarea" maxlength="1000" style="min-height: 80px;" aria-describedby="postSeoDescriptionCounter postSeoDescriptionGuidance"></textarea>
+                <small id="postSeoDescriptionCounter" class="editor-field-hint" aria-live="polite">0 / 1000 characters</small>
+                <small id="postSeoDescriptionGuidance" class="editor-field-hint">Aim for approximately 150–160 characters.</small>
+              </div>
+
+              <details id="seoCopilotPanel" class="seo-copilot-panel" open>
+                <summary>
+                  <span>Smart SEO Copilot</span>
+                  <small>Groq-powered editorial guidance</small>
+                </summary>
+                <div class="seo-copilot-panel-content">
+                  <p class="seo-copilot-disclaimer">Suggestions are advisory. Review for accuracy and natural fit; nothing is inserted or published automatically.</p>
+                  <div class="seo-copilot-toolbar">
+                    <span id="seoCopilotStatus" role="status" aria-live="polite">Waiting for article content.</span>
+                    <button type="button" id="seoCopilotRun" class="action-btn-sm">Reanalyze</button>
+                  </div>
+                  <p id="seoCopilotOpportunityNotice" class="seo-copilot-notice" role="status" aria-live="polite" hidden></p>
+                  <small id="seoCopilotProvenance" class="seo-copilot-provenance"></small>
+                  <section class="seo-copilot-section">
+                    <h4>Article overview</h4>
+                    <div id="seoCopilotSummary">Analysis will appear here after enough article text is available.</div>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>Keyword and topic opportunities</h4>
+                    <div id="seoCopilotRecommendations" class="seo-copilot-recommendations"></div>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>Suggested headings</h4>
+                    <div id="seoCopilotHeadings"></div>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>FAQ ideas</h4>
+                    <div id="seoCopilotFaqs"></div>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>Internal links</h4>
+                    <div id="seoCopilotInternalLinks"></div>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>Content Quality</h4>
+                    <div id="seoCopilotQuality"></div>
+                    <p class="seo-copilot-disclaimer">Naturalness and AI authorship are separate; arbitrary text cannot be reliably classified as AI- or human-written.</p>
+                  </section>
+                  <section class="seo-copilot-section">
+                    <h4>Search Console</h4>
+                    <p id="seoCopilotSearchConsole">Search Console is not connected. No impressions or rankings are inferred.</p>
+                    <div id="seoCopilotSearchConsoleRows"></div>
+                  </section>
+                </div>
+              </details>
+
+              <div class="form-group">
+                <label for="postSearchIntent" class="form-label">Search Intent</label>
+                <select id="postSearchIntent" class="form-select">
+                  <option value="informational">Informational (default)</option>
+                  <option value="commercial">Commercial investigation</option>
+                  <option value="transactional">Transactional</option>
+                  <option value="navigational">Navigational</option>
+                </select>
+                <small class="editor-field-hint">Select the main reason a reader would search for this article.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="postAuthor" class="form-label">Author Name</label>
+                <select id="postAuthor" class="form-select" required>
+                  <option value="">Select an author…</option>
+                </select>
+                <small class="editor-field-hint" id="postAuthorStatus" role="status" aria-live="polite">Loading authors…</small>
+                <a class="editor-field-hint" href="/admin.html#authors">Manage authors</a>
+              </div>
+
+              <div class="form-group">
+                <label for="postStatus" class="form-label">Status</label>
+                <select id="postStatus" class="form-select">
+                  <option value="published">Published (Live on Website)</option>
+                  <option value="draft">Draft (Admin Only)</option>
+                </select>
+              </div>
+
+              <!-- Featured Toggle -->
+              <div style="padding: 14px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); margin-top: 18px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <div>
+                    <div style="font-weight: 600; font-size: 0.88rem; color: #fff;">Featured in Hero Slider</div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted);">Displays prominently on homepage</div>
+                  </div>
+                  <input type="checkbox" id="postFeatured" style="width: 18px; height: 18px; accent-color: var(--accent-crimson);" />
+                </div>
+                
+                <div id="featuredOrderGroup" class="form-group" style="margin-top: 12px; margin-bottom: 0;" hidden>
+                  <label for="postFeaturedOrder" class="form-label" style="font-size: 0.75rem;">Slider Display Order</label>
+                  <input type="number" id="postFeaturedOrder" class="form-input" value="1" min="0" step="1" style="padding: 6px 10px; font-size: 0.85rem;" />
+                  <small class="editor-field-hint">Lower numbers appear first. Use a non-negative whole number.</small>
+                </div>
+              </div>
+
+              <!-- Tags Manager -->
+              <div class="form-group" style="margin-top: 18px;">
+                <label for="tagInput" class="form-label">Tags (Type and press Enter or Comma)</label>
+                <div class="tags-input-container" id="tagsContainer">
+                  <input type="text" id="tagInput" class="tag-raw-input" placeholder="Add tag..." />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <footer class="footer-credit admin-site-credit">Made by <a href="https://softcrafta.in/">Softcrafta</a></footer>
+  </div>
+
+  <dialog id="editorInsertDialog" class="editor-insert-dialog" aria-labelledby="editorDialogTitle">
+    <form id="editorDialogForm" method="dialog">
+      <header class="editor-dialog-header">
+        <h3 id="editorDialogTitle">Insert content</h3>
+        <button type="button" class="image-modal-close" data-dialog-close aria-label="Close dialog">×</button>
+      </header>
+      <div id="editorDialogFields" class="editor-dialog-fields"></div>
+      <div class="editor-dialog-actions">
+        <button type="button" class="action-btn-sm" data-dialog-close>Cancel</button>
+        <button type="submit" class="btn-cta">Insert</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="articleImageModalOverlay" class="article-image-modal-overlay hidden" aria-hidden="true">
+    <div class="article-image-modal" role="dialog" aria-modal="true" aria-labelledby="articleImageModalTitle">
+      <div class="article-image-modal-header">
+        <h3 id="articleImageModalTitle">Insert Images</h3>
+        <button type="button" id="closeArticleImageModalBtn" class="image-modal-close" aria-label="Close image modal">×</button>
+      </div>
+
+      <div class="article-image-modal-body">
+        <div id="articleImageDropzone" class="article-image-dropzone" tabindex="0" role="button" aria-label="Drop image files">
+          <div class="dropzone-inner">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="opacity:0.8; margin-bottom: 12px;">
+              <path d="M12 16V4"></path>
+              <path d="M7 9l5-5 5 5"></path>
+              <path d="M20 16.5A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9z"></path>
+            </svg>
+            <div id="dropzoneText" class="dropzone-text">Drag &amp; Drop Images Here</div>
+            <div class="dropzone-action">or Choose Images</div>
+          </div>
+        </div>
+
+        <input id="articleImageFileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+        <div class="article-image-upload-trigger-wrap">
+          <button type="button" id="articleImageChooseBtn" class="btn-cta">Choose Images</button>
+        </div>
+
+        <div id="articleImageSelectedSection" class="article-image-selected-section" style="display: none;">
+          <div class="article-image-selected-header">
+            <span>Selected Images</span>
+            <span id="articleImageCountBadge" class="image-count-badge">0</span>
+          </div>
+          <div id="articleImageSelectedList" class="article-image-selected-list"></div>
+        </div>
+
+        <section class="article-image-library" aria-labelledby="articleImageLibraryTitle">
+          <div class="article-image-selected-header">
+            <span id="articleImageLibraryTitle">R2 Image Library</span>
+            <button type="button" id="refreshArticleImageLibraryBtn" class="action-btn-sm">Refresh</button>
+          </div>
+          <p id="articleImageLibraryStatus" class="article-image-modal-status">Loading saved images…</p>
+          <div id="articleImageLibraryList" class="article-image-library-list"></div>
+        </section>
+      </div>
+
+      <div class="article-image-modal-footer">
+        <button type="button" id="cancelArticleImageModalBtn" class="action-btn-sm">Cancel</button>
+        <button type="button" id="insertArticleImagesBtn" class="btn-cta" disabled>Insert Images</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/admin-editor.js"></script>
+</body>
+</html>
