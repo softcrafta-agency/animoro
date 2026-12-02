@@ -1,0 +1,217 @@
+import {
+  ARTICLE_SITE_ORIGIN,
+  createUniqueArticleSlug,
+  isValidArticleSlug,
+  normalizeArticleSlug
+} from '../../js/article-url.js';
+import {
+  isValidAnimeSlug,
+  normalizeAnimeSlug
+} from '../../js/anime-url.js';
+import { getArticleCategories } from '../../js/article-editor-fields.js';
+import { isValidAuthorSlug } from '../../js/author-data.js';
+import { GENRES, getGenrePath } from '../../js/genre-data.js';
+
+export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
+
+const STATIC_PATHS = [
+  '/',
+  '/blogs.html',
+  '/anime-list',
+  '/manhwa',
+  '/manhwa/the-greatest-estate-developer',
+  '/upcoming-anime',
+  '/anime-calendar.html',
+  '/about.html',
+  '/contact.html',
+  '/privacy.html',
+  '/terms',
+  '/discover',
+  '/genres',
+  '/recommendations',
+  '/schedule',
+  '/news',
+  ...GENRES.map(getGenrePath),
+];
+const MAX_SITEMAP_URLS = 50000;
+
+function isPublicRecord(record) {
+  return record.deleted !== true &&
+    record.isDeleted !== true &&
+    record.isPrivate !== true &&
+    record.private !== true &&
+    record.isPublic !== false &&
+    record.public !== false &&
+    record.deletedAt == null &&
+    record.visibility !== 'draft' &&
+    record.visibility !== 'private' &&
+    record.visibility !== 'deleted' &&
+    record.status !== 'draft' &&
+    record.status !== 'private' &&
+    record.status !== 'deleted' &&
+    record.status !== 'archived';
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function toIsoDate(value) {
+  if (value == null) return null;
+
+  let date;
+  if (typeof value.toDate === 'function') {
+    date = value.toDate();
+  } else if (value instanceof Date) {
+    date = value;
+  } else {
+    date = new Date(value);
+  }
+
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+function getLastModified(post) {
+  for (const field of ['updatedAt', 'publishedAt', 'createdAt']) {
+    const date = toIsoDate(post[field]);
+    if (date) return date;
+  }
+  return null;
+}
+
+function articleUrl(slug) {
+  return new URL(`/blog/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
+function animeUrl(slug) {
+  return new URL(`/anime/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
+function upcomingAnimeUrl(slug) {
+  return new URL(`/upcoming-anime/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
+function authorUrl(slug) {
+  return new URL(`/author/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
+export function assignPostSlugs(posts) {
+  const reservedSlugs = new Set(
+    posts
+      .map(post => post.slug)
+      .filter(isValidArticleSlug)
+  );
+
+  return posts.map(post => {
+    if (isValidArticleSlug(post.slug)) return post;
+
+    const baseSlug = normalizeArticleSlug(post.title);
+    const slug = createUniqueArticleSlug(baseSlug, reservedSlugs);
+    reservedSlugs.add(slug);
+    return { ...post, slug };
+  });
+}
+
+export function assignAnimeSlugs(entries) {
+  const reservedSlugs = new Set(
+    entries.map(entry => entry.slug).filter(isValidAnimeSlug)
+  );
+
+  return entries.map(entry => {
+    if (isValidAnimeSlug(entry.slug)) return entry;
+    const slug = createUniqueArticleSlug(normalizeAnimeSlug(entry.title), reservedSlugs);
+    reservedSlugs.add(slug);
+    return { ...entry, slug };
+  });
+}
+
+function categoryUrl(name) {
+  return `${SITE_ORIGIN}/category.html?category=${encodeURIComponent(name)}`;
+}
+
+function appendUrl(urls, location, lastModified = null) {
+  urls.push(
+    `  <url>\n` +
+      `    <loc>${escapeXml(location)}</loc>\n` +
+      (lastModified ? `    <lastmod>${escapeXml(lastModified)}</lastmod>\n` : '') +
+      `  </url>`
+  );
+}
+
+export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = []) {
+  const urls = [];
+  const seenLocations = new Set();
+
+  function add(location, lastModified) {
+    if (seenLocations.has(location)) return;
+    if (seenLocations.size >= MAX_SITEMAP_URLS) {
+      throw new RangeError(`Sitemap exceeds the ${MAX_SITEMAP_URLS}-URL protocol limit.`);
+    }
+    seenLocations.add(location);
+    appendUrl(urls, location, lastModified);
+  }
+
+  for (const path of STATIC_PATHS) {
+    add(new URL(path, `${SITE_ORIGIN}/`).toString());
+  }
+
+  const publicPosts = posts.filter(post =>
+    post.status === 'published' && isPublicRecord(post) && isValidArticleSlug(post.slug)
+  );
+  const publicAnime = animeEntries.filter(anime =>
+    anime.visibility === 'published' && isPublicRecord(anime) && isValidAnimeSlug(anime.slug)
+  );
+  const publicUpcoming = upcomingEntries.filter(anime =>
+    anime.status === 'published' && isPublicRecord(anime) && isValidAnimeSlug(anime.slug)
+  );
+  const publicAuthors = authors.filter(author =>
+    typeof author.name === 'string' &&
+    author.name.trim() &&
+    isValidAuthorSlug(author.slug) &&
+    publicPosts.some(post =>
+      post.authorId === author.id ||
+      post.authorSlug === author.slug ||
+      (!post.authorSlug && post.authorName === author.name)
+    )
+  );
+  const categoryLastModified = new Map();
+
+  for (const post of publicPosts) {
+    for (const category of getArticleCategories(post)) {
+      const lastModified = getLastModified(post);
+      if (lastModified &&
+          (!categoryLastModified.has(category) || lastModified > categoryLastModified.get(category))) {
+        categoryLastModified.set(category, lastModified);
+      } else if (!categoryLastModified.has(category)) {
+        categoryLastModified.set(category, null);
+      }
+    }
+  }
+
+  for (const anime of publicAnime) add(animeUrl(anime.slug), getLastModified(anime));
+  for (const anime of publicUpcoming) add(upcomingAnimeUrl(anime.slug), getLastModified(anime));
+
+  for (const [name, lastModified] of [...categoryLastModified.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    add(categoryUrl(name), lastModified);
+  }
+
+  for (const author of publicAuthors) {
+    add(authorUrl(author.slug), getLastModified(author));
+  }
+
+  for (const post of publicPosts) {
+    add(articleUrl(post.slug), getLastModified(post));
+  }
+
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    `${urls.join('\n')}\n` +
+    '</urlset>'
+  );
+}

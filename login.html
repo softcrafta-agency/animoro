@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — Animoro</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#07070a" />
+  <link rel="icon" type="image/png" href="/favicon-small.png" />
+  <link rel="apple-touch-icon" href="/favicon-small.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/css/animoro.css" />
+</head>
+<body class="auth-page-body">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header" data-shell="animoro-2">
+    <div class="container header-inner">
+      <a href="/" class="brand" aria-label="Animoro home">
+        <img src="/logo-small.webp" alt="" width="36" height="36" />
+        <span class="brand-word">ANIMORO</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation"><a href="/" data-nav="home">Home</a><a href="/discover" data-nav="discover">Discover</a><a href="/anime-list" data-nav="anime">Anime</a><a href="/genres" data-nav="genres">Genres</a><a href="/recommendations" data-nav="recommendations">Recommendations</a><a href="/schedule" data-nav="schedule">Schedule</a><a href="/news" data-nav="news">News</a></nav>
+      <div class="header-actions">
+        <a href="/search.html" class="icon-btn header-search-btn" data-open-search aria-label="Search anime" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></a>
+        <a href="/my-list" class="header-mylist" data-nav="my-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span>My List</span></a>
+        <div class="user-menu" id="headerUserMenu">
+          <a href="/login.html" class="btn btn-primary user-signin" id="headerSignInBtn">Log in</a>
+        </div>
+        <button class="icon-btn menu-btn" id="hamburgerBtn" type="button" aria-controls="mobileNavDrawer" aria-expanded="false" aria-label="Open menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></button>
+      </div>
+    </div>
+  </header>
+  <div class="drawer-backdrop" id="mobileBackdrop"></div>
+  <aside class="drawer" id="mobileNavDrawer" aria-label="Site menu" aria-hidden="true" inert>
+    <div class="drawer-head">
+      <a href="/" class="brand" aria-label="Animoro home"><img src="/logo-small.webp" alt="" width="36" height="36" /><span class="brand-word">ANIMORO</span></a>
+      <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    </div>
+    <nav class="drawer-nav" aria-label="Mobile navigation"><a href="/" data-nav="home">Home</a><a href="/discover" data-nav="discover">Discover</a><a href="/anime-list" data-nav="anime">Anime</a><a href="/genres" data-nav="genres">Genres</a><a href="/recommendations" data-nav="recommendations">Recommendations</a><a href="/schedule" data-nav="schedule">Schedule</a><a href="/news" data-nav="news">News</a></nav>
+    <p class="drawer-label">Your account</p>
+    <nav class="drawer-nav" aria-label="Account">
+      <a href="/my-list" data-nav="my-list">My List</a>
+      <a href="/account.html" data-nav="profile" data-auth="signed-in" hidden>Profile</a>
+      <a href="/login.html" data-nav="login" data-auth="signed-out">Log in</a>
+    </nav>
+  </aside>
+  <nav class="bottom-nav" id="mobileBottomNav" aria-label="Quick navigation">
+    <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"></path></svg><span>Home</span></a>
+    <a href="/discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg><span>Discover</span></a>
+    <a href="/search.html" data-open-search><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><span>Search</span></a>
+    <a href="/my-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span>My List</span></a>
+    <button type="button" id="mobileMoreNavButton" aria-controls="mobileNavDrawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg><span>Menu</span></button>
+  </nav>
+  <main class="auth-shell" id="main-content">
+    <div class="auth-card">
+      <a href="/" class="brand-logo auth-brand" aria-label="Animoro Home">
+        <img class="brand-logo-image" src="/animoro-logo-circle.webp" alt="Animoro" width="384" height="384" />
+      </a>
+
+      <div class="auth-header-copy">
+        <h1>Welcome back</h1>
+        <p>Log in to track what you watch, count episodes and keep your favourites.</p>
+      </div>
+
+      <div id="authFeedback" class="form-feedback" aria-live="polite" hidden></div>
+
+      <button type="button" id="googleSignInBtn" class="btn-google-auth">
+        <span class="google-mark" aria-hidden="true">G</span>
+        Continue with Google
+      </button>
+
+      <div class="auth-divider"><span>or use email</span></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label for="loginEmail" class="form-label">Email</label>
+          <input id="loginEmail" name="email" type="email" class="form-input" placeholder="you@example.com" autocomplete="email" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword" class="form-label">Password</label>
+          <div class="password-field">
+            <input id="loginPassword" name="password" type="password" class="form-input" placeholder="Enter your password" autocomplete="current-password" required />
+            <button type="button" class="password-toggle" data-target="loginPassword" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <div class="auth-inline-row">
+          <a href="#" id="forgotPasswordLink" class="auth-link">Forgot password?</a>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn-cta auth-submit-btn">Log in</button>
+      </form>
+
+      <p class="auth-subtle-copy">
+        Need an account?
+        <a href="/register.html" id="createAccountLink" class="auth-link">Create one</a>
+      </p>
+          </div>
+  </main>
+
+  <script type="module">
+    import { loginWithEmail, loginWithGoogle, requestPasswordReset, watchAuthState } from '/js/auth.js';
+    import {
+      applyPendingMyListAction,
+      getPendingMyListItem,
+      rememberPendingMyListActionError,
+    } from '/js/my-list.js';
+    import { getPostAuthRedirect } from '/js/auth-guard.js';
+
+    const feedback = document.getElementById('authFeedback');
+    const form = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+    const googleBtn = document.getElementById('googleSignInBtn');
+    const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+    const createAccountLink = document.getElementById('createAccountLink');
+    const redirectParam = new URLSearchParams(window.location.search).get('redirect');
+    if (redirectParam) {
+      const registerUrl = new URL('/register.html', window.location.origin);
+      registerUrl.searchParams.set('redirect', getPostAuthRedirect('/'));
+      createAccountLink.href = `${registerUrl.pathname}${registerUrl.search}`;
+    }
+
+    const setFeedback = (message, type = 'error') => {
+      feedback.textContent = message;
+      feedback.className = 'form-feedback ' + (type === 'success' ? 'success' : 'error');
+      feedback.hidden = !message;
+    };
+
+    const redirectAfterAuth = () => {
+      window.location.replace(getPostAuthRedirect('/my-list.html'));
+    };
+
+    let finalizeAuthPromise = null;
+    const finalizeAuth = () => {
+      if (finalizeAuthPromise) return finalizeAuthPromise;
+      finalizeAuthPromise = (async () => {
+        try {
+          const pending = getPendingMyListItem();
+          if (pending) await applyPendingMyListAction();
+        } catch (error) {
+          console.error('Could not resume the pending My List action:', error);
+          rememberPendingMyListActionError(error);
+        }
+        redirectAfterAuth();
+      })();
+      return finalizeAuthPromise;
+    };
+
+    let initialAuthStateResolved = false;
+    watchAuthState((user) => {
+      if (initialAuthStateResolved) return;
+      initialAuthStateResolved = true;
+      if (user) finalizeAuth();
+    });
+
+    const togglePassword = (button) => {
+      const target = document.getElementById(button.dataset.target);
+      if (!target) return;
+      const isHidden = target.type === 'password';
+      target.type = isHidden ? 'text' : 'password';
+      button.textContent = isHidden ? 'Hide' : 'Show';
+    };
+
+    document.querySelectorAll('.password-toggle').forEach((button) => {
+      button.addEventListener('click', () => togglePassword(button));
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      setFeedback('', 'error');
+
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!email || !password) {
+        setFeedback('Please enter both your email and password.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Logging in...';
+
+      try {
+        await loginWithEmail(email, password);
+        setFeedback('Signed in successfully. Redirecting…', 'success');
+        await finalizeAuth();
+      } catch (error) {
+        console.error(error);
+        const message = error?.message || 'Unable to sign in. Please try again.';
+        setFeedback(message.replace('Firebase:', '').trim());
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Log in';
+      }
+    });
+
+    googleBtn.addEventListener('click', async () => {
+      googleBtn.disabled = true;
+      googleBtn.textContent = 'Connecting...';
+      try {
+        await loginWithGoogle();
+        setFeedback('Google sign-in successful. Redirecting…', 'success');
+        await finalizeAuth();
+      } catch (error) {
+        console.error(error);
+        setFeedback(error?.message || 'Google sign-in failed. Please try again.');
+      } finally {
+        googleBtn.disabled = false;
+        googleBtn.textContent = 'Continue with Google';
+      }
+    });
+
+    forgotPasswordLink.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      if (!email) {
+        setFeedback('Enter your email address first, then request a password reset.');
+        return;
+      }
+
+      try {
+        await requestPasswordReset(email);
+        setFeedback('Password reset email sent. Check your inbox and spam folder.', 'success');
+      } catch (error) {
+        console.error(error);
+        setFeedback(error?.message || 'Unable to send a password reset email.');
+      }
+    });
+  </script>
+  <footer class="site-footer">
+    <div class="container footer-top">
+      <div class="footer-brand">
+        <a href="/" class="brand" aria-label="Animoro home"><img src="/logo-small.webp" alt="" width="36" height="36" loading="lazy" /><span class="brand-word">ANIMORO</span></a>
+        <p class="footer-tagline">Explore Beyond Anime.</p>
+        <p>Animoro helps you find your next anime by mood, story and genre, follow what airs this week, and read news and guides from our editors.</p>
+        
+      </div>
+      <div class="footer-col">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="/discover">Discover</a></li>
+          <li><a href="/anime-list">Anime catalogue</a></li>
+          <li><a href="/genres">Genres</a></li>
+          <li><a href="/recommendations">Recommendations</a></li>
+          <li><a href="/schedule">Schedule</a></li>
+          <li><a href="/anime-calendar.html">Anime Airing Today</a></li>
+          <li><a href="/upcoming-anime">Upcoming anime</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Read</h2>
+        <ul>
+          <li><a href="/news">News</a></li>
+          <li><a href="/blogs.html">Articles</a></li>
+          <li><a href="/category.html?category=Guides">Guides</a></li>
+          <li><a href="/category.html?category=Reviews">Reviews</a></li>
+          <li><a href="/manhwa">Comics &amp; webcomics</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Animoro</h2>
+        <ul>
+          <li><a href="/about.html">About Animoro</a></li>
+          <li><a href="/contact.html">Contact</a></li>
+          <li><a href="/privacy.html">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+          <li><a href="/my-list">My List</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>&copy; <span data-year>2026</span> Animoro. Anime titles and artwork belong to their creators and studios.</p>
+      <p>Made by <a href="https://softcrafta.in/">Softcrafta</a></p>
+    </div>
+  </footer>
+  <script type="module" src="/js/static-page.js"></script>
+</body>
+</html>

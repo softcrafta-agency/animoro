@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Animoro</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#080a0f" />
+  <link rel="icon" type="image/png" href="/favicon-small.png" />
+  <link rel="apple-touch-icon" href="/favicon-small.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="admin-body">
+
+  <!-- Admin Sidebar Navigation -->
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="admin-sidebar-header">
+      <a href="/" class="brand-logo">
+        <img class="brand-logo-image" src="/animoro-logo-circle.webp" alt="Animoro" width="384" height="384" />
+        <span class="brand-badge">ADMIN</span>
+      </a>
+    </div>
+
+    <nav class="admin-nav">
+      <div class="admin-nav-item active" data-tab="overview">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        Overview
+      </div>
+
+      <div class="admin-nav-item" data-tab="analytics">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
+        Visitor Analytics
+      </div>
+
+      <div class="admin-nav-item" data-tab="seo-copilot">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"></path><path d="m5.64 5.64 2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12"></path><circle cx="12" cy="12" r="4"></circle></svg>
+        Smart SEO Copilot
+      </div>
+
+      <div class="admin-nav-item" data-tab="posts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+        Articles
+      </div>
+
+      <div class="admin-nav-item" data-tab="authors">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
+        Authors
+      </div>
+
+      <div class="admin-nav-item" data-tab="anime">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
+        Anime List
+      </div>
+
+      <div class="admin-nav-item" data-tab="upcoming">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M12 2v20M2 12h20"></path></svg>
+        Upcoming Anime
+      </div>
+
+      <a href="admin-post-editor.html" class="admin-nav-item" style="text-decoration: none;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add New Article
+      </a>
+
+      <div class="admin-nav-item" data-tab="categories">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        Categories
+      </div>
+
+      <div class="admin-nav-item" data-tab="slider">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        Hero Slider
+      </div>
+
+      <div class="admin-nav-item" data-tab="contacts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+        Inquiries
+      </div>
+
+      <div class="admin-nav-item" data-tab="settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Settings
+      </div>
+    </nav>
+
+    <div class="admin-user-profile">
+      <div class="admin-user-info">
+        <span class="admin-user-email" id="adminUserEmail">admin</span>
+        <span class="admin-user-role">Administrator</span>
+      </div>
+      <button id="adminLogoutBtn" class="action-btn-sm" title="Sign Out">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Admin Main Wrapper -->
+  <div class="admin-main-wrapper">
+    <!-- Topbar -->
+    <header class="admin-topbar">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <button id="adminMobileToggle" class="action-btn-sm" aria-label="Open dashboard navigation" aria-controls="adminSidebar" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <h1 class="admin-topbar-title" id="adminViewTitle">Dashboard Overview</h1>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <a href="/" target="_blank" class="action-btn-sm" title="Open Public Website">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+          Live Website
+        </a>
+        <a href="admin-post-editor.html" class="btn-cta" style="padding: 8px 16px; font-size: 0.85rem;">
+          + New Article
+        </a>
+      </div>
+    </header>
+
+    <div class="admin-content">
+
+      <!-- Global Firestore Permission Alert Banner -->
+      <div id="firestorePermissionAlert" style="display: none; background: rgba(225, 29, 72, 0.12); border: 1px solid rgba(225, 29, 72, 0.4); border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
+        <div style="display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;">
+          <div style="display: flex; gap: 12px; align-items: flex-start; max-width: 780px;">
+            <span style="font-size: 1.5rem; line-height: 1;">⚠️</span>
+            <div>
+              <strong style="color: #f87171; font-size: 0.95rem; display: block; margin-bottom: 4px;">Firestore Rules Activation Needed</strong>
+              <p style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0;">
+                Your Firebase project rejected requests to the <strong>posts</strong> collection (Missing or insufficient permissions). Copy and publish the security rules in your Firebase Console to enable full access.
+              </p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="button" id="alertCopyRulesBtn" class="btn-cta" style="padding: 8px 16px; font-size: 0.85rem; background: var(--accent-crimson);">
+              📋 Copy Rules
+            </button>
+            <button type="button" id="alertGoSettingsBtn" class="action-btn-sm" style="padding: 8px 14px; font-size: 0.85rem;">
+              View Rules &rarr;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button class="admin-sidebar-backdrop" id="adminSidebarBackdrop" type="button" aria-label="Close dashboard navigation"></button>
+
+      <!-- ============================================================
+           TAB 1: DASHBOARD OVERVIEW
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-overview">
+        <!-- Real KPI Cards (Firestore counts) -->
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <span class="kpi-label">Total Articles</span>
+            <div class="kpi-value" id="kpiTotalPosts">0</div>
+            <span class="kpi-hint">Created in Firestore</span>
+          </div>
+
+          <div class="kpi-card highlight">
+            <span class="kpi-label">Total Reader Views</span>
+            <div class="kpi-value" id="kpiTotalViews">0</div>
+            <span class="kpi-hint">Summed across all stories</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Published</span>
+            <div class="kpi-value" id="kpiPublished" style="color: #34d399;">0</div>
+            <span class="kpi-hint">Live on site</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Drafts</span>
+            <div class="kpi-value" id="kpiDrafts" style="color: #fbbf24;">0</div>
+            <span class="kpi-hint">Unpublished work</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Hero Featured</span>
+            <div class="kpi-value" id="kpiFeatured" style="color: var(--accent-crimson);">0</div>
+            <span class="kpi-hint">Active in slider</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Categories</span>
+            <div class="kpi-value" id="kpiCategories">0</div>
+            <span class="kpi-hint">Content verticals</span>
+          </div>
+        </div>
+
+        <!-- Real Analytics Performance Chart -->
+        <div class="analytics-card">
+          <div class="analytics-header">
+            <div>
+              <h3 style="font-family: var(--font-display); font-size: 1.15rem;">Article View Performance</h3>
+              <p style="font-size: 0.8rem; color: var(--text-muted);">Real visitor counts graphed per published article</p>
+            </div>
+            <span class="badge-category" style="margin: 0;">Cloud Firestore Real-Time</span>
+          </div>
+          <div id="analyticsChartContainer">
+            <!-- Rendered by js/analytics.js -->
+          </div>
+        </div>
+
+        <!-- Top Performing Articles Table -->
+        <div class="data-table-container">
+          <div class="table-toolbar">
+            <h3 style="font-family: var(--font-display); font-size: 1.1rem;">Top Performing Stories</h3>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Sorted by reader view count</span>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Article</th>
+                  <th>Category</th>
+                  <th>Views</th>
+                  <th>Published Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="topPerformingTableBody">
+                <!-- Loaded from Firestore -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-analytics" style="display: none;">
+        <div class="analytics-dashboard-toolbar">
+          <div>
+            <h2>Visitor Analytics</h2>
+            <p>Consent-based, pseudonymous public-page activity. Date boundaries use UTC.</p>
+          </div>
+          <div class="analytics-date-controls">
+            <label class="analytics-control">
+              <span>Date range</span>
+              <select id="analyticsDatePreset" class="form-input">
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7" selected>Last 7 Days</option>
+                <option value="30">Last 30 Days</option>
+                <option value="90">Last 90 Days</option>
+                <option value="custom">Custom Date Range</option>
+              </select>
+            </label>
+            <div id="analyticsCustomDates" class="analytics-custom-dates" hidden>
+              <label class="analytics-control"><span>From</span><input id="analyticsStartDate" class="form-input" type="date" /></label>
+              <label class="analytics-control"><span>To</span><input id="analyticsEndDate" class="form-input" type="date" /></label>
+            </div>
+            <button type="button" id="refreshVisitorAnalytics" class="action-btn-sm">Refresh</button>
+          </div>
+        </div>
+        <div id="analyticsDashboardStatus" class="analytics-dashboard-status" role="status" aria-live="polite"></div>
+
+        <div class="analytics-summary-grid">
+          <article class="analytics-summary-card"><span>Total Page Views</span><strong id="visitorMetricPageViews">0</strong></article>
+          <article class="analytics-summary-card"><span>Unique Visitors</span><strong id="visitorMetricUnique">0</strong></article>
+          <article class="analytics-summary-card"><span>Today's Visitors</span><strong id="visitorMetricToday">0</strong></article>
+          <article class="analytics-summary-card"><span>Active Visitors</span><strong id="visitorMetricActive">0</strong><small id="visitorMetricActiveTime">Activity in last 5 minutes</small></article>
+          <article class="analytics-summary-card"><span>Returning Visitors</span><strong id="visitorMetricReturning">0</strong></article>
+          <article class="analytics-summary-card"><span>Average Engagement</span><strong id="visitorMetricEngagement">0 sec</strong></article>
+        </div>
+
+        <div class="analytics-chart-grid">
+          <article class="analytics-chart-card"><h3>Page Views Over Time</h3><div id="analyticsPageViewsChart"></div></article>
+          <article class="analytics-chart-card"><h3>Unique Visitors Over Time</h3><div id="analyticsUniqueVisitorsChart"></div></article>
+          <article class="analytics-chart-card"><h3>Device Category</h3><div id="analyticsDeviceChart"></div></article>
+          <article class="analytics-chart-card"><h3>Browser Distribution</h3><div id="analyticsBrowserChart"></div></article>
+          <article class="analytics-chart-card"><h3>Operating Systems</h3><div id="analyticsOperatingSystemChart"></div></article>
+          <article class="analytics-chart-card"><h3>Traffic Sources</h3><div id="analyticsTrafficSourceChart"></div></article>
+        </div>
+
+        <article class="analytics-chart-card analytics-top-articles">
+          <h3>Top-Performing Articles</h3>
+          <div class="table-responsive">
+            <table class="admin-table"><thead><tr><th>Article</th><th>Page Views</th></tr></thead><tbody id="analyticsTopArticlesBody"></tbody></table>
+          </div>
+        </article>
+
+        <article class="analytics-activity-card">
+          <div class="analytics-activity-heading">
+            <div><h3>Visitor Activity</h3><p>Newest consented public page events first. Full IP addresses and precise locations are not collected.</p></div>
+          </div>
+          <div class="analytics-activity-filters">
+            <label class="analytics-control"><span>Search visitor/page</span><input id="analyticsEventSearch" class="form-input" type="search" maxlength="100" placeholder="Visitor ID, page, article" /></label>
+            <label class="analytics-control"><span>Device</span><select id="analyticsDeviceFilter" class="form-input"><option value="">All devices</option><option value="mobile">Mobile</option><option value="desktop">Desktop</option><option value="tablet">Tablet</option></select></label>
+            <label class="analytics-control"><span>Article</span><select id="analyticsArticleFilter" class="form-input"><option value="">All articles</option></select></label>
+            <label class="analytics-control"><span>Source</span><select id="analyticsSourceFilter" class="form-input"><option value="">All sources</option><option value="organic_search">Organic search</option><option value="referral">Referral</option><option value="social">Social</option><option value="campaign">Campaign</option><option value="unknown">Unknown / unattributed</option></select></label>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table analytics-events-table">
+              <thead><tr><th>Visitor ID</th><th>Device</th><th>Browser</th><th>Operating System</th><th>Location</th><th>Page / Article</th><th>Referrer / Source</th><th>Time (UTC)</th><th>Event</th></tr></thead>
+              <tbody id="analyticsEventsBody"><tr><td colspan="9">Choose a date range to load activity.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="analytics-pagination"><span id="analyticsEventsPageStatus" aria-live="polite"></span><div><button type="button" id="analyticsEventsPrevious" class="action-btn-sm" disabled>Previous</button><button type="button" id="analyticsEventsNext" class="action-btn-sm" disabled>Next</button></div></div>
+        </article>
+
+        <article class="analytics-visitor-details" id="analyticsVisitorDetails" hidden>
+          <div class="analytics-activity-heading">
+            <div><h3>Visitor Page-View History</h3><p id="analyticsVisitorDetailsLabel"></p></div>
+            <button type="button" id="closeAnalyticsVisitorDetails" class="action-btn-sm">Close</button>
+          </div>
+          <div class="table-responsive"><table class="admin-table"><thead><tr><th>Page / Article</th><th>Device</th><th>Referrer</th><th>Time (UTC)</th></tr></thead><tbody id="analyticsVisitorHistoryBody"></tbody></table></div>
+          <button type="button" id="analyticsVisitorHistoryNext" class="action-btn-sm" hidden>Load Older Activity</button>
+        </article>
+        <p class="analytics-metric-note">Unique and returning visitors are based on the opted-in random first-party visitor ID. Sessions use a 30-minute inactivity timeout. IDs may change when browser storage is cleared or a different browser/device is used. Engagement is reported when a page is left and may be incomplete if the browser closes abruptly.</p>
+      </section>
+
+      <section class="admin-tab-pane seo-copilot-dashboard" id="tab-seo-copilot" style="display: none;">
+        <div class="seo-copilot-dashboard-header">
+          <div>
+            <p class="article-performance-eyebrow">Editorial intelligence</p>
+            <h2>Smart SEO Copilot</h2>
+            <p>Groq-generated editorial suggestions and separately sourced analytics. Accept or reject suggestions; article text is never changed automatically.</p>
+          </div>
+          <span id="seoCopilotUsageSummary" class="seo-copilot-usage-summary">Usage metrics will appear after analysis.</span>
+        </div>
+
+        <div class="seo-copilot-filters" aria-label="Filter SEO Copilot records">
+          <label class="analytics-control"><span>Article</span><select id="seoCopilotFilterArticle" class="form-input"><option value="">All articles</option></select></label>
+          <label class="analytics-control"><span>From</span><input id="seoCopilotFilterStart" class="form-input" type="date" /></label>
+          <label class="analytics-control"><span>To</span><input id="seoCopilotFilterEnd" class="form-input" type="date" /></label>
+          <label class="analytics-control"><span>Recommendation type</span>
+            <select id="seoCopilotFilterType" class="form-input">
+              <option value="all">All types</option>
+              <option value="primary-topic">Primary topic</option>
+              <option value="secondary-topic">Secondary topic</option>
+              <option value="long-tail">Long-tail</option>
+              <option value="semantic">Semantic</option>
+              <option value="content-gap">Content gap</option>
+              <option value="heading">Heading</option>
+              <option value="faq">FAQ</option>
+              <option value="internal-link">Internal link</option>
+              <option value="grammar">Grammar</option>
+              <option value="readability">Readability</option>
+              <option value="search-console">Search Console</option>
+            </select>
+          </label>
+          <label class="analytics-control"><span>Status</span>
+            <select id="seoCopilotFilterStatus" class="form-input">
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+          <button type="button" id="seoCopilotRefresh" class="action-btn-sm">Refresh</button>
+        </div>
+        <p id="seoCopilotDashboardStatus" class="analytics-dashboard-status" role="status" aria-live="polite">Loading SEO Copilot…</p>
+
+        <article class="analytics-chart-card seo-copilot-performance">
+          <div class="seo-copilot-section-heading">
+            <div><h3>Article Performance</h3><p>Reader views are distinct from Google Search Console impressions and rankings.</p></div>
+            <label class="analytics-control"><span>Analyze article</span><select id="seoCopilotPerformanceArticle" class="form-input"><option value="">Select an article</option></select></label>
+            <button type="button" id="seoCopilotAnalyzeSelected" class="btn-cta">Analyze selected</button>
+          </div>
+          <div id="seoCopilotArticlePerformance" class="seo-copilot-performance-grid">Select an article to view its recorded performance.</div>
+        </article>
+
+        <div class="seo-copilot-dashboard-grid">
+          <article class="analytics-chart-card">
+            <h3>Semantic SEO Analysis</h3>
+            <div id="seoCopilotDashboardSemantic">Run an analysis to see semantic SEO findings.</div>
+            <h4>Suggested headings</h4>
+            <div id="seoCopilotDashboardHeadings"></div>
+            <h4>Internal links</h4>
+            <div id="seoCopilotDashboardInternalLinks"></div>
+          </article>
+          <article class="analytics-chart-card">
+            <h3>Content Quality</h3>
+            <div id="seoCopilotDashboardQuality">Content quality results will appear after analysis.</div>
+          </article>
+        </div>
+
+        <article class="analytics-chart-card">
+          <h3>AI Keyword Suggestions</h3>
+          <div id="seoCopilotDashboardSuggestions" class="seo-copilot-recommendations">No pending recommendations loaded.</div>
+        </article>
+
+        <article class="analytics-chart-card">
+          <h3>Search Console Opportunities</h3>
+          <p id="seoCopilotDashboardGscStatus">Search Console is not connected. No impressions or rankings are inferred.</p>
+          <div id="seoCopilotDashboardGscRows"></div>
+          <div id="seoCopilotDashboardConsoleSuggestions" class="seo-copilot-recommendations">No Search Console opportunities loaded.</div>
+        </article>
+
+        <div class="seo-copilot-dashboard-grid">
+          <article class="analytics-chart-card">
+            <h3>Accepted Suggestions</h3>
+            <div id="seoCopilotAccepted" class="seo-copilot-recommendations">No accepted suggestions loaded.</div>
+          </article>
+          <article class="analytics-chart-card">
+            <h3>Rejected Suggestions</h3>
+            <div id="seoCopilotRejected" class="seo-copilot-recommendations">No rejected suggestions loaded.</div>
+          </article>
+        </div>
+
+        <article class="analytics-chart-card">
+          <h3>Historical Analysis</h3>
+          <div id="seoCopilotHistory" class="seo-copilot-history">No analysis history loaded.</div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           TAB 2: ARTICLES MANAGEMENT
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-posts" style="display: none;">
+        <section class="article-performance" id="articlePerformanceDashboard" aria-labelledby="articlePerformanceTitle" aria-busy="true">
+          <div class="article-performance-header">
+            <div>
+              <p class="article-performance-eyebrow">Daily editorial intelligence</p>
+              <h2 id="articlePerformanceTitle">Yesterday’s performance</h2>
+              <p class="article-performance-subtitle">Consented, bot-filtered public traffic · Asia/Kolkata</p>
+            </div>
+            <div class="article-performance-controls">
+              <label class="performance-date-label" for="performanceDate">Review a day</label>
+              <input type="date" id="performanceDate" class="form-input performance-date-input" />
+              <button type="button" class="action-btn-sm" id="refreshArticlePerformance">Refresh analytics</button>
+            </div>
+          </div>
+          <p class="article-performance-status" id="articlePerformanceStatus" role="status" aria-live="polite">Loading analytics…</p>
+          <div class="article-performance-error" id="articlePerformanceError" role="alert" hidden></div>
+
+          <div class="performance-metrics-grid" id="performanceMetrics">
+            <article class="performance-metric-card">
+              <span class="performance-metric-label">Total page views</span>
+              <strong class="performance-metric-value" id="performancePageViews">—</strong>
+              <span class="performance-metric-note">All public pages</span>
+            </article>
+            <article class="performance-metric-card">
+              <span class="performance-metric-label">Unique visitors</span>
+              <strong class="performance-metric-value" id="performanceUniqueVisitors">—</strong>
+              <span class="performance-metric-note">Consented visitor IDs</span>
+            </article>
+            <article class="performance-metric-card">
+              <span class="performance-metric-label">Article views</span>
+              <strong class="performance-metric-value" id="performanceArticleViews">—</strong>
+              <span class="performance-metric-note">Published article pages</span>
+            </article>
+            <article class="performance-metric-card">
+              <span class="performance-metric-label">Published articles</span>
+              <strong class="performance-metric-value" id="performancePublishedArticles">—</strong>
+              <span class="performance-metric-note">Currently live</span>
+            </article>
+          </div>
+
+          <div class="performance-overview-grid">
+            <article class="performance-panel performance-chart-panel">
+              <div class="performance-panel-heading">
+                <div><h3>Traffic comparison</h3><p id="performanceComparisonLabel">Yesterday vs previous day</p></div>
+                <strong id="performanceTrafficChange" class="performance-change">—</strong>
+              </div>
+              <div id="performanceChart" class="performance-chart" aria-live="polite"></div>
+            </article>
+            <article class="performance-panel">
+              <div class="performance-panel-heading"><div><h3>Top articles</h3><p>Most viewed on the selected day</p></div></div>
+              <ol class="performance-article-list" id="performanceTopArticles"></ol>
+            </article>
+            <article class="performance-panel">
+              <div class="performance-panel-heading"><div><h3>Needs attention</h3><p>Lowest views on the selected day</p></div></div>
+              <ol class="performance-article-list" id="performanceLowestArticles"></ol>
+            </article>
+          </div>
+
+          <article class="performance-panel performance-suggestions-panel">
+            <div class="performance-panel-heading">
+              <div><h3>Today’s improvement suggestions</h3><p>Evidence-based opportunities, followed by general editorial guidance</p></div>
+            </div>
+            <div class="performance-suggestions-grid">
+              <section>
+                <h4><span class="performance-source-badge data">Data-based findings</span></h4>
+                <ul class="performance-suggestion-list" id="performanceFindings"></ul>
+              </section>
+              <section>
+                <h4><span class="performance-source-badge general">General recommendations</span></h4>
+                <ul class="performance-suggestion-list" id="performanceGeneralSuggestions"></ul>
+              </section>
+            </div>
+            <div class="performance-category-insight" id="performanceCategoryInsight"></div>
+          </article>
+
+          <article class="performance-panel performance-table-panel">
+            <div class="performance-panel-heading"><div><h3>Article performance</h3><p>Compare views with the immediately preceding complete day · select a title to edit</p></div></div>
+            <div class="table-responsive">
+              <table class="admin-table performance-table">
+                <thead><tr><th>Article</th><th id="performanceCurrentDayHeading">Yesterday views</th><th>Previous day views</th><th>Change</th><th>Performance</th></tr></thead>
+                <tbody id="performanceArticleTable"><tr><td colspan="5" class="performance-empty-state">Loading article performance…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+        <div class="data-table-container">
+          <div class="table-toolbar">
+            <div class="table-filter-group">
+              <button class="action-btn-sm post-filter-btn active" data-filter="all">All Articles</button>
+              <button class="action-btn-sm post-filter-btn" data-filter="published">Published</button>
+              <button class="action-btn-sm post-filter-btn" data-filter="draft">Drafts</button>
+              <button class="action-btn-sm post-filter-btn" data-filter="featured">Featured</button>
+            </div>
+            <div>
+              <input type="text" id="postsSearchInput" class="table-search-input" placeholder="Search articles..." />
+            </div>
+          </div>
+          <div class="admin-selection-toolbar">
+            <span id="postsSelectedCount" aria-live="polite">0 selected</span>
+            <span class="admin-selection-hint">Select all applies to the current page only.</span>
+            <div>
+              <button type="button" id="postsBulkEditButton" class="action-btn-sm" disabled>Bulk Edit</button>
+              <button type="button" id="postsBulkDeleteButton" class="action-btn-sm delete" disabled>Bulk Delete</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="admin-table admin-selectable-table">
+              <thead>
+                <tr>
+                  <th><input type="checkbox" id="postsSelectAll" aria-label="Select all articles on this page" /></th>
+                  <th>Cover</th>
+                  <th>Title & Slug</th>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Featured Slider</th>
+                  <th>Views</th>
+                  <th>Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminPostsTableBody">
+                <!-- Loaded dynamically by js/admin-posts.js -->
+              </tbody>
+            </table>
+          </div>
+          <div class="admin-table-pagination" id="postsPagination">
+            <span data-page-status aria-live="polite">No records</span>
+            <div><button type="button" class="action-btn-sm" data-page-previous disabled>Previous</button><button type="button" class="action-btn-sm" data-page-next disabled>Next</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-anime" style="display: none;">
+        <div class="anime-admin-layout">
+          <div class="editor-card">
+            <div class="anime-form-heading-row">
+              <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;" id="animeFormHeading">Add Anime</h3>
+              <button type="button" id="openAnimeImportButton" class="action-btn-sm upcoming-import-open-button">Bulk JSON Import</button>
+            </div>
+            <div id="animeManagerFeedback" class="form-feedback" role="status"></div>
+            <form id="animeManagerForm">
+              <input type="hidden" id="animeDocumentId" />
+              <div class="form-group"><label class="form-label" for="animeTitle">Title</label><input class="form-input" id="animeTitle" maxlength="200" required /></div>
+              <div class="form-group"><label class="form-label" for="animeSlug">Slug</label><input class="form-input" id="animeSlug" maxlength="200" required /></div>
+              <div class="form-group"><label class="form-label" for="animeAlternativeTitles">Alternative Titles (comma separated)</label><input class="form-input" id="animeAlternativeTitles" /></div>
+              <div class="form-group"><label class="form-label" for="animeSynopsis">Synopsis</label><textarea class="form-textarea" id="animeSynopsis" maxlength="5000"></textarea></div>
+              <div class="form-group"><label class="form-label" for="animeSeoTitle">SEO Title (Optional)</label><input class="form-input" id="animeSeoTitle" maxlength="200" /></div>
+              <div class="form-group"><label class="form-label" for="animeSeoDescription">SEO Description (Optional)</label><textarea class="form-textarea" id="animeSeoDescription" maxlength="1000"></textarea></div>
+              <div class="form-group"><label class="form-label" for="animeCoverImage">Cover Image URL</label><input class="form-input" id="animeCoverImage" type="url" /></div>
+              <div class="form-group"><label class="form-label" for="animeBannerImage">Banner Image URL</label><input class="form-input" id="animeBannerImage" type="url" /></div>
+              <div class="form-group"><label class="form-label" for="animeGenres">Genres (comma separated)</label><input class="form-input" id="animeGenres" /></div>
+              <div class="form-group"><label class="form-label" for="animeType">Type</label><input class="form-input" id="animeType" placeholder="TV, Movie, OVA..." /></div>
+              <div class="form-group"><label class="form-label" for="animeStatus">Series Status</label><select class="form-select" id="animeStatus"><option value="">Not specified</option><option value="upcoming">Upcoming</option><option value="airing">Airing</option><option value="completed">Completed</option><option value="hiatus">Hiatus</option></select></div>
+              <div class="form-group"><label class="form-label" for="animeReleaseYear">Release Year</label><input class="form-input" id="animeReleaseYear" type="number" min="1900" max="2200" /></div>
+              <div class="form-group"><label class="form-label" for="animeStudio">Studio</label><input class="form-input" id="animeStudio" /></div>
+              <div class="form-group"><label class="form-label" for="animeEpisodes">Episodes</label><input class="form-input" id="animeEpisodes" type="number" min="0" /></div>
+              <div class="form-group"><label class="form-label" for="animeSeason">Season</label><input class="form-input" id="animeSeason" placeholder="Spring 2026" /></div>
+              <div class="form-group"><label class="form-label" for="animeSource">Source</label><input class="form-input" id="animeSource" placeholder="Manga, Original..." /></div>
+              <div class="form-group"><label class="form-label" for="animeRating">Rating (only when verified)</label><input class="form-input" id="animeRating" type="number" min="0" max="10" step="0.1" /></div>
+              <div class="form-group"><label class="form-label" for="animeCharacters">Characters (comma separated)</label><input class="form-input" id="animeCharacters" /></div>
+              <div class="form-group"><label class="form-label" for="animeTags">Tags (comma separated)</label><input class="form-input" id="animeTags" /></div>
+              <div class="form-group anime-release-calendar-settings">
+                <label class="form-label" for="animeCalendarEnabled">Enable Release Calendar</label>
+                <div class="anime-release-calendar-toggle">
+                  <input id="animeCalendarEnabled" type="checkbox" />
+                  <span>Show this episode schedule on the public release calendar.</span>
+                </div>
+              </div>
+              <div id="animeReleaseCalendarFields" hidden>
+                <div class="form-group"><label class="form-label" for="animeEpisodeReleaseDate">Episode Release Date</label><input class="form-input" id="animeEpisodeReleaseDate" type="date" /></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeNumber">Episode Number (Optional)</label><input class="form-input" id="animeEpisodeNumber" maxlength="40" placeholder="12 or 12.5" /></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeTitle">Episode Title (Optional)</label><input class="form-input" id="animeEpisodeTitle" maxlength="200" /></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeReleaseTime">Release Time (Optional)</label><input class="form-input" id="animeEpisodeReleaseTime" type="time" /></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeTimezone">Release Timezone</label><input class="form-input" id="animeEpisodeTimezone" list="animeReleaseTimezones" placeholder="Asia/Kolkata" /><datalist id="animeReleaseTimezones"></datalist><small class="admin-selection-hint">Choose an IANA timezone. Defaults to Asia/Kolkata.</small></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeReleaseStatus">Release Schedule Status</label><select class="form-select" id="animeEpisodeReleaseStatus"><option value="Scheduled">Scheduled</option><option value="Released">Released</option><option value="Delayed">Delayed</option><option value="Cancelled">Cancelled</option></select></div>
+                <div class="form-group"><label class="form-label" for="animeEpisodeScheduleNotes">Schedule Notes (Optional)</label><textarea class="form-textarea" id="animeEpisodeScheduleNotes" maxlength="1000"></textarea></div>
+              </div>
+              <small class="admin-selection-hint">Weekly series details below are separate from individual dated episode schedules. Use Enable Release Calendar above to publish an episode date.</small>
+              <div class="form-group"><label class="form-label" for="animeReleaseDay">Weekly Release Day</label><select class="form-select" id="animeReleaseDay"><option value="">Not scheduled</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+              <div class="form-group"><label class="form-label" for="animeReleaseTime">Release Time</label><input class="form-input" id="animeReleaseTime" type="time" /></div>
+              <div class="form-group"><label class="form-label" for="animeTimezone">Release Timezone (IANA)</label><input class="form-input" id="animeTimezone" placeholder="Asia/Kolkata" /></div>
+              <div class="form-group"><label class="form-label" for="animeNextEpisode">Next Episode</label><input class="form-input" id="animeNextEpisode" type="number" min="1" /></div>
+              <div class="form-group"><label class="form-label" for="animeVisibility">Publication</label><select class="form-select" id="animeVisibility"><option value="draft">Draft</option><option value="published">Published</option></select></div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="submit" class="btn-cta" id="saveAnimeButton">Save Anime</button><button type="button" class="action-btn-sm" id="cancelAnimeEditButton" hidden>Cancel Edit</button></div>
+            </form>
+          </div>
+          <div class="data-table-container">
+            <div class="table-toolbar">
+              <h3 style="font-family:var(--font-display);font-size:1.1rem;">Anime Entries</h3>
+              <div class="anime-table-filters">
+                <input type="text" id="animeSearchInput" class="table-search-input" placeholder="Search anime..." aria-label="Search anime" />
+                <select id="animeVisibilityFilter" class="form-select" aria-label="Filter anime by publication"><option value="all">All publication</option><option value="published">Published</option><option value="draft">Draft</option></select>
+              </div>
+            </div>
+            <div class="admin-selection-toolbar">
+              <span id="animeSelectedCount" aria-live="polite">0 selected</span>
+              <span class="admin-selection-hint">Select all applies to the current page only.</span>
+              <div><button type="button" id="animeManageListsButton" class="action-btn-sm">Anime Lists</button><button type="button" id="animeAddToListButton" class="action-btn-sm" disabled>Add to List</button><button type="button" id="animeBulkEditButton" class="action-btn-sm" disabled>Bulk Edit</button><button type="button" id="animeBulkDeleteButton" class="action-btn-sm delete" disabled>Bulk Delete</button></div>
+            </div>
+            <div class="table-responsive"><table class="admin-table admin-selectable-table"><thead><tr><th><input type="checkbox" id="animeSelectAll" aria-label="Select all anime on this page" /></th><th>Title</th><th>Slug</th><th>Publication</th><th>Release</th><th>Actions</th></tr></thead><tbody id="animeAdminTableBody"><tr><td colspan="6">Loading anime entries...</td></tr></tbody></table></div>
+            <div class="admin-table-pagination" id="animePagination">
+              <span data-page-status aria-live="polite">No records</span>
+              <div><button type="button" class="action-btn-sm" data-page-previous disabled>Previous</button><button type="button" class="action-btn-sm" data-page-next disabled>Next</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-upcoming" style="display: none;">
+        <div class="anime-admin-layout">
+          <div class="editor-card upcoming-editor-card">
+            <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;" id="upcomingFormHeading">Add Upcoming Anime</h3>
+            <div id="upcomingManagerFeedback" class="form-feedback" role="status"></div>
+            <form id="upcomingManagerForm" class="upcoming-form">
+              <input type="hidden" id="upcomingDocumentId" />
+              <div class="upcoming-form-grid">
+                <div class="form-group upcoming-field-title"><label class="form-label" for="upcomingTitle">Anime Title <span aria-hidden="true">*</span></label><input class="form-input" id="upcomingTitle" required aria-describedby="upcomingTitleError" /><span class="upcoming-field-error" id="upcomingTitleError" hidden>Anime title is required.</span></div>
+                <div class="form-group upcoming-field-release-date"><label class="form-label" for="upcomingReleaseDate">Release Date</label><input class="form-input" id="upcomingReleaseDate" placeholder="YYYY-MM-DD, Month YYYY, or TBA" /></div>
+                <div class="form-group upcoming-field-slug"><label class="form-label" for="upcomingSlug">Anime Slug <span aria-hidden="true">*</span></label><input class="form-input" id="upcomingSlug" required /></div>
+                <div class="form-group upcoming-field-release-date-confidence"><label class="form-label" for="upcomingReleaseDateConfidence">Date Confidence</label><select class="form-select" id="upcomingReleaseDateConfidence" title="Only choose Confirmed when the date is backed by an official source."><option value="unknown">Not specified</option><option value="confirmed">Confirmed by official source</option><option value="approximate">Approximate release window</option><option value="unconfirmed">Unconfirmed announcement</option></select></div>
+                <div class="form-group upcoming-field-release-status"><label class="form-label" for="upcomingReleaseStatus">Release Status</label><select class="form-select" id="upcomingReleaseStatus"><option value="TBA">TBA</option><option value="Announced">Announced</option><option value="Upcoming">Upcoming</option><option value="Airing Soon">Airing Soon</option><option value="Airing">Airing</option><option value="Completed">Completed</option><option value="Delayed">Delayed</option></select></div>
+                <div class="form-group upcoming-field-poster"><label class="form-label" for="upcomingPoster">Poster Image</label><input class="form-input" id="upcomingPoster" type="url" aria-label="Poster image URL" /></div>
+                <div class="form-group upcoming-field-status"><label class="form-label" for="upcomingStatus">Status</label><select class="form-select" id="upcomingStatus"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></div>
+                <div class="form-group upcoming-field-short-description"><label class="form-label" for="upcomingShortDescription">Short Description</label><textarea class="form-textarea" id="upcomingShortDescription" maxlength="400" rows="3" aria-describedby="upcomingShortDescriptionCount"></textarea><output class="upcoming-character-count" id="upcomingShortDescriptionCount" for="upcomingShortDescription" aria-live="polite">0 / 400</output></div>
+                <details class="upcoming-advanced-details" id="upcomingAdvancedDetails">
+                  <summary>Advanced Details (Optional)</summary>
+                  <div class="upcoming-advanced-fields">
+                    <div class="form-group"><label class="form-label" for="upcomingJapaneseTitle">Japanese Title</label><input class="form-input" id="upcomingJapaneseTitle" /></div>
+                    <div class="form-group upcoming-field-full-description"><label class="form-label" for="upcomingDescription">Full Description</label><textarea class="form-textarea" id="upcomingDescription" maxlength="8000" rows="4"></textarea></div>
+                    <div class="form-group"><label class="form-label" for="upcomingReleaseYear">Release Year</label><input class="form-input" id="upcomingReleaseYear" type="number" min="2025" max="2100" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingSeason">Season</label><select class="form-select" id="upcomingSeason"><option value="TBA">TBA</option><option value="Winter">Winter</option><option value="Spring">Spring</option><option value="Summer">Summer</option><option value="Fall">Fall</option></select></div>
+                    <div class="form-group"><label class="form-label" for="upcomingType">Type</label><select class="form-select" id="upcomingType"><option value="TV">TV</option><option value="Movie">Movie</option><option value="OVA">OVA</option><option value="ONA">ONA</option><option value="Special">Special</option></select></div>
+                    <div class="form-group"><label class="form-label" for="upcomingGenres">Genres</label><input class="form-input" id="upcomingGenres" placeholder="Action, Fantasy" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingStudio">Studio</label><input class="form-input" id="upcomingStudio" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingSource">Source</label><select class="form-select" id="upcomingSource"><option value="Manga">Manga</option><option value="Light Novel">Light Novel</option><option value="Original">Original</option><option value="Game">Game</option><option value="Web Manga">Web Manga</option><option value="Other">Other</option></select></div>
+                    <div class="form-group"><label class="form-label" for="upcomingEpisodes">Episodes</label><input class="form-input" id="upcomingEpisodes" placeholder="TBA" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingDuration">Duration</label><input class="form-input" id="upcomingDuration" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingAgeRating">Age Rating</label><input class="form-input" id="upcomingAgeRating" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingTrailerUrl">Trailer URL</label><input class="form-input" id="upcomingTrailerUrl" type="url" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingOfficialUrl">Official Announcement / Source URL</label><input class="form-input" id="upcomingOfficialUrl" type="url" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingLastVerified">Last Verified Date</label><input class="form-input" id="upcomingLastVerified" type="date" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingJikanId">Jikan / MyAnimeList ID (optional)</label><input class="form-input" id="upcomingJikanId" type="number" min="1" step="1" inputmode="numeric" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingMalUrl">MyAnimeList URL</label><input class="form-input" id="upcomingMalUrl" type="url" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingAnilistUrl">AniList URL</label><input class="form-input" id="upcomingAnilistUrl" type="url" /></div>
+                    <div class="form-group"><label class="form-label" for="upcomingCrunchyrollUrl">Crunchyroll URL</label><input class="form-input" id="upcomingCrunchyrollUrl" type="url" /></div>
+                    <div class="form-group upcoming-featured-field"><label class="form-label" for="upcomingFeatured">Featured Upcoming Anime</label><input type="checkbox" id="upcomingFeatured" /></div>
+                  </div>
+                </details>
+                <div class="upcoming-form-actions"><button type="submit" class="btn-cta" id="saveUpcomingButton">Save Upcoming Anime</button><button type="button" class="action-btn-sm" id="cancelUpcomingEditButton">Cancel</button></div>
+              </div>
+            </form>
+          </div>
+          <div class="data-table-container">
+            <div class="table-toolbar">
+              <h3 style="font-family:var(--font-display);font-size:1.1rem;">Upcoming Anime</h3>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                <button type="button" id="openUpcomingImportButton" class="action-btn-sm upcoming-import-open-button">Import JSON</button>
+                <input type="text" id="upcomingSearchInput" class="table-search-input" placeholder="Search upcoming anime..." />
+                <select id="upcomingStatusFilter" class="form-select"><option value="all">All Status</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select>
+                <select id="upcomingReleaseStatusFilter" class="form-select"><option value="all">All Release Status</option><option value="Announced">Announced</option><option value="Upcoming">Upcoming</option><option value="Airing Soon">Airing Soon</option><option value="Airing">Airing</option><option value="Completed">Completed</option><option value="Delayed">Delayed</option><option value="TBA">TBA</option></select>
+                <select id="upcomingYearFilter" class="form-select"><option value="all">All Years</option><option value="2026">2026</option><option value="2027">2027</option><option value="other">Other</option></select>
+                <select id="upcomingSeasonFilter" class="form-select"><option value="all">All Seasons</option><option value="Winter">Winter</option><option value="Spring">Spring</option><option value="Summer">Summer</option><option value="Fall">Fall</option><option value="TBA">TBA</option></select>
+                <select id="upcomingSortFilter" class="form-select"><option value="release-date">Nearest release date</option><option value="recently-added">Recently Added</option><option value="recently-updated">Recently Updated</option><option value="az">A–Z</option></select>
+              </div>
+            </div>
+            <div class="admin-selection-toolbar">
+              <span id="upcomingSelectedCount" aria-live="polite">0 selected</span>
+              <span class="admin-selection-hint">Select all applies to the current page only.</span>
+              <div><button type="button" id="upcomingBulkEditButton" class="action-btn-sm" disabled>Bulk Edit</button><button type="button" id="upcomingBulkDeleteButton" class="action-btn-sm delete" disabled>Bulk Delete</button></div>
+            </div>
+            <div class="table-responsive"><table class="admin-table admin-selectable-table"><thead><tr><th><input type="checkbox" id="upcomingSelectAll" aria-label="Select all upcoming anime on this page" /></th><th>Poster</th><th>Anime Title</th><th>Release Date</th><th>Season</th><th>Type</th><th>Release Status</th><th>Status</th><th>Featured</th><th>Last Updated</th><th>Actions</th></tr></thead><tbody id="upcomingAdminTableBody"><tr><td colspan="11">Loading upcoming anime...</td></tr></tbody></table></div>
+            <div class="admin-table-pagination" id="upcomingPagination">
+              <span data-page-status aria-live="polite">No records</span>
+              <div><button type="button" class="action-btn-sm" data-page-previous disabled>Previous</button><button type="button" class="action-btn-sm" data-page-next disabled>Next</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 3: CATEGORIES MANAGER
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-categories" style="display: none;">
+        <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 32px;">
+          <!-- Add Category Form -->
+          <div class="editor-card">
+            <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Add New Category</h3>
+            <form id="addCategoryForm">
+              <div class="form-group">
+                <label class="form-label">Category Name</label>
+                <input type="text" id="newCategoryName" class="form-input" placeholder="e.g. Anime Movies" maxlength="100" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="newCategoryDesc" class="form-textarea" placeholder="Editorial scope for this category..." style="min-height: 90px;"></textarea>
+              </div>
+              <button type="submit" class="btn-cta" style="width: 100%;">Create Category</button>
+            </form>
+          </div>
+
+          <!-- Existing Categories Table -->
+          <div class="data-table-container">
+            <div class="table-toolbar">
+              <h3 style="font-family: var(--font-display); font-size: 1.1rem;">Registered Categories</h3>
+              <button type="button" id="refreshCategories" class="action-btn-sm">Refresh categories</button>
+            </div>
+            <small id="categoriesStatus" role="status" aria-live="polite" style="display: block; padding: 0 16px 12px; color: var(--text-muted);">Loading categories...</small>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Slug</th>
+                    <th>Description</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
+                <tbody id="categoriesTableBody">
+                  <!-- Loaded from Firestore -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-authors" style="display: none;">
+        <div class="admin-author-manager">
+          <div class="editor-card" style="grid-column: 1 / -1;">
+            <h2 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 12px;">Default Author</h2>
+            <p class="editor-field-hint">Choose an existing contributor to preselect for new articles. Saving also assigns them to articles that currently have no author attribution.</p>
+            <div id="defaultAuthorFeedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <select id="defaultAuthorSelect" class="form-select" style="max-width: 360px;"><option value="">No default author</option></select>
+              <button type="button" class="btn-cta" id="saveDefaultAuthorButton">Save Default &amp; Assign Missing</button>
+            </div>
+          </div>
+          <div class="editor-card">
+            <h2 id="authorManagerTitle" style="font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 16px;">Add Author</h2>
+            <div id="authorsManagerFeedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+            <form id="authorManagerForm">
+              <input type="hidden" id="authorRecordId" />
+              <div class="form-group">
+                <label class="form-label" for="authorNameInput">Author Name</label>
+                <input class="form-input" id="authorNameInput" maxlength="100" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorSlugInput">Author Slug</label>
+                <input class="form-input" id="authorSlugInput" maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorProfileImageInput">Profile Image URL</label>
+                <input class="form-input" id="authorProfileImageInput" type="url" placeholder="https://…" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorRoleInput">Role / Designation</label>
+                <input class="form-input" id="authorRoleInput" maxlength="100" placeholder="Anime Writer" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorBioInput">Short Biography</label>
+                <textarea class="form-textarea" id="authorBioInput" maxlength="1000" rows="4"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="authorSocialUrlInput">Social Profile URL (optional)</label>
+                <input class="form-input" id="authorSocialUrlInput" type="url" placeholder="https://…" />
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn-cta" type="submit">Save Author</button>
+                <button class="action-btn-sm" type="reset">Clear</button>
+              </div>
+            </form>
+          </div>
+          <div class="data-table-container">
+            <div class="table-toolbar">
+              <h2 style="font-family: var(--font-display); font-size: 1.1rem;">Authors</h2>
+              <button type="button" class="action-btn-sm" id="refreshAuthorsButton">Refresh</button>
+            </div>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead><tr><th>Name</th><th>Slug</th><th>Role</th><th>Manage</th></tr></thead>
+                <tbody id="authorsTableBody"><tr><td colspan="4">Loading authors…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 4: FEATURED SLIDER MANAGER
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-slider" style="display: none;">
+        <div class="editor-card">
+          <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 8px;">Homepage Hero Slider Management</h3>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 24px;">
+            Stories marked as <strong>Featured</strong> in the Articles table automatically populate the homepage dynamic slider.
+          </p>
+
+          <div id="featuredSliderManagerList">
+            <!-- Loaded by js/admin-posts.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 5: CONTACT INQUIRIES
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-contacts" style="display: none;">
+        <div class="data-table-container">
+          <div class="table-toolbar">
+            <h3 style="font-family: var(--font-display); font-size: 1.1rem;">Inquiries & Tips Inbox</h3>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Real messages submitted via contact.html</span>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Subject</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody id="contactsTableBody">
+                <!-- Loaded from Firestore contacts collection -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 6: SYSTEM SETTINGS
+           ============================================================ -->
+      <section class="admin-tab-pane" id="tab-settings" style="display: none;">
+        <div class="editor-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div>
+              <h3 style="font-family: var(--font-display); font-size: 1.3rem;">System Settings</h3>
+              <p style="color: var(--text-muted); font-size: 0.86rem;">Firebase is configured through environment variables and Vercel deployment settings.</p>
+            </div>
+            <button id="testFirebaseBtn" class="action-btn-sm" style="padding: 8px 14px;">
+              ⚡ Test Connection
+            </button>
+          </div>
+
+          <div id="testConnectionResult" style="padding: 12px 16px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 0.85rem; margin-bottom: 24px;">
+            Checking Firebase status...
+          </div>
+
+          <div style="padding: 18px 20px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); line-height: 1.7; color: var(--text-secondary); font-size: 0.9rem;">
+            <p style="margin: 0 0 8px; color: var(--text-primary); font-weight: 700;">Environment-based configuration</p>
+            <p style="margin: 0;">
+              Firebase credentials are read from the Vite environment variables <strong>VITE_FIREBASE_API_KEY</strong>, <strong>VITE_FIREBASE_AUTH_DOMAIN</strong>, <strong>VITE_FIREBASE_PROJECT_ID</strong>, <strong>VITE_FIREBASE_MESSAGING_SENDER_ID</strong>, and <strong>VITE_FIREBASE_APP_ID</strong>.
+              Add them to your local <strong>.env</strong> file or to the Vercel Environment Variables panel and redeploy.
+            </p>
+          </div>
+
+          <div style="margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--border-subtle);">
+            <h4 style="font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 12px;">Firebase project checklist</h4>
+            <ol style="padding-left: 20px; line-height: 1.8; color: var(--text-secondary); font-size: 0.9rem; display: flex; flex-direction: column; gap: 8px;">
+              <li>Enable <strong>Email/Password</strong> authentication in the Firebase Console.</li>
+              <li>Create or confirm the <strong>admins</strong> collection and add an admin document using the Firebase Auth UID as the document ID with <strong>{ "role": "admin" }</strong>.</li>
+              <li>Create the Firestore database and publish the rules below.</li>
+              <li>Verify your public articles are read-only for visitors and that drafts remain admin-only.</li>
+            </ol>
+          </div>
+
+          <div style="margin-top: 32px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <h4 style="font-family: var(--font-display); font-size: 1.05rem; margin-bottom: 4px;">Required Cloud Firestore Rules (firestore.rules)</h4>
+                <p style="color: var(--text-muted); font-size: 0.82rem;">Paste these rules into Firebase Console &rarr; Firestore Database &rarr; Rules tab to allow publishing and public reads.</p>
+              </div>
+              <button id="copyFirestoreRulesBtn" class="action-btn-sm" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                📋 Copy Rules to Clipboard
+              </button>
+            </div>
+            <pre id="firestoreRulesPre" style="background: #09090b; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 16px; font-family: monospace; font-size: 0.78rem; line-height: 1.5; color: #a1a1aa; max-height: 320px; overflow-y: auto; white-space: pre;"></pre>
+          </div>
+        </div>
+      </section>
+      <footer class="footer-credit admin-site-credit">Made by <a href="https://softcrafta.in/">Softcrafta</a></footer>
+    </div>
+  </div>
+
+  <!-- Delete Article Confirmation Modal -->
+  <div class="modal-backdrop" id="deletePostModal">
+    <div class="modal-card">
+      <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 8px;">Delete Article</h3>
+      <p style="color: var(--text-secondary); font-size: 0.9rem;">
+        Are you sure you want to delete <span id="deletePostModalTitle" style="color: #fff; font-weight: 700;"></span>? This will permanently remove the article from Cloud Firestore.
+      </p>
+      <div class="modal-actions">
+        <button id="cancelDeletePostBtn" class="action-btn-sm" style="padding: 8px 16px;">Cancel</button>
+        <button id="confirmDeletePostBtn" class="btn-cta" style="background: #ef4444; border-color: #ef4444; padding: 8px 16px;">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop admin-bulk-delete-modal" id="adminBulkDeleteModal" hidden>
+    <section class="modal-card admin-bulk-delete-card" role="dialog" aria-modal="true" aria-labelledby="adminBulkDeleteTitle">
+      <h3 id="adminBulkDeleteTitle">Confirm Bulk Delete</h3>
+      <p id="adminBulkDeleteCount"></p>
+      <p class="admin-selection-hint">Only the selected records in this section will be deleted. Shared images and user accounts are not affected.</p>
+      <p id="adminBulkDeleteProgress" role="status" aria-live="polite"></p>
+      <p id="adminBulkDeleteSummary" role="status"></p>
+      <ul id="adminBulkDeleteFailures" class="admin-bulk-delete-failures"></ul>
+      <div class="modal-actions">
+        <button type="button" id="cancelAdminBulkDelete" class="action-btn-sm">Cancel</button>
+        <button type="button" id="confirmAdminBulkDelete" class="btn-cta admin-danger-button">Delete selected</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop admin-bulk-delete-modal admin-bulk-edit-modal" id="adminBulkEditModal" hidden>
+    <section class="modal-card admin-bulk-edit-card" role="dialog" aria-modal="true" aria-labelledby="adminBulkEditTitle">
+      <header class="admin-bulk-edit-header">
+        <div>
+          <h2 id="adminBulkEditTitle">Bulk Edit</h2>
+          <p id="adminBulkEditRecordLabel" aria-live="polite"></p>
+        </div>
+        <button type="button" id="closeAdminBulkEdit" class="action-btn-sm" aria-label="Close bulk editor">Close</button>
+      </header>
+      <p id="adminBulkEditDirtyCount" class="admin-selection-hint" aria-live="polite"></p>
+      <form id="adminBulkEditForm" novalidate>
+        <div id="adminBulkEditFields" class="admin-bulk-edit-fields"></div>
+      </form>
+      <p id="adminBulkEditProgress" role="status" aria-live="polite"></p>
+      <p id="adminBulkEditSummary" role="status" aria-live="polite"></p>
+      <ul id="adminBulkEditFailures" class="admin-bulk-delete-failures"></ul>
+      <footer class="admin-bulk-edit-actions">
+        <button type="button" id="previousAdminBulkEdit" class="action-btn-sm">Previous</button>
+        <button type="button" id="nextAdminBulkEdit" class="action-btn-sm">Next</button>
+        <button type="button" id="cancelAdminBulkEdit" class="action-btn-sm">Discard</button>
+        <button type="button" id="saveAdminBulkEdit" class="btn-cta" disabled>Save Changes</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="modal-backdrop upcoming-import-modal" id="animeListsModal" hidden>
+    <section class="modal-card upcoming-import-card anime-lists-card" role="dialog" aria-modal="true" aria-labelledby="animeListsTitle">
+      <div class="upcoming-import-header">
+        <div><h2 id="animeListsTitle">Manage Anime Lists</h2><p id="animeListSelectedHint"></p></div>
+        <button type="button" id="closeAnimeListsButton" class="action-btn-sm" aria-label="Close anime lists">Close</button>
+      </div>
+      <div class="upcoming-import-body">
+        <div class="anime-list-create-row">
+          <label class="form-label" for="newAnimeListName">Create a named list</label>
+          <div><input type="text" class="form-input" id="newAnimeListName" maxlength="60" placeholder="e.g. Weekend Watchlist" /><button type="button" id="createAnimeListButton" class="action-btn-sm">Create List</button></div>
+        </div>
+        <div class="anime-list-select-row">
+          <label class="form-label" for="animeListSelect">Existing list</label>
+          <div><select id="animeListSelect" class="form-select"><option value="">Select a list</option></select><button type="button" id="addAnimeToListConfirmButton" class="btn-cta" disabled>Add Selected Anime</button><button type="button" id="viewAnimeListButton" class="action-btn-sm" disabled>View List</button></div>
+        </div>
+        <div id="animeListMessage" class="form-feedback" role="status" aria-live="polite" hidden></div>
+        <div id="animeListContents" class="anime-list-contents" hidden>
+          <h3 id="animeListContentsTitle"></h3>
+          <ul id="animeListMembers"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop upcoming-import-modal" id="upcomingImportModal" hidden>
+    <section class="modal-card upcoming-import-card" role="dialog" aria-modal="true" aria-labelledby="upcomingImportTitle">
+      <div class="upcoming-import-header">
+        <div>
+          <h2 id="upcomingImportTitle">Bulk Import Upcoming Anime</h2>
+          <p>Choose a JSON file to validate and preview before saving to Firestore.</p>
+        </div>
+        <button type="button" id="cancelUpcomingImportButton" class="action-btn-sm" aria-label="Cancel import">Cancel</button>
+      </div>
+      <div class="upcoming-import-body">
+        <input id="upcomingImportFile" type="file" accept=".json,application/json" hidden />
+        <div class="upcoming-import-dropzone" id="upcomingImportDropzone">
+          <strong>Drag and drop a JSON file here</strong>
+          <span>Accepted format: .json (maximum 5 MB)</span>
+          <button type="button" id="upcomingImportBrowseButton" class="action-btn-sm">Browse Files</button>
+          <span id="upcomingImportFileLabel" class="upcoming-import-file-label">No file selected</span>
+        </div>
+        <div id="upcomingImportMessage" class="form-feedback" role="status" aria-live="polite" hidden></div>
+        <div class="upcoming-import-actions">
+          <button type="button" id="previewUpcomingImportButton" class="btn-cta">Preview Records</button>
+        </div>
+
+        <div id="upcomingImportPreview" hidden>
+          <div id="upcomingImportSummary" class="upcoming-import-summary" aria-live="polite"></div>
+          <div id="upcomingImportValidationPanel" class="upcoming-import-validation" hidden>
+            <h3>Validation issues</h3>
+            <ul id="upcomingImportErrors"></ul>
+          </div>
+          <div class="table-responsive upcoming-import-table-wrap">
+            <table class="admin-table upcoming-import-table">
+              <thead><tr><th>#</th><th>Anime Title</th><th>Slug</th><th>Release Year</th><th>Release Status</th><th>Publication Status</th><th>Action</th></tr></thead>
+              <tbody id="upcomingImportPreviewBody"></tbody>
+            </table>
+          </div>
+          <fieldset class="upcoming-import-modes">
+            <legend>Import mode</legend>
+            <label><input type="radio" name="upcomingImportMode" value="skip" checked /> Skip Duplicates <span>(default)</span></label>
+            <label><input type="radio" name="upcomingImportMode" value="update" /> Update Existing Records</label>
+          </fieldset>
+          <p id="upcomingImportPlanText" class="upcoming-import-plan"></p>
+          <label class="upcoming-import-confirm"><input type="checkbox" id="confirmUpcomingImportCheck" /> I reviewed this plan and explicitly confirm these Firestore writes.</label>
+          <button type="button" id="confirmUpcomingImportButton" class="btn-cta" disabled>Import Records</button>
+        </div>
+
+        <div id="upcomingImportResults" class="upcoming-import-results" hidden>
+          <h3>Import progress and results</h3>
+          <progress id="upcomingImportProgress" max="1" value="0" hidden></progress>
+          <p id="upcomingImportProgressLabel"></p>
+          <p id="upcomingImportResultSummary"></p>
+          <ul id="upcomingImportFailureList"></ul>
+          <button type="button" id="retryUpcomingImportButton" class="action-btn-sm" hidden>Retry Failed Records</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop upcoming-import-modal" id="animeImportModal" hidden>
+    <section class="modal-card upcoming-import-card anime-import-card" role="dialog" aria-modal="true" aria-labelledby="animeImportTitle">
+      <div class="upcoming-import-header">
+        <div>
+          <h2 id="animeImportTitle">Bulk JSON Import</h2>
+          <p>Paste anime JSON or upload a file, then validate and preview the records before writing.</p>
+        </div>
+        <button type="button" id="closeAnimeImportButton" class="action-btn-sm" aria-label="Close import">Close</button>
+      </div>
+      <div class="upcoming-import-body">
+        <label class="form-label" for="animeImportJson">JSON array of anime objects</label>
+        <textarea id="animeImportJson" class="form-textarea anime-import-editor" spellcheck="false" aria-describedby="animeImportSchemaHint" placeholder='[{"title":"Example Anime","slug":"example-anime"}]'></textarea>
+        <p id="animeImportSchemaHint" class="anime-import-hint">Required fields: title and slug. Optional fields may be null. Lists accept arrays or comma-separated strings.</p>
+        <input id="animeImportFile" type="file" accept=".json,application/json" hidden />
+        <div class="upcoming-import-dropzone anime-import-dropzone" id="animeImportDropzone">
+          <strong>Upload a .json file or paste JSON above</strong>
+          <span>Maximum file size 5 MB; maximum 1,000 records.</span>
+          <button type="button" id="browseAnimeImportButton" class="action-btn-sm">Choose JSON File</button>
+          <span id="animeImportFileLabel" class="upcoming-import-file-label">No file selected</span>
+        </div>
+        <div id="animeImportMessage" class="form-feedback" role="status" aria-live="polite" hidden></div>
+        <div class="upcoming-import-actions anime-import-actions">
+          <button type="button" id="validateAnimeImportButton" class="action-btn-sm">Validate JSON</button>
+          <button type="button" id="previewAnimeImportButton" class="btn-cta">Preview Records</button>
+        </div>
+        <div id="animeImportPreview" hidden>
+          <div id="animeImportSummary" class="upcoming-import-summary" aria-live="polite"></div>
+          <div id="animeImportErrorPanel" class="upcoming-import-validation" hidden>
+            <h3>Record validation issues</h3>
+            <ul id="animeImportErrors"></ul>
+          </div>
+          <div class="table-responsive upcoming-import-table-wrap">
+            <table class="admin-table upcoming-import-table anime-import-table">
+              <thead><tr><th>#</th><th>Title</th><th>Slug</th><th>Status</th><th>Result</th></tr></thead>
+              <tbody id="animeImportPreviewBody"></tbody>
+            </table>
+          </div>
+          <button type="button" id="importAnimeRecordsButton" class="btn-cta" disabled>Import Valid Records</button>
+        </div>
+        <div id="animeImportResults" class="upcoming-import-results" hidden>
+          <h3>Import summary</h3>
+          <p id="animeImportResultSummary"></p>
+          <ul id="animeImportFailures"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

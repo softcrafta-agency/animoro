@@ -1,0 +1,208 @@
+{
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/blog/**",
+        "destination": "/blog.html"
+      },
+      {
+        "source": "/author/**",
+        "destination": "/author.html"
+      },
+      {
+        "source": "/anime-list",
+        "destination": "/anime.html"
+      },
+      {
+        "source": "/anime/**",
+        "destination": "/anime.html"
+      },
+      {
+        "source": "/manhwa",
+        "destination": "/manhwa.html"
+      },
+      {
+        "source": "/manhwa/**",
+        "destination": "/manhwa.html"
+      },
+      {
+        "source": "/upcoming-anime",
+        "destination": "/upcoming-anime.html"
+      },
+      {
+        "source": "/upcoming-anime.html/**",
+        "destination": "/upcoming-anime.html"
+      },
+      {
+        "source": "/upcoming-anime/**",
+        "destination": "/upcoming-anime.html"
+      },
+      {
+        "source": "/my-list",
+        "destination": "/my-list.html"
+      },
+      {
+        "source": "/discover",
+        "destination": "/discover.html"
+      },
+      {
+        "source": "/genres",
+        "destination": "/genres.html"
+      },
+      {
+        "source": "/genre/**",
+        "destination": "/genre.html"
+      },
+      {
+        "source": "/recommendations",
+        "destination": "/recommendations.html"
+      },
+      {
+        "source": "/schedule",
+        "destination": "/schedule.html"
+      },
+      {
+        "source": "/news",
+        "destination": "/news.html"
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/festival-calendar.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300, stale-while-revalidate=86400"
+          }
+        ]
+      },
+      {
+        "source": "/animoro-logo-circle.webp",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, stale-while-revalidate=604800"
+          }
+        ]
+      },
+      {
+        "source": "/animoro-logo-social.jpg",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, stale-while-revalidate=604800"
+          }
+        ]
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/anime-news",
+        "destination": "/category.html?category=Anime%20News",
+        "type": 301
+      },
+      {
+        "source": "/articles",
+        "destination": "/blogs.html",
+        "type": 301
+      },
+      {
+        "source": "/anime-airing-today",
+        "destination": "/anime-calendar.html",
+        "type": 301
+      },
+      {
+        "source": "/blog.html/:slug",
+        "destination": "/blog/:slug",
+        "type": 301
+      },
+      {
+        "source": "/anime.html",
+        "destination": "/anime-list",
+        "type": 301
+      },
+      {
+        "source": "/anime",
+        "destination": "/anime-list",
+        "type": 301
+      },
+      {
+        "source": "/manhwa.html",
+        "destination": "/manhwa",
+        "type": 301
+      },
+      {
+        "source": "/manhwa.html/:slug",
+        "destination": "/manhwa/:slug",
+        "type": 301
+      },
+      {
+        "source": "/anime.html/:slug",
+        "destination": "/anime/:slug",
+        "type": 301
+      },
+      {
+        "source": "/upcoming-anime.html",
+        "destination": "/upcoming-anime",
+        "type": 301
+      },
+      {
+        "source": "/upcoming-anime.html/:slug",
+        "destination": "/upcoming-anime/:slug",
+        "type": 301
+      },
+      {
+        "source": "/discover.html",
+        "destination": "/discover",
+        "type": 301
+      },
+      {
+        "source": "/genres.html",
+        "destination": "/genres",
+        "type": 301
+      },
+      {
+        "source": "/recommendations.html",
+        "destination": "/recommendations",
+        "type": 301
+      },
+      {
+        "source": "/schedule.html",
+        "destination": "/schedule",
+        "type": 301
+      },
+      {
+        "source": "/news.html",
+        "destination": "/news",
+        "type": 301
+      },
+      {
+        "source": "/terms.html",
+        "destination": "/terms",
+        "type": 301
+      },
+      {
+        "source": "/profile",
+        "destination": "/account.html",
+        "type": 302
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}
