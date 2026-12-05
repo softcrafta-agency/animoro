@@ -60,6 +60,8 @@ export default defineConfig(() => {
           contact: path.resolve(__dirname, 'contact.html'),
           privacy: path.resolve(__dirname, 'privacy.html'),
           terms: path.resolve(__dirname, 'terms.html'),
+          'editorial-policy': path.resolve(__dirname, 'editorial-policy.html'),
+          copyright: path.resolve(__dirname, 'copyright.html'),
           discover: path.resolve(__dirname, 'discover.html'),
           genres: path.resolve(__dirname, 'genres.html'),
           genre: path.resolve(__dirname, 'genre.html'),

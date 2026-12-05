@@ -26,6 +26,8 @@ const STATIC_PATHS = [
   '/contact.html',
   '/privacy.html',
   '/terms',
+  '/editorial-policy.html',
+  '/copyright.html',
   '/discover',
   '/genres',
   '/recommendations',

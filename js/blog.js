@@ -532,6 +532,42 @@ function renderArticleBreadcrumbs(post) {
   </ol></nav>`;
 }
 
+function renderArticleShareButtons(title, canonicalUrl) {
+  return `<div class="article-share-bar" aria-label="Share article">
+    <span class="article-share-label">Share</span>
+    <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+      <span id="copyBtnText">Copy link</span>
+    </button>
+    <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(canonicalUrl)}" target="_blank" rel="noopener noreferrer">X</a>
+    <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&title=${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
+  </div>`;
+}
+
+function renderAuthorProfile(post) {
+  const name = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  if (!name) return '';
+  const slug = typeof post.authorSlug === 'string' &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug) ? post.authorSlug : '';
+  const image = getCoverImageSource(post.authorProfileImage);
+  const nameMarkup = slug
+    ? `<a href="/author/${encodeURIComponent(slug)}">${escapeHtml(name)}</a>`
+    : escapeHtml(name);
+  const bio = typeof post.authorBio === 'string' ? post.authorBio.trim() : '';
+  const role = typeof post.authorRole === 'string' ? post.authorRole.trim() : '';
+  return `<section class="article-author-profile" aria-labelledby="articleAuthorHeading">
+    <div class="article-author-profile-image">${image
+      ? `<img src="${escapeHtml(image)}" alt="" width="72" height="72" loading="lazy" decoding="async">`
+      : `<span aria-hidden="true">${escapeHtml(name.charAt(0).toUpperCase())}</span>`}</div>
+    <div class="article-author-profile-copy">
+      <p class="article-author-role">About the author</p>
+      <h2 id="articleAuthorHeading">${nameMarkup}</h2>
+      ${role ? `<p class="article-author-role">${escapeHtml(role)}</p>` : ''}
+      ${bio ? `<p>${escapeHtml(bio)}</p>` : ''}
+    </div>
+  </section>`;
+}
+
 function renderArticle(container, post, canonicalUrl) {
   const tagsHtml = (post.tags || []).map(t => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('');
   const currentUrl = canonicalUrl;
@@ -547,9 +583,9 @@ function renderArticle(container, post, canonicalUrl) {
   const readingTime = getArticleReadingTime(articleContent);
 
   container.innerHTML = `
-    ${renderArticleBreadcrumbs(post)}
     <header class="article-header${coverSource ? ' has-cover' : ''}">
       <div class="article-intro-copy">
+        ${renderArticleBreadcrumbs(post)}
         <div class="article-header-meta">
           ${categories.map(category => `<a href="/category.html?category=${encodeURIComponent(category)}" class="badge-category">${escapeHtml(category)}</a>`).join('')}
           ${isValidAnimeSlug(post.animeSlug) ? `
@@ -557,23 +593,26 @@ function renderArticle(container, post, canonicalUrl) {
               ${escapeHtml(post.animeTitle || 'Anime')}
             </a>
           ` : ''}
-          ${visiblePublishedDate ? `<time${isoPublishedDate ? ` datetime="${escapeHtml(isoPublishedDate)}"` : ''}>${escapeHtml(visiblePublishedDate)}</time>` : ''}
         </div>
         <h1 class="article-page-title">${escapeHtml(post.title || 'Untitled Article')}</h1>
         ${post.excerpt ? `<p class="article-excerpt-lead">${escapeHtml(post.excerpt)}</p>` : ''}
         <div class="article-author-bar">
           ${authorName ? `<div class="article-author-details">
-            <div class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</div>
-            <span class="article-author-name">${escapeHtml(authorName)}</span>
+            ${getCoverImageSource(post.authorProfileImage)
+              ? `<img class="article-author-avatar-lg" src="${escapeHtml(getCoverImageSource(post.authorProfileImage))}" alt="" width="40" height="40" loading="lazy">`
+              : `<span class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</span>`}
+            <span class="article-author-byline">By <span class="article-author-name">${typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
+              ? `<a href="/author/${encodeURIComponent(post.authorSlug)}">${escapeHtml(authorName)}</a>`
+              : escapeHtml(authorName)}</span></span>
           </div>` : ''}
+          ${visiblePublishedDate ? `<span class="article-published-date"><time${isoPublishedDate ? ` datetime="${escapeHtml(isoPublishedDate)}"` : ''}>${escapeHtml(visiblePublishedDate)}</time></span>` : ''}
           <span class="article-reading-time">${readingTime} min read</span>
         </div>
+        ${renderArticleShareButtons(post.title || 'Article', currentUrl)}
       </div>
-      ${coverSource ? `
-        <div class="article-cover-wrap">
-          <img class="article-cover-img" alt="${escapeHtml(post.title || 'Article cover')}" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" />
-        </div>
-      ` : ''}
+      ${coverSource ? `<div class="article-cover-wrap">
+        <img class="article-cover-img" alt="${escapeHtml(post.title || 'Article cover')}" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" />
+      </div>` : ''}
     </header>
     <div class="article-reading-progress" role="progressbar" aria-label="Article reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% read">
       <span class="article-reading-progress-label">Reading progress</span>
@@ -581,20 +620,11 @@ function renderArticle(container, post, canonicalUrl) {
       <div class="article-reading-progress-track"><span></span></div>
     </div>
     <div class="article-reading-layout" id="articleReadingLayout">
-      <main class="article-content-container" id="articleBody">
-        ${articleContent}
-        ${tagsHtml ? `<div class="article-tags-wrap"><span style="font-weight: 600; color: var(--text-muted); font-size: 0.85rem;">TAGS:</span> ${tagsHtml}</div>` : ''}
-        <div class="article-share-bar">
-          <span style="font-weight: 600; font-size: 0.88rem; color: var(--text-muted);">SHARE ARTICLE:</span>
-          <button class="share-btn" id="copyShareBtn" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 0-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <span id="copyBtnText">Copy Link</span>
-          </button>
-          <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(currentUrl)}" target="_blank" rel="noopener noreferrer">Twitter / X</a>
-          <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(currentUrl)}&title=${encodeURIComponent(post.title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
-        </div>
-      </main>
+      <div class="article-content-container" id="articleBody">${articleContent}
+        ${tagsHtml ? `<div class="article-tags-wrap"><span class="article-tags-label">Topics</span>${tagsHtml}</div>` : ''}
+      </div>
     </div>
+    ${renderAuthorProfile(post)}
     <section class="article-related-section" id="articleRelatedSection" aria-labelledby="articleRelatedHeading" hidden>
       <h2 id="articleRelatedHeading">Related Articles</h2>
       <div class="article-related-grid" id="relatedArticlesContainer"></div>
@@ -637,9 +667,10 @@ function enhanceArticleLayout(container) {
   if (!articleBody || articleBody.dataset.editorialLayout === 'true') return;
   articleBody.dataset.editorialLayout = 'true';
 
-  const headings = Array.from(articleBody.querySelectorAll('h2, h3'))
+  enhanceFaqSections(articleBody);
+  const headings = Array.from(articleBody.querySelectorAll('h2, h3, [role="heading"][aria-level="3"]'))
     .filter(heading => heading.textContent.trim());
-  if (headings.length >= 2) {
+  if (headings.length) {
     const headingSet = new Set(headings);
     const usedIds = new Set(Array.from(document.querySelectorAll('[id]'))
       .filter(element => !headingSet.has(element))
@@ -660,7 +691,7 @@ function enhanceArticleLayout(container) {
       heading.id = id;
 
       const item = document.createElement('li');
-      if (heading.tagName === 'H3') item.className = 'article-toc-subitem';
+      if (heading.tagName === 'H3' || heading.getAttribute('aria-level') === '3') item.className = 'article-toc-subitem';
       const link = document.createElement('a');
       link.href = `#${id}`;
       link.textContent = text;
@@ -668,12 +699,8 @@ function enhanceArticleLayout(container) {
       return item;
     });
 
-    const aside = document.createElement('aside');
-    aside.className = 'article-toc-sidebar';
-    aside.setAttribute('aria-label', 'Article navigation');
     const details = document.createElement('details');
     details.className = 'article-toc-panel';
-    details.open = !window.matchMedia('(max-width: 1024px)').matches;
     const summary = document.createElement('summary');
     summary.textContent = 'Table of Contents';
     const nav = document.createElement('nav');
@@ -682,15 +709,13 @@ function enhanceArticleLayout(container) {
     items.forEach(item => list.appendChild(item));
     nav.appendChild(list);
     details.append(summary, nav);
-    aside.appendChild(details);
 
     const layout = container.querySelector('#articleReadingLayout');
     if (layout) {
-      layout.insertBefore(aside, articleBody);
-      layout.classList.add('has-toc');
+      layout.insertBefore(details, articleBody);
     }
 
-    const links = Array.from(aside.querySelectorAll('a'));
+    const links = Array.from(details.querySelectorAll('a'));
     let activeFrame = false;
     const updateActiveHeading = () => {
       activeFrame = false;
@@ -710,17 +735,58 @@ function enhanceArticleLayout(container) {
     };
     window.addEventListener('scroll', scheduleActiveHeading, { passive: true });
     window.addEventListener('resize', scheduleActiveHeading);
+    links.forEach(link => link.addEventListener('click', () => { details.open = true; }));
     scheduleActiveHeading();
   }
 
   initReadingProgress(articleBody);
 }
 
+function enhanceFaqSections(articleBody) {
+  const faqHeading = Array.from(articleBody.querySelectorAll('h2')).find(heading =>
+    /\bfaq\b|frequently asked questions/i.test(heading.textContent)
+  );
+  if (!faqHeading) return;
+
+  let node = faqHeading.nextElementSibling;
+  while (node && node.tagName !== 'H2') {
+    if (node.tagName !== 'H3') {
+      node = node.nextElementSibling;
+      continue;
+    }
+
+    const question = node;
+    const details = document.createElement('details');
+    details.className = 'article-faq-item';
+    const summary = document.createElement('summary');
+    const label = document.createElement('span');
+    label.setAttribute('role', 'heading');
+    label.setAttribute('aria-level', '3');
+    label.textContent = question.textContent.trim();
+    if (question.id) label.id = question.id;
+    summary.appendChild(label);
+    details.appendChild(summary);
+    question.replaceWith(details);
+    let answer = details.nextElementSibling;
+    while (answer && !['H2', 'H3'].includes(answer.tagName)) {
+      const next = answer.nextElementSibling;
+      details.appendChild(answer);
+      answer = next;
+    }
+    node = answer;
+    details.addEventListener('toggle', () => {
+      summary.setAttribute('aria-expanded', String(details.open));
+    });
+    summary.setAttribute('aria-expanded', String(details.open));
+  }
+}
+
 function initReadingProgress(articleBody) {
   if (articleBody.dataset.progressReady === 'true') return;
   articleBody.dataset.progressReady = 'true';
 
-  const progress = articleBody.closest('#blogArticleContainer')?.querySelector('.article-reading-progress');
+  const article = articleBody.closest('.article-page-wrap');
+  const progress = article?.querySelector('.article-reading-progress');
   const fill = progress?.querySelector('.article-reading-progress-track > span');
   const value = progress?.querySelector('.article-reading-progress-value');
   if (!progress || !fill || !value) return;
@@ -728,12 +794,12 @@ function initReadingProgress(articleBody) {
   let scheduled = false;
   const update = () => {
     scheduled = false;
-    const rect = articleBody.getBoundingClientRect();
+    const rect = article.getBoundingClientRect();
     const articleTop = rect.top + window.scrollY;
-    const articleHeight = Math.max(1, articleBody.scrollHeight);
-    const percent = Math.max(0, Math.min(100, Math.round(
-      ((window.scrollY - articleTop) / articleHeight) * 100
-    )));
+    const scrollableHeight = Math.max(1, rect.height - window.innerHeight);
+    const percent = Math.max(0, Math.min(100,
+      Math.round(((window.scrollY - articleTop) / scrollableHeight) * 100)
+    ));
     fill.style.transform = `scaleX(${percent / 100})`;
     progress.setAttribute('aria-valuenow', String(percent));
     progress.setAttribute('aria-valuetext', `${percent}% read`);
@@ -747,6 +813,7 @@ function initReadingProgress(articleBody) {
 
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', scheduleUpdate);
+  if ('ResizeObserver' in window) new ResizeObserver(scheduleUpdate).observe(article);
   scheduleUpdate();
 }
 
@@ -895,15 +962,30 @@ async function loadRelatedArticles(currentPost, currentId) {
       title.textContent = titleText;
       copy.appendChild(title);
 
+      const category = getArticleCategories(post)[0];
+      if (category) {
+        const categoryLabel = document.createElement('span');
+        categoryLabel.className = 'article-related-category';
+        categoryLabel.textContent = category;
+        copy.insertBefore(categoryLabel, title);
+      }
+
       const dateValue = post.publishedAt;
       const dateTime = toIsoDateTime(dateValue);
       const visibleDate = formatDate(dateValue);
+      const meta = document.createElement('span');
+      meta.className = 'article-related-meta';
       if (dateTime && visibleDate) {
         const time = document.createElement('time');
         time.dateTime = dateTime;
         time.textContent = visibleDate;
-        copy.appendChild(time);
+        meta.appendChild(time);
       }
+      const minutes = getArticleReadingTime(post.content || '');
+      const readingTime = document.createElement('span');
+      readingTime.textContent = `${minutes} min read`;
+      meta.appendChild(readingTime);
+      copy.appendChild(meta);
 
       card.appendChild(copy);
       container.appendChild(card);

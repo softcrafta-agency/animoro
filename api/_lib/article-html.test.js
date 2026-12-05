@@ -98,6 +98,7 @@ test('links managed article authors to their profile and includes profile detail
 
   assert.match(html, /href="\/author\/amit" class="article-author-name">Amit<\/a>/);
   assert.match(html, /href="\/author\/amit">Amit<\/a>/);
+  assert.match(html, /class="article-author-avatar-lg" src="https:\/\/images\.example\.test\/amit\.webp" alt="Amit" width="40" height="40"/);
   assert.match(html, /Anime writer and guide contributor\./);
   assert.equal(schema.author['@type'], 'Person');
   assert.equal(schema.author.url, 'https://www.animoro.in/author/amit');

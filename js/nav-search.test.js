@@ -46,12 +46,24 @@ test('every page carries the skip link, one main landmark and the single stylesh
   }
 });
 
-test('mobile bottom navigation exposes Home, Discover, Search, My List and Menu', () => {
+test('mobile bottom navigation exposes the five editorial destinations and keeps My List in the drawer', () => {
   const { header } = renderShell({ active: 'home' });
   const nav = header.match(/<nav class="bottom-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   const labels = [...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
-  assert.deepEqual(labels, ['Home', 'Discover', 'Search', 'My List', 'Menu']);
+  assert.deepEqual(labels, ['Home', 'Articles', 'Discover', 'Search', 'More']);
+  assert.match(nav, /href="\/blogs\.html" data-nav="articles"/);
+  assert.match(nav, /href="\/discover" data-nav="discover"/);
+  assert.match(nav, /href="\/search\.html" data-nav="search" data-open-search/);
+  assert.match(nav, /id="mobileMoreNavButton"[^>]+aria-controls="mobileNavDrawer"/);
+  assert.match(header, /<a href="\/my-list" data-nav="my-list">My List<\/a>/);
   assert.match(css, /\.bottom-nav\b/);
+  assert.match(css, /safe-area-inset-bottom/);
+});
+
+test('search route keeps Discover selected in the primary navigation and Search selected on mobile', () => {
+  const { header } = renderShell({ active: 'search' });
+  assert.match(header, /<a href="\/discover" data-nav="discover" aria-current="page">Discover<\/a>/);
+  assert.match(header, /<a href="\/search\.html" data-nav="search" data-open-search aria-current="page">/);
 });
 
 test('the Search page keeps its working form', async () => {

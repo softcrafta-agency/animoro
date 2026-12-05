@@ -24,7 +24,7 @@ export const SOCIAL_LINKS = [];
 export const SHELL_PAGES = {
   'index.html': { active: 'home' },
   'discover.html': { active: 'discover' },
-  'search.html': { active: 'discover' },
+  'search.html': { active: 'search' },
   'anime.html': { active: 'anime' },
   'genres.html': { active: 'genres' },
   'genre.html': { active: 'genres' },
@@ -46,6 +46,8 @@ export const SHELL_PAGES = {
   'contact.html': { active: '' },
   'privacy.html': { active: '' },
   'terms.html': { active: '' },
+  'editorial-policy.html': { active: '' },
+  'copyright.html': { active: '' },
 };
 
 export const ICONS = {
@@ -55,6 +57,8 @@ export const ICONS = {
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>',
   home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"></path></svg>',
   compass: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>',
+  bookOpen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14"></path><path d="M3 18V5a1 1 0 0 1 1-1h4a4 4 0 0 1 4 4 4 4 0 0 1 4-4h4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1Z"></path></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg>',
 };
 
 const esc = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -66,13 +70,14 @@ function navLinks(active) {
 }
 
 export function renderShell({ active = '' } = {}) {
+  const primaryActive = active === 'search' ? 'discover' : active;
   const header = `<header class="site-header" data-shell="animoro-2">
     <div class="container header-inner">
       <a href="/" class="brand" aria-label="Animoro home">
         <img src="/logo-small.webp" alt="" width="36" height="36" />
         <span class="brand-word">ANIMORO</span>
       </a>
-      <nav class="main-nav" aria-label="Main navigation">${navLinks(active)}</nav>
+      <nav class="main-nav" aria-label="Main navigation">${navLinks(primaryActive)}</nav>
       <div class="header-actions">
         <a href="/search.html" class="icon-btn header-search-btn" data-open-search aria-label="Search anime" title="Search">${ICONS.search}</a>
         <a href="/my-list" class="header-mylist" data-nav="my-list"${active === 'my-list' ? ' aria-current="page"' : ''}>${ICONS.bookmark}<span>My List</span></a>
@@ -89,7 +94,7 @@ export function renderShell({ active = '' } = {}) {
       <a href="/" class="brand" aria-label="Animoro home"><img src="/logo-small.webp" alt="" width="36" height="36" /><span class="brand-word">ANIMORO</span></a>
       <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="Close menu">${ICONS.close}</button>
     </div>
-    <nav class="drawer-nav" aria-label="Mobile navigation">${navLinks(active)}</nav>
+    <nav class="drawer-nav" aria-label="Mobile navigation">${navLinks(primaryActive)}</nav>
     <p class="drawer-label">Your account</p>
     <nav class="drawer-nav" aria-label="Account">
       <a href="/my-list" data-nav="my-list"${active === 'my-list' ? ' aria-current="page"' : ''}>My List</a>
@@ -98,11 +103,11 @@ export function renderShell({ active = '' } = {}) {
     </nav>
   </aside>
   <nav class="bottom-nav" id="mobileBottomNav" aria-label="Quick navigation">
-    <a href="/"${active === 'home' ? ' aria-current="page"' : ''}>${ICONS.home}<span>Home</span></a>
-    <a href="/discover"${active === 'discover' ? ' aria-current="page"' : ''}>${ICONS.compass}<span>Discover</span></a>
-    <a href="/search.html" data-open-search>${ICONS.search}<span>Search</span></a>
-    <a href="/my-list"${active === 'my-list' ? ' aria-current="page"' : ''}>${ICONS.bookmark}<span>My List</span></a>
-    <button type="button" id="mobileMoreNavButton" aria-controls="mobileNavDrawer" aria-expanded="false">${ICONS.menu}<span>Menu</span></button>
+    <a href="/" data-nav="home"${active === 'home' ? ' aria-current="page"' : ''}>${ICONS.home}<span>Home</span></a>
+    <a href="/blogs.html" data-nav="articles"${active === 'articles' ? ' aria-current="page"' : ''}>${ICONS.bookOpen}<span>Articles</span></a>
+    <a href="/discover" data-nav="discover"${active === 'discover' ? ' aria-current="page"' : ''}>${ICONS.compass}<span>Discover</span></a>
+    <a href="/search.html" data-nav="search" data-open-search${active === 'search' ? ' aria-current="page"' : ''}>${ICONS.search}<span>Search</span></a>
+    <button type="button" id="mobileMoreNavButton" aria-controls="mobileNavDrawer" aria-expanded="false" aria-label="More navigation">${ICONS.more}<span>More</span></button>
   </nav>`;
 
   const social = SOCIAL_LINKS.length
@@ -147,6 +152,8 @@ export function renderShell({ active = '' } = {}) {
           <li><a href="/contact.html">Contact</a></li>
           <li><a href="/privacy.html">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>
+          <li><a href="/editorial-policy.html">Editorial policy</a></li>
+          <li><a href="/copyright.html">Copyright &amp; DMCA</a></li>
           <li><a href="/my-list">My List</a></li>
         </ul>
       </div>

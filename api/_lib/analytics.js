@@ -19,6 +19,9 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/about.html',
   '/contact.html',
   '/privacy.html',
+  '/terms',
+  '/editorial-policy.html',
+  '/copyright.html',
 ]);
 
 export function isValidAnalyticsId(value) {

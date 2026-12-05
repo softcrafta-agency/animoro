@@ -12,7 +12,8 @@ export const POPULAR_SEARCHES = ['Frieren', 'Solo Leveling', 'Jujutsu Kaisen', '
 
 function activeKeyForPath(pathname) {
   if (pathname === '/' || pathname === '/index.html') return 'home';
-  if (pathname.startsWith('/discover') || pathname.startsWith('/search')) return 'discover';
+  if (pathname.startsWith('/search')) return 'search';
+  if (pathname.startsWith('/discover')) return 'discover';
   if (pathname.startsWith('/anime-list') || pathname.startsWith('/anime/') || pathname.startsWith('/anime.html')) return 'anime';
   if (pathname.startsWith('/genre')) return 'genres';
   if (pathname.startsWith('/recommendations')) return 'recommendations';
@@ -27,7 +28,8 @@ function syncActiveLinks() {
   const key = activeKeyForPath(window.location.pathname);
   if (!key) return;
   document.querySelectorAll('[data-nav]').forEach(link => {
-    if (link.dataset.nav === key) link.setAttribute('aria-current', 'page');
+    const activeKey = key === 'search' && !link.closest('.bottom-nav') ? 'discover' : key;
+    if (link.dataset.nav === activeKey) link.setAttribute('aria-current', 'page');
     else if (link.getAttribute('aria-current') === 'page') link.removeAttribute('aria-current');
   });
 }

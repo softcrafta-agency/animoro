@@ -16,6 +16,9 @@ const PUBLIC_PATHS = new Set([
   '/about.html',
   '/contact.html',
   '/privacy.html',
+  '/terms',
+  '/editorial-policy.html',
+  '/copyright.html',
 ]);
 let initialized = false;
 let trackedPageViewId = '';

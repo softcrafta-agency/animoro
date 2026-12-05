@@ -334,26 +334,37 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
     : '';
   const relatedHtml = renderRelatedArticles(relatedPosts, currentId);
 
-  return `${renderBreadcrumbs(post)}
-    <header class="article-header${coverImage ? ' has-cover' : ''}">
+  return `<header class="article-header${coverImage ? ' has-cover' : ''}">
       <div class="article-intro-copy">
+        ${renderBreadcrumbs(post)}
         <div class="article-header-meta">
           ${categories.map(category => `<a href="/category.html?category=${encodeURIComponent(category)}" class="badge-category">${escapeHtml(category)}</a>`).join('')}
           ${animeLink}
-          ${visibleDate ? `<span>Published <time datetime="${escapeHtml(dateTime)}">${escapeHtml(visibleDate)}</time></span>` : ''}
-          ${visibleModifiedDate ? `<span>Updated <time datetime="${escapeHtml(modifiedDate)}">${escapeHtml(visibleModifiedDate)}</time></span>` : ''}
         </div>
         <h1 class="article-page-title">${escapeHtml(title)}</h1>
         ${post.excerpt ? `<p class="article-excerpt-lead">${escapeHtml(post.excerpt)}</p>` : ''}
         <div class="article-author-bar">
           <div class="article-author-details">
             ${authorName ? `
-            <div class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</div>
-            <span>Written by ${authorSlug
+            ${getSafeImageUrl(post.authorProfileImage)
+      ? `<img class="article-author-avatar-lg" src="${escapeHtml(getSafeImageUrl(post.authorProfileImage))}" alt="${escapeHtml(authorName)}" width="40" height="40" loading="lazy" decoding="async" />`
+      : `<div class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</div>`}
+            <span class="article-author-byline">Written by ${authorSlug
     ? `<a href="/author/${encodeURIComponent(authorSlug)}" class="article-author-name">${escapeHtml(authorName)}</a>`
     : `<span class="article-author-name">${escapeHtml(authorName)}</span>`}</span>` : ''}
           </div>
+          ${visibleDate ? `<span class="article-published-date">Published <time datetime="${escapeHtml(dateTime)}">${escapeHtml(visibleDate)}</time></span>` : ''}
+          ${visibleModifiedDate ? `<span class="article-updated-date">Updated <time datetime="${escapeHtml(modifiedDate)}">${escapeHtml(visibleModifiedDate)}</time></span>` : ''}
           <span class="article-reading-time">${readingTime} min read</span>
+        </div>
+        <div class="article-share-bar" aria-label="Share article">
+          <span class="article-share-label">Share</span>
+          <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            <span id="copyBtnText">Copy link</span>
+          </button>
+          <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&amp;url=${encodeURIComponent(canonicalUrl)}" target="_blank" rel="noopener noreferrer">X</a>
+          <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&amp;title=${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
         </div>
       </div>
       ${coverImage ? `<div class="article-cover-wrap"><img class="article-cover-img" src="${escapeHtml(coverImage)}" alt="${escapeHtml(title)} cover" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" /></div>` : ''}
@@ -366,16 +377,7 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
     <div class="article-reading-layout" id="articleReadingLayout">
       <div class="article-content-container" id="articleBody">
         ${articleContent}
-        ${tags ? `<div class="article-tags-wrap"><span style="font-weight: 600; color: var(--text-muted); font-size: 0.85rem;">TAGS:</span> ${tags}</div>` : ''}
-        <div class="article-share-bar">
-        <span style="font-weight: 600; font-size: 0.88rem; color: var(--text-muted);">SHARE ARTICLE:</span>
-        <button class="share-btn" id="copyShareBtn" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          <span id="copyBtnText">Copy Link</span>
-        </button>
-        <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&amp;url=${encodeURIComponent(canonicalUrl)}" target="_blank" rel="noopener noreferrer">Twitter / X</a>
-        <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&amp;title=${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
-        </div>
+        ${tags ? `<div class="article-tags-wrap"><span class="article-tags-label">Topics</span>${tags}</div>` : ''}
       </div>
     </div>
     ${renderAuthorInformation(post)}
@@ -394,12 +396,14 @@ function renderAuthorInformation(post) {
   const socialUrl = getSafeImageUrl(post.authorSocialUrl);
 
   return `<section class="article-author-profile" aria-labelledby="articleAuthorHeading">
-    <h2 id="articleAuthorHeading">Written by</h2>
-    ${image ? `<img class="article-author-profile-image" src="${escapeHtml(image)}" alt="${escapeHtml(name)}" width="96" height="96" loading="lazy" decoding="async" />` : ''}
+    <div class="article-author-profile-image">${image
+      ? `<img src="${escapeHtml(image)}" alt="" width="72" height="72" loading="lazy" decoding="async" />`
+      : `<span aria-hidden="true">${escapeHtml(name.charAt(0).toUpperCase())}</span>`}</div>
     <div class="article-author-profile-copy">
-      <h3>${slug
+      <p class="article-author-role">About the author</p>
+      <h2 id="articleAuthorHeading">${slug
     ? `<a href="/author/${encodeURIComponent(slug)}">${escapeHtml(name)}</a>`
-    : escapeHtml(name)}</h3>
+    : escapeHtml(name)}</h2>
       ${role ? `<p class="article-author-role">${escapeHtml(role)}</p>` : ''}
       ${bio ? `<p>${escapeHtml(bio)}</p>` : ''}
       ${socialUrl ? `<a href="${escapeHtml(socialUrl)}" rel="noopener noreferrer">Social profile</a>` : ''}
@@ -432,11 +436,17 @@ function renderRelatedArticles(posts, currentId) {
       const publishedDate = getPublishedDate(post);
       const dateTime = toIsoDateTime(publishedDate);
       const visibleDate = formatDate(publishedDate);
+      const category = getArticleCategories(post)[0];
+      const readingTime = getReadingTime(sanitizeArticleContent(post.content, title));
       return `<a class="article-related-card${image ? '' : ' article-related-card-no-image'}" href="${escapeHtml(path)}">
         ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(title)} article cover" width="800" height="450" loading="lazy" decoding="async" />` : ''}
         <span class="article-related-copy">
+          ${category ? `<span class="article-related-category">${escapeHtml(category)}</span>` : ''}
           <span class="article-related-title">${escapeHtml(title)}</span>
-          ${visibleDate ? `<time datetime="${escapeHtml(dateTime)}">${escapeHtml(visibleDate)}</time>` : ''}
+          <span class="article-related-meta">
+            ${visibleDate ? `<time datetime="${escapeHtml(dateTime)}">${escapeHtml(visibleDate)}</time>` : ''}
+            <span>${readingTime} min read</span>
+          </span>
         </span>
       </a>`;
     })
