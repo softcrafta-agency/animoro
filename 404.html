@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
 
   <style>
     * {
@@ -30,8 +31,8 @@
 
     body {
       font-family: "Inter", sans-serif;
-      background: #050507;
-      color: #fff;
+      background: var(--color-background);
+      color: var(--color-text);
       overflow-x: hidden;
     }
 
@@ -62,13 +63,13 @@
     }
 
     .glow.red {
-      background: #e50935;
+      background: var(--color-primary);
       top: -250px;
       left: -200px;
     }
 
     .glow.purple {
-      background: #722cff;
+      background: var(--color-secondary);
       bottom: -300px;
       right: -180px;
     }
@@ -98,7 +99,7 @@
         linear-gradient(145deg, #f7f7fa, #858590);
       box-shadow:
         0 0 50px rgba(255,255,255,.15),
-        0 0 140px rgba(125,70,255,.18);
+        0 0 140px var(--color-secondary-glow);
       opacity: .75;
     }
 
@@ -175,11 +176,11 @@
     }
 
     .logo span {
-      color: #ff1744;
+      color: var(--color-primary);
     }
 
     .nav-link {
-      color: #aaa;
+      color: var(--color-text-muted);
       text-decoration: none;
       font-size: 14px;
       font-weight: 600;
@@ -227,7 +228,7 @@
       display: inline-flex;
       align-items: center;
       gap: 9px;
-      color: #ff3158;
+      color: var(--color-primary-hover);
       font-size: 13px;
       font-weight: 800;
       letter-spacing: 2px;
@@ -239,8 +240,8 @@
       content: "";
       width: 30px;
       height: 2px;
-      background: #ff1744;
-      box-shadow: 0 0 12px #ff1744;
+      background: var(--color-primary);
+      box-shadow: 0 0 12px var(--color-primary-glow);
     }
 
     .error-code {
@@ -253,13 +254,13 @@
         135deg,
         #fff 0%,
         #fff 35%,
-        #ff1744 65%,
-        #7b2cff 100%
+        var(--color-primary) 65%,
+        var(--color-secondary) 100%
       );
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      text-shadow: 0 0 70px rgba(255,23,68,.12);
+      text-shadow: 0 0 70px var(--color-primary-glow);
     }
 
     h1 {
@@ -270,11 +271,11 @@
     }
 
     h1 span {
-      color: #ff1744;
+      color: var(--color-primary);
     }
 
     .description {
-      color: #999;
+      color: var(--color-text-muted);
       font-size: 16px;
       line-height: 1.8;
       max-width: 560px;
@@ -282,7 +283,7 @@
     }
 
     .episode {
-      color: #666;
+      color: var(--color-text-muted);
       font-size: 12px;
       margin-top: 15px;
       letter-spacing: .5px;
@@ -312,27 +313,27 @@
 
     .btn-primary {
       color: #fff;
-      background: #e50935;
-      box-shadow: 0 10px 35px rgba(229,9,53,.22);
+      background: var(--color-primary);
+      box-shadow: 0 10px 35px var(--color-primary-glow);
     }
 
     .btn-primary:hover {
       transform: translateY(-3px);
-      background: #ff1744;
-      box-shadow: 0 14px 45px rgba(229,9,53,.35);
+      background: var(--color-primary-hover);
+      box-shadow: 0 14px 45px var(--color-primary-glow);
     }
 
     .btn-secondary {
       color: #fff;
-      border: 1px solid #29292f;
+      border: 1px solid var(--color-border);
       background: rgba(255,255,255,.035);
       backdrop-filter: blur(10px);
     }
 
     .btn-secondary:hover {
       transform: translateY(-3px);
-      border-color: #ff1744;
-      background: rgba(255,23,68,.08);
+      border-color: var(--color-primary);
+      background: var(--color-primary-wash);
     }
 
     /* Character */
@@ -365,7 +366,7 @@
       width: 330px;
       height: 330px;
       border-radius: 50%;
-      background: #7b2cff;
+      background: var(--color-secondary);
       filter: blur(90px);
       opacity: .2;
     }
@@ -408,7 +409,7 @@
       position: absolute;
       width: 150px;
       height: 125px;
-      background: #101015;
+      background: var(--color-surface);
       border-radius: 65% 55% 35% 30%;
       top: 20px;
       left: 63px;
@@ -421,7 +422,7 @@
       position: absolute;
       width: 70px;
       height: 130px;
-      background: #101015;
+      background: var(--color-surface);
       right: -15px;
       top: 35px;
       clip-path: polygon(0 0,100% 10%,75% 100%,45% 65%);
@@ -431,7 +432,7 @@
       position: absolute;
       width: 14px;
       height: 8px;
-      background: #17171c;
+      background: var(--color-card);
       border-radius: 50%;
       top: 105px;
       z-index: 6;
@@ -446,15 +447,15 @@
     }
 
     .red-eye {
-      box-shadow: 0 0 8px #ff1744;
-      background: #ff1744;
+      box-shadow: 0 0 8px var(--color-primary);
+      background: var(--color-primary);
     }
 
     .body {
       position: absolute;
       width: 190px;
       height: 260px;
-      background: linear-gradient(145deg, #191921, #08080c);
+      background: linear-gradient(145deg, var(--color-card), var(--color-background));
       top: 180px;
       left: 45px;
       clip-path: polygon(20% 0,80% 0,100% 100%,0 100%);
@@ -465,7 +466,7 @@
       position: absolute;
       width: 220px;
       height: 230px;
-      background: linear-gradient(135deg, #292932, #09090d);
+      background: linear-gradient(135deg, var(--color-card-hover), var(--color-background));
       top: 185px;
       left: 30px;
       clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
@@ -477,7 +478,7 @@
       position: absolute;
       width: 60px;
       height: 120px;
-      background: #050507;
+      background: var(--color-background);
       top: 190px;
       left: 110px;
       z-index: 3;
@@ -488,19 +489,19 @@
       position: absolute;
       width: 125px;
       height: 20px;
-      background: #e50935;
+      background: var(--color-primary);
       top: 190px;
       left: 78px;
       transform: rotate(-3deg);
       z-index: 5;
-      box-shadow: 0 0 18px rgba(229,9,53,.5);
+      box-shadow: 0 0 18px var(--color-primary-glow);
     }
 
     .leg {
       position: absolute;
       width: 62px;
       height: 170px;
-      background: #0a0a0f;
+      background: var(--color-surface);
       top: 395px;
       z-index: 0;
     }
@@ -522,12 +523,12 @@
       z-index: 3;
       padding: 20px 6%;
       text-align: center;
-      color: #555;
+      color: var(--color-text-muted);
       font-size: 12px;
     }
 
     footer span {
-      color: #888;
+      color: var(--color-text-muted);
     }
 
     footer a {
@@ -537,7 +538,7 @@
 
     footer a:hover,
     footer a:focus-visible {
-      color: #e11d48;
+      color: var(--color-primary);
       text-decoration: underline;
     }
 
