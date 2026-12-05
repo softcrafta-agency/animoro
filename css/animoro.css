@@ -1083,7 +1083,9 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .article-header, .article-header.has-cover { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 0; margin: 0; text-align: center; }
 .article-intro-copy { width: min(100%, 900px); margin-inline: auto; }
 .article-breadcrumbs { justify-content: center; margin: 0 0 28px; }
-.article-breadcrumbs ol { justify-content: center; }
+.article-breadcrumbs ol { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.article-breadcrumbs li { list-style: none; }
+.article-breadcrumbs li:not(:last-child)::after { content: "/"; margin-left: 6px; color: var(--faint); }
 .article-header-meta { justify-content: center; margin: 0 0 18px; }
 .article-page-title { max-width: 20ch; margin: 0 auto; font-size: clamp(2.15rem, 5.2vw, 4.5rem); line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
 .article-excerpt-lead { max-width: 66ch; margin: 18px auto 0; font-size: clamp(1.05rem, 1.7vw, 1.25rem); line-height: 1.7; text-wrap: pretty; }
