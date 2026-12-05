@@ -15,6 +15,7 @@ import { getArticleCategories } from './article-editor-fields.js';
 
 const VISITOR_ID_KEY = 'animoro_visitor_id';
 const THEME_STORAGE_KEY = 'animoro-theme';
+const ARTICLE_BOOKMARKS_STORAGE_KEY = 'animoro_article_bookmarks';
 const VIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 let firestoreRuntimePromise = null;
 
@@ -298,19 +299,7 @@ async function hydrateServerRenderedArticle({ id, canonicalUrl }) {
     image.decoding = 'async';
   });
 
-  const copyBtn = document.getElementById('copyShareBtn');
-  const copyBtnText = document.getElementById('copyBtnText');
-  if (copyBtn && copyBtnText) {
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(canonicalUrl);
-        copyBtnText.textContent = 'Copied!';
-        setTimeout(() => { copyBtnText.textContent = 'Copy Link'; }, 2500);
-      } catch {
-        copyBtnText.textContent = 'Link copied';
-      }
-    });
-  }
+  initArticleInteractions(container);
 
   void recordCooldownArticleView(id);
 }
@@ -532,16 +521,33 @@ function renderArticleBreadcrumbs(post) {
   </ol></nav>`;
 }
 
-function renderArticleShareButtons(title, canonicalUrl) {
-  return `<div class="article-share-bar" aria-label="Share article">
-    <span class="article-share-label">Share</span>
-    <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-      <span id="copyBtnText">Copy link</span>
+function renderArticleActions(title, canonicalUrl, slug) {
+  const attributes = `data-article-slug="${escapeHtml(slug)}" data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}"`;
+  return `<div class="article-actions">
+    <button class="article-action-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${attributes}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
     </button>
-    <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(canonicalUrl)}" target="_blank" rel="noopener noreferrer">X</a>
-    <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&title=${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
+    <button class="article-action-btn" type="button" data-share-article data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}" aria-label="Share article">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.6 6.8-4.2m-6.8 7 6.8 4.2"></path></svg><span>Share</span>
+    </button>
   </div>`;
+}
+
+function renderArticleFooter(title, canonicalUrl, slug) {
+  const attributes = `data-article-slug="${escapeHtml(slug)}" data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}"`;
+  return `<footer class="article-footer">
+    <a class="article-back-link" href="/blogs.html">Back to Articles</a>
+    <div class="article-footer-actions" aria-label="Share or save this article">
+      <a class="share-btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(canonicalUrl)}" target="_blank" rel="noopener noreferrer">Share on X</a>
+      <a class="share-btn" href="https://reddit.com/submit?url=${encodeURIComponent(canonicalUrl)}&title=${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer">Reddit</a>
+      <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link" data-article-url="${escapeHtml(canonicalUrl)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span id="copyBtnText">Copy link</span>
+      </button>
+      <button class="share-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${attributes}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
+      </button>
+    </div>
+  </footer>`;
 }
 
 function renderAuthorProfile(post) {
@@ -576,9 +582,26 @@ function renderArticle(container, post, canonicalUrl) {
   const publishedDate = post.publishedAt;
   const isoPublishedDate = toIsoDateTime(publishedDate);
   const visiblePublishedDate = formatDate(publishedDate);
+  const modifiedDate = toIsoDateTime(post.updatedAt);
+  const visibleModifiedDate = modifiedDate &&
+    (!isoPublishedDate || Date.parse(modifiedDate) > Date.parse(isoPublishedDate))
+    ? formatDate(modifiedDate)
+    : '';
   const authorName = typeof post.authorName === 'string' && post.authorName.trim()
     ? post.authorName.trim()
     : '';
+  const title = post.title || 'Untitled Article';
+  const articleSlug = typeof post.slug === 'string' && post.slug.trim()
+    ? post.slug.trim()
+    : getArticleSlug(post);
+  const coverImageAlt = typeof post.coverImageAlt === 'string' && post.coverImageAlt.trim()
+    ? post.coverImageAlt.trim()
+    : `${title} article cover`;
+  const coverImageCaption = typeof post.coverImageCaption === 'string' && post.coverImageCaption.trim()
+    ? post.coverImageCaption.trim()
+    : typeof post.coverCaption === 'string' && post.coverCaption.trim()
+      ? post.coverCaption.trim()
+      : '';
   const articleContent = sanitizeArticleEditorHtml(post.content);
   const readingTime = getArticleReadingTime(articleContent);
 
@@ -594,25 +617,32 @@ function renderArticle(container, post, canonicalUrl) {
             </a>
           ` : ''}
         </div>
-        <h1 class="article-page-title">${escapeHtml(post.title || 'Untitled Article')}</h1>
+        <h1 class="article-page-title">${escapeHtml(title)}</h1>
         ${post.excerpt ? `<p class="article-excerpt-lead">${escapeHtml(post.excerpt)}</p>` : ''}
-        <div class="article-author-bar">
-          ${authorName ? `<div class="article-author-details">
+      </div>
+      ${coverSource ? `<figure class="article-featured-media">
+        <div class="article-cover-wrap">
+          <img class="article-cover-img" alt="${escapeHtml(coverImageAlt)}" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" />
+        </div>
+        ${coverImageCaption ? `<figcaption>${escapeHtml(coverImageCaption)}</figcaption>` : ''}
+      </figure>` : ''}
+      <div class="article-info-row">
+        ${authorName ? `<div class="article-author-bar"><div class="article-author-details">
             ${getCoverImageSource(post.authorProfileImage)
               ? `<img class="article-author-avatar-lg" src="${escapeHtml(getCoverImageSource(post.authorProfileImage))}" alt="" width="40" height="40" loading="lazy">`
               : `<span class="article-author-avatar-lg" aria-hidden="true">${escapeHtml(authorName.charAt(0).toUpperCase())}</span>`}
             <span class="article-author-byline">By <span class="article-author-name">${typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
               ? `<a href="/author/${encodeURIComponent(post.authorSlug)}">${escapeHtml(authorName)}</a>`
               : escapeHtml(authorName)}</span></span>
-          </div>` : ''}
-          ${visiblePublishedDate ? `<span class="article-published-date"><time${isoPublishedDate ? ` datetime="${escapeHtml(isoPublishedDate)}"` : ''}>${escapeHtml(visiblePublishedDate)}</time></span>` : ''}
+          </div></div>` : ''}
+        <div class="article-info-meta">
+          ${visiblePublishedDate ? `<span class="article-published-date">Published <time${isoPublishedDate ? ` datetime="${escapeHtml(isoPublishedDate)}"` : ''}>${escapeHtml(visiblePublishedDate)}</time></span>` : ''}
+          ${visibleModifiedDate ? `<span class="article-updated-date">Updated <time datetime="${escapeHtml(modifiedDate)}">${escapeHtml(visibleModifiedDate)}</time></span>` : ''}
           <span class="article-reading-time">${readingTime} min read</span>
         </div>
-        ${renderArticleShareButtons(post.title || 'Article', currentUrl)}
+        ${renderArticleActions(title, currentUrl, articleSlug)}
+        <p class="article-action-status" id="articleActionStatus" role="status" aria-live="polite" hidden></p>
       </div>
-      ${coverSource ? `<div class="article-cover-wrap">
-        <img class="article-cover-img" alt="${escapeHtml(post.title || 'Article cover')}" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" />
-      </div>` : ''}
     </header>
     <div class="article-reading-progress" role="progressbar" aria-label="Article reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% read">
       <span class="article-reading-progress-label">Reading progress</span>
@@ -626,9 +656,10 @@ function renderArticle(container, post, canonicalUrl) {
     </div>
     ${renderAuthorProfile(post)}
     <section class="article-related-section" id="articleRelatedSection" aria-labelledby="articleRelatedHeading" hidden>
-      <h2 id="articleRelatedHeading">Related Articles</h2>
+      <h2 id="articleRelatedHeading">You May Also Like</h2>
       <div class="article-related-grid" id="relatedArticlesContainer"></div>
     </section>
+    ${renderArticleFooter(title, currentUrl, articleSlug)}
   `;
 
   const coverImg = container.querySelector('.article-cover-img');
@@ -645,18 +676,102 @@ function renderArticle(container, post, canonicalUrl) {
     image.decoding = 'async';
   });
   enhanceArticleLayout(container);
+  initArticleInteractions(container);
+}
 
-  // Attach share link copy handler
-  const copyBtn = document.getElementById('copyShareBtn');
-  const copyBtnText = document.getElementById('copyBtnText');
-  if (copyBtn && copyBtnText) {
-    copyBtn.addEventListener('click', async () => {
+function initArticleInteractions(container) {
+  if (container.dataset.articleInteractionsReady === 'true') return;
+  container.dataset.articleInteractionsReady = 'true';
+
+  const status = container.querySelector('#articleActionStatus');
+  const setStatus = message => {
+    if (!status) return;
+    status.textContent = message;
+    status.hidden = !message;
+  };
+  const updateBookmarkButtons = saved => {
+    container.querySelectorAll('[data-article-bookmark]').forEach(button => {
+      button.setAttribute('aria-pressed', String(saved));
+      button.setAttribute('aria-label', saved ? 'Remove article from saved articles' : 'Save article');
+      const label = button.querySelector('[data-bookmark-label]');
+      if (label) label.textContent = saved ? 'Saved' : 'Save';
+    });
+  };
+
+  try {
+    const storedValue = window.localStorage.getItem(ARTICLE_BOOKMARKS_STORAGE_KEY);
+    const bookmarks = storedValue ? JSON.parse(storedValue) : [];
+    if (!Array.isArray(bookmarks)) throw new TypeError('Saved article data is not a list.');
+    const currentUrl = container.querySelector('[data-article-bookmark]')?.dataset.articleUrl;
+    updateBookmarkButtons(bookmarks.some(bookmark => bookmark?.url === currentUrl));
+  } catch (error) {
+    console.error('Could not read Animoro article bookmarks:', error);
+    setStatus('Saved articles are unavailable in this browser.');
+  }
+
+  container.querySelectorAll('[data-article-bookmark]').forEach(button => {
+    button.addEventListener('click', () => {
       try {
-        await navigator.clipboard.writeText(canonicalUrl);
-        copyBtnText.textContent = "Copied!";
-        setTimeout(() => { copyBtnText.textContent = "Copy Link"; }, 2500);
-      } catch (err) {
-        copyBtnText.textContent = "Link copied";
+        const storedValue = window.localStorage.getItem(ARTICLE_BOOKMARKS_STORAGE_KEY);
+        const bookmarks = storedValue ? JSON.parse(storedValue) : [];
+        if (!Array.isArray(bookmarks)) throw new TypeError('Saved article data is not a list.');
+        const url = button.dataset.articleUrl;
+        const existingIndex = bookmarks.findIndex(bookmark => bookmark?.url === url);
+        const isSaved = existingIndex !== -1;
+        if (isSaved) {
+          bookmarks.splice(existingIndex, 1);
+        } else {
+          bookmarks.push({
+            slug: button.dataset.articleSlug,
+            title: button.dataset.articleTitle,
+            url,
+          });
+        }
+        window.localStorage.setItem(ARTICLE_BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarks));
+        updateBookmarkButtons(!isSaved);
+        setStatus(isSaved ? 'Removed from saved articles.' : 'Added to saved articles on this device.');
+      } catch (error) {
+        console.error('Could not update Animoro article bookmarks:', error);
+        setStatus('Could not update saved articles. Check browser storage and try again.');
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-share-article]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const { articleTitle, articleUrl } = button.dataset;
+      try {
+        if (typeof navigator.share === 'function') {
+          await navigator.share({ title: articleTitle, url: articleUrl });
+          setStatus('Article shared.');
+          return;
+        }
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+        await navigator.clipboard.writeText(articleUrl);
+        setStatus('Article link copied to clipboard.');
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        console.error('Could not share the article:', error);
+        setStatus('Sharing is unavailable. Use the article link in your browser address bar.');
+      }
+    });
+  });
+
+  const copyButton = container.querySelector('#copyShareBtn');
+  const copyButtonText = container.querySelector('#copyBtnText');
+  if (copyButton && copyButtonText) {
+    copyButton.addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+        await navigator.clipboard.writeText(copyButton.dataset.articleUrl ||
+          container.querySelector('[data-share-article]')?.dataset.articleUrl ||
+          window.location.href);
+        copyButtonText.textContent = 'Copied!';
+        setStatus('Article link copied to clipboard.');
+        window.setTimeout(() => { copyButtonText.textContent = 'Copy link'; }, 2500);
+      } catch (error) {
+        console.error('Could not copy the article link:', error);
+        setStatus('Could not copy the link. Copy it from your browser address bar.');
       }
     });
   }
@@ -668,8 +783,12 @@ function enhanceArticleLayout(container) {
   articleBody.dataset.editorialLayout = 'true';
 
   enhanceFaqSections(articleBody);
+  const articleTitle = container.querySelector('.article-page-title')?.textContent.trim().toLocaleLowerCase();
   const headings = Array.from(articleBody.querySelectorAll('h2, h3, [role="heading"][aria-level="3"]'))
-    .filter(heading => heading.textContent.trim());
+    .filter(heading => {
+      const text = heading.textContent.trim();
+      return text && text.toLocaleLowerCase() !== articleTitle;
+    });
   if (headings.length) {
     const headingSet = new Set(headings);
     const usedIds = new Set(Array.from(document.querySelectorAll('[id]'))
@@ -702,7 +821,7 @@ function enhanceArticleLayout(container) {
     const details = document.createElement('details');
     details.className = 'article-toc-panel';
     const summary = document.createElement('summary');
-    summary.textContent = 'Table of Contents';
+    summary.textContent = 'In This Article';
     const nav = document.createElement('nav');
     nav.setAttribute('aria-label', 'Table of contents');
     const list = document.createElement('ol');
@@ -735,7 +854,17 @@ function enhanceArticleLayout(container) {
     };
     window.addEventListener('scroll', scheduleActiveHeading, { passive: true });
     window.addEventListener('resize', scheduleActiveHeading);
-    links.forEach(link => link.addEventListener('click', () => { details.open = true; }));
+    links.forEach(link => link.addEventListener('click', event => {
+      details.open = true;
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = document.getElementById(link.hash.slice(1));
+      if (!target) return;
+      event.preventDefault();
+      window.history.pushState(null, '', link.hash);
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }));
     scheduleActiveHeading();
   }
 
@@ -749,6 +878,7 @@ function enhanceFaqSections(articleBody) {
   if (!faqHeading) return;
 
   let node = faqHeading.nextElementSibling;
+  let enhancedCount = 0;
   while (node && node.tagName !== 'H2') {
     if (node.tagName !== 'H3') {
       node = node.nextElementSibling;
@@ -756,6 +886,20 @@ function enhanceFaqSections(articleBody) {
     }
 
     const question = node;
+    const answerNodes = [];
+    let answer = question.nextElementSibling;
+    while (answer && !['H2', 'H3'].includes(answer.tagName)) {
+      answerNodes.push(answer);
+      answer = answer.nextElementSibling;
+    }
+    const hasAnswer = answerNodes.some(answerNode =>
+      answerNode.textContent.trim() || answerNode.querySelector('img, iframe, table')
+    );
+    if (!hasAnswer) {
+      node = answer;
+      continue;
+    }
+
     const details = document.createElement('details');
     details.className = 'article-faq-item';
     const summary = document.createElement('summary');
@@ -767,18 +911,15 @@ function enhanceFaqSections(articleBody) {
     summary.appendChild(label);
     details.appendChild(summary);
     question.replaceWith(details);
-    let answer = details.nextElementSibling;
-    while (answer && !['H2', 'H3'].includes(answer.tagName)) {
-      const next = answer.nextElementSibling;
-      details.appendChild(answer);
-      answer = next;
-    }
+    answerNodes.forEach(answerNode => details.appendChild(answerNode));
     node = answer;
+    enhancedCount += 1;
     details.addEventListener('toggle', () => {
       summary.setAttribute('aria-expanded', String(details.open));
     });
     summary.setAttribute('aria-expanded', String(details.open));
   }
+  if (!enhancedCount) faqHeading.remove();
 }
 
 function initReadingProgress(articleBody) {
@@ -794,9 +935,12 @@ function initReadingProgress(articleBody) {
   let scheduled = false;
   const update = () => {
     scheduled = false;
-    const rect = article.getBoundingClientRect();
-    const articleTop = rect.top + window.scrollY;
-    const scrollableHeight = Math.max(1, rect.height - window.innerHeight);
+    const articleStart = article.querySelector('.article-header');
+    const articleEnd = articleBody;
+    if (!articleStart || !articleEnd) return;
+    const articleTop = articleStart.getBoundingClientRect().top + window.scrollY;
+    const articleBottom = articleEnd.getBoundingClientRect().bottom + window.scrollY;
+    const scrollableHeight = Math.max(1, articleBottom - articleTop - window.innerHeight);
     const percent = Math.max(0, Math.min(100,
       Math.round(((window.scrollY - articleTop) / scrollableHeight) * 100)
     ));

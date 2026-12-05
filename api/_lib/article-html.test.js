@@ -32,6 +32,11 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /Editor One/);
   assert.match(html, /https:\/\/images\.example\.test\/cover\.webp/);
   assert.match(html, /class="article-cover-img"[^>]+loading="eager" fetchpriority="high"/);
+  assert.match(html, /<figure class="article-featured-media">[\s\S]*?<div class="article-cover-wrap">/);
+  assert.match(html, /class="article-info-row"/);
+  assert.match(html, /data-article-bookmark/);
+  assert.match(html, /data-share-article/);
+  assert.match(html, /class="article-footer"[\s\S]*?Back to Articles/);
   assert.match(html, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/blog\/great-anime-story"/);
   assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
   assert.match(html, /"url":"https:\/\/www\.animoro\.in\/animoro-logo-circle\.webp"/);
@@ -45,6 +50,21 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /Updated <time datetime="2026-10-03T10:00:00\.000Z">Oct 3, 2026<\/time>/);
   assert.match(html, /Written by <span class="article-author-name">Editor One<\/span>/);
   assert.match(html, /<section class="article-author-profile" aria-labelledby="articleAuthorHeading">/);
+});
+
+test('renders optional featured image alt text and caption without changing the source URL', () => {
+  const html = renderArticleDocument(template, {
+    id: 'captioned-article',
+    title: 'Featured story',
+    slug: 'featured-story',
+    coverImage: 'https://images.example.test/cover.webp',
+    coverImageAlt: 'A cinematic view of the city at night',
+    coverImageCaption: 'The city skyline at dusk.',
+    content: '<p>Article body.</p>',
+  });
+
+  assert.match(html, /src="https:\/\/images\.example\.test\/cover\.webp" alt="A cinematic view of the city at night"/);
+  assert.match(html, /<figcaption>The city skyline at dusk\.<\/figcaption>/);
 });
 
 test('links Animoro article bylines to the Organization entity', () => {
@@ -264,6 +284,7 @@ test('renders related links only for valid published article slugs', () => {
 
   assert.match(html, /<a class="article-related-card" href="\/blog\/related">[\s\S]*?Related/);
   assert.match(html, /<section class="article-related-section" id="articleRelatedSection"/);
+  assert.match(html, /<h2 id="articleRelatedHeading">You May Also Like<\/h2>/);
   assert.ok(html.indexOf('Published Story') < html.indexOf('articleRelatedSection'));
   assert.match(html, /class="article-related-card" href="\/blog\/related"[\s\S]*?loading="lazy"/);
   assert.match(html, /<time datetime="2026-10-05T10:00:00\.000Z">Oct 5, 2026<\/time>/);
