@@ -19,15 +19,22 @@ test('every shell page has one header search link to /search.html with an access
   }
 });
 
-test('primary navigation lists the seven required links once each, in order', () => {
+test('primary navigation lists the eight required links once each, in order', () => {
   assert.deepEqual(PRIMARY_NAV.map(item => item.label),
-    ['Home', 'Discover', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'News']);
+    ['Home', 'Discover', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'News', 'Articles']);
   for (const [file, html] of pages) {
     const nav = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
     const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
     assert.equal(new Set(hrefs).size, hrefs.length, `${file} has duplicate nav links`);
-    assert.equal(hrefs.length, 7, `${file} should have 7 primary links`);
+    assert.equal(hrefs.length, 8, `${file} should have 8 primary links`);
   }
+});
+
+test('News and Articles pages highlight their matching navigation links', () => {
+  const news = pages.find(([file]) => file === 'news.html')[1];
+  const articles = pages.find(([file]) => file === 'blogs.html')[1];
+  assert.match(news, /href="\/news" data-nav="news" aria-current="page">News<\/a>/);
+  assert.match(articles, /href="\/blogs\.html" data-nav="articles" aria-current="page">Articles<\/a>/);
 });
 
 test('every page carries the skip link, one main landmark and the single stylesheet', () => {

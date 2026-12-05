@@ -17,7 +17,8 @@ function activeKeyForPath(pathname) {
   if (pathname.startsWith('/genre')) return 'genres';
   if (pathname.startsWith('/recommendations')) return 'recommendations';
   if (pathname.startsWith('/schedule') || pathname.startsWith('/upcoming-anime') || pathname.startsWith('/anime-calendar') || pathname.startsWith('/anime-airing-today')) return 'schedule';
-  if (pathname.startsWith('/news') || pathname.startsWith('/blog') || pathname.startsWith('/category') || pathname.startsWith('/author/')) return 'news';
+  if (pathname.startsWith('/news')) return 'news';
+  if (pathname.startsWith('/blogs') || pathname.startsWith('/blog') || pathname.startsWith('/category') || pathname.startsWith('/author/')) return 'articles';
   if (pathname.startsWith('/my-list')) return 'my-list';
   return '';
 }

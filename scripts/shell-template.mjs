@@ -11,6 +11,7 @@ export const PRIMARY_NAV = [
   { key: 'recommendations', href: '/recommendations', label: 'Recommendations' },
   { key: 'schedule', href: '/schedule', label: 'Schedule' },
   { key: 'news', href: '/news', label: 'News' },
+  { key: 'articles', href: '/blogs.html', label: 'Articles' },
 ];
 
 /**
@@ -32,10 +33,10 @@ export const SHELL_PAGES = {
   'upcoming-anime.html': { active: 'schedule' },
   'anime-calendar.html': { active: 'schedule' },
   'news.html': { active: 'news' },
-  'blogs.html': { active: 'news' },
-  'blog.html': { active: 'news' },
-  'category.html': { active: 'news' },
-  'author.html': { active: 'news' },
+  'blogs.html': { active: 'articles' },
+  'blog.html': { active: 'articles' },
+  'category.html': { active: 'articles' },
+  'author.html': { active: 'articles' },
   'my-list.html': { active: 'my-list' },
   'account.html': { active: 'profile' },
   'login.html': { active: 'login' },
