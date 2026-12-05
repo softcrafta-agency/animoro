@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdir, readFile } from 'node:fs/promises';
 import { getAnimePath, isValidAnimeDetailSlug } from '../../js/anime-url.js';
-
 const root = new URL('../../', import.meta.url);
 const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 const firebase = JSON.parse(await readFile(new URL('firebase.json', root), 'utf8'));
