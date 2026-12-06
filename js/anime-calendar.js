@@ -1,8 +1,8 @@
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
-import { db, isConfigured, handleFirestoreError } from './firebase-init.js';
+import { handleFirestoreError } from './firebase-init.js';
 import { getAnimePath } from './anime-url.js';
 import { getSafeImageUrl } from './html-utils.js';
 import { setupMobileNav } from './ui.js';
+import { getPublishedAnimeSchedules } from './anime-schedule-data.js';
 import {
   formatCalendarDate,
   getBroadcastSchedulesForPeriod,
@@ -12,7 +12,6 @@ import {
 import { getAllAnimeSchedules } from './anime-api.js';
 
 const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
-const FIRESTORE_SCHEDULE_LIMIT = 300;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 let publishedAnimeSchedules = [];
@@ -23,22 +22,6 @@ let latestLoad = 0;
 let apiUnavailable = false;
 let adminSchedulesUnavailable = false;
 let calendarHasLoaded = false;
-
-async function loadPublishedAnimeSchedules() {
-  if (!isConfigured || !db) {
-    const error = new Error('Firebase is not configured.');
-    error.code = 'failed-precondition';
-    throw error;
-  }
-  const snapshot = await getDocs(query(
-    collection(db, 'anime'),
-    where('visibility', '==', 'published'),
-    limit(FIRESTORE_SCHEDULE_LIMIT)
-  ));
-  return snapshot.docs
-    .map(document => ({ id: document.id, ...document.data() }))
-    .filter(anime => anime.calendarEnabled === true);
-}
 
 async function loadCalendar({ showLoading = false } = {}) {
   const container = document.getElementById('animeCalendarContainer');

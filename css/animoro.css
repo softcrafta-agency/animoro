@@ -775,6 +775,55 @@ fieldset.filter-group { border-left: 0; border-right: 0; border-bottom: 0; margi
 .timeline-time small { display: block; font-family: var(--font-body); font-size: 0.72rem; color: var(--faint); font-weight: 500; }
 .timeline-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 440px)); gap: 10px; }
 .tz-note { color: var(--muted); font-size: var(--step--1); }
+.episode-countdowns { margin-bottom: var(--space-7); }
+.episode-countdowns > .section-head { align-items: end; gap: 18px; }
+.episode-countdowns > .section-head p { display: block; max-width: 68ch; margin-top: 6px; color: var(--muted); font-size: var(--step--1); }
+.episode-feature { margin-top: 18px; }
+.episode-feature-card, .episode-schedule-card {
+  display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-panel);
+  background: linear-gradient(140deg, rgba(20, 29, 42, .96), rgba(11, 14, 22, .98));
+}
+.episode-feature-card { grid-template-columns: minmax(210px, .7fr) minmax(0, 1.3fr); gap: clamp(20px, 3vw, 36px); padding: clamp(16px, 3vw, 30px); border-color: rgba(96, 202, 244, .28); }
+.episode-poster { display: grid; min-width: 0; aspect-ratio: 2 / 3; overflow: hidden; place-items: center; border-radius: 14px; background: var(--graphite); color: var(--muted); }
+.episode-poster.is-featured { width: min(100%, 340px); }
+.episode-poster img { width: 100%; height: 100%; object-fit: cover; }
+.episode-poster-fallback { padding: 18px; text-align: center; overflow-wrap: anywhere; }
+.episode-card-content { display: grid; min-width: 0; align-content: center; gap: 13px; }
+.episode-card-title { font-family: var(--font-display); font-size: var(--step-3); line-height: 1.12; overflow-wrap: anywhere; }
+.episode-feature-card .episode-card-title { font-size: var(--step-4); }
+.episode-card-number, .episode-release-metadata, .episode-release-notes { color: var(--text-2); font-size: var(--step--1); }
+.episode-source-status { width: fit-content; padding: 4px 9px; border: 1px solid rgba(96, 202, 244, .32); border-radius: 999px; color: #a9eaff; font-size: .72rem; font-weight: 700; }
+.episode-genres { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.episode-genres li { padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); font-size: .74rem; }
+.episode-release-metadata { display: grid; gap: 4px; }
+.episode-release-metadata p { margin: 0; }
+.episode-countdown { min-width: 0; padding: 14px; border: 1px solid rgba(96, 202, 244, .24); border-radius: 15px; background: rgba(4, 10, 18, .66); box-shadow: 0 0 28px rgba(34, 157, 211, .08); }
+.episode-countdown-status { margin: 0 0 11px; color: #8bdcff; font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+.episode-countdown[data-state="releasing"] { border-color: rgba(111, 230, 255, .64); box-shadow: 0 0 28px rgba(34, 190, 232, .18); }
+.episode-countdown[data-state="released"] .episode-countdown-status { color: var(--text-2); }
+.episode-countdown[data-state="cancelled"] .episode-countdown-status { color: var(--color-danger, #ff8181); }
+.episode-countdown-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.episode-countdown-unit { display: grid; min-width: 0; justify-items: center; gap: 4px; padding: 10px 4px; border: 1px solid rgba(96, 202, 244, .18); border-radius: 10px; background: rgba(18, 35, 49, .62); font-variant-numeric: tabular-nums; }
+.episode-countdown-value { color: #e4f8ff; font-family: var(--font-display); font-size: clamp(1.05rem, 2.8vw, 1.8rem); font-weight: 750; line-height: 1; transition: color .18s ease; }
+.episode-countdown-label { color: #91aab8; font-size: clamp(.52rem, 1vw, .65rem); font-weight: 700; letter-spacing: .07em; }
+.episode-card-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.episode-feature-navigation { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; color: var(--muted); font-size: .85rem; }
+.episode-feature-navigation[hidden] { display: none; }
+.episode-schedule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 14px; margin-top: 22px; }
+.episode-schedule-card { grid-template-columns: 102px minmax(0, 1fr); gap: 14px; padding: 12px; }
+.episode-schedule-card .episode-poster { align-self: start; border-radius: 10px; }
+.episode-schedule-card .episode-card-content { align-content: start; gap: 9px; }
+.episode-schedule-card .episode-card-title { font-size: var(--step-1); }
+.episode-schedule-card .episode-countdown { padding: 10px; }
+.episode-schedule-card .episode-countdown-status { margin-bottom: 8px; font-size: .64rem; letter-spacing: .08em; }
+.episode-schedule-card .episode-countdown-units { gap: 4px; }
+.episode-schedule-card .episode-countdown-unit { padding: 8px 2px; }
+.episode-schedule-card .episode-countdown-value { font-size: 1rem; }
+.episode-schedule-card .episode-countdown-label { font-size: .48rem; letter-spacing: .03em; }
+.episode-schedule-card .episode-card-actions .btn-outline { padding-inline: 12px; }
+.episode-schedule-message, .episode-schedule-warning { color: var(--text-2); }
+.episode-schedule-warning { margin-bottom: 12px; color: #a9eaff; font-size: var(--step--1); }
+.episode-schedule-message + .btn-outline { margin-top: 12px; }
 
 /* My list */
 .profile-bar {
@@ -1013,6 +1062,9 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   .filter-toggle { display: inline-flex; }
   .rec-panel { position: static; }
   .detail-body { grid-template-columns: minmax(0, 1fr); }
+  .episode-feature-card { grid-template-columns: minmax(0, 1fr); }
+  .episode-poster.is-featured { width: min(100%, 250px); justify-self: center; }
+  .episode-feature-card .episode-card-title { font-size: var(--step-3); }
   .editorial-split { grid-template-columns: minmax(0, 1fr); }
   .collections { grid-template-columns: repeat(2, 1fr); }
   .footer-top { grid-template-columns: repeat(3, 1fr); }
@@ -1052,6 +1104,11 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   .week-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
   .week-tab { flex: 0 0 64px; }
   .timeline-slot { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .episode-schedule-grid { grid-template-columns: minmax(0, 1fr); }
+  .episode-schedule-card { grid-template-columns: 82px minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .episode-countdown { padding: 10px; }
+  .episode-countdown-units { gap: 5px; }
+  .episode-countdown-unit { padding: 8px 2px; }
   .list-row { grid-template-columns: 56px minmax(0, 1fr); }
   .list-row img { width: 56px; height: 80px; }
   .list-controls { grid-column: 1 / -1; justify-content: flex-start; }

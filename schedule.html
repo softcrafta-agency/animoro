@@ -108,6 +108,23 @@
         <h1>Anime schedule</h1>
         <p>Weekly broadcast times for airing anime, converted from Japan Standard Time to your time zone, plus this season’s line-up and announced premieres.</p>
       </header>
+      <section class="episode-countdowns" aria-labelledby="episodeCountdownHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="episodeCountdownHeading">Upcoming episode countdowns</h2>
+            <p id="episodeCountdownNote">Only published Animoro episode schedules are counted down. Times are shown in your timezone; recurring weekly broadcasts are not episode-specific.</p>
+          </div>
+        </div>
+        <div class="episode-feature" id="featuredEpisode">
+          <p class="episode-schedule-message" role="status">Loading published episode schedules...</p>
+        </div>
+        <nav class="episode-feature-navigation" id="episodeFeatureNavigation" aria-label="Featured episode schedules" hidden>
+          <button class="btn-outline" type="button" data-feature-step="-1">Previous</button>
+          <span id="episodeFeaturePosition"></span>
+          <button class="btn-outline" type="button" data-feature-step="1">Next</button>
+        </nav>
+        <div class="episode-schedule-grid" id="episodeScheduleGrid" aria-label="Published episode schedules"></div>
+      </section>
       <section aria-labelledby="weekHeading">
         <div class="section-head"><div><h2 id="weekHeading">This week</h2><p class="tz-note" id="tzNote"></p></div>
           <div class="results-tools"><label class="sr-only" for="scheduleType">Format</label>

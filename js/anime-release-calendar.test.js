@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getCalendarDateKey,
+  getCountdownParts,
+  getEpisodeCountdownState,
   getUpcomingAnimeForPeriod,
   getUpcomingReleaseDate,
   getCalendarWindow,
@@ -78,9 +80,41 @@ test('converts a scheduled local time to the correct instant', () => {
     episodeTimezone: 'Asia/Kolkata',
     episodeReleaseStatus: 'Scheduled',
   });
-
   assert.equal(new Date(release).toISOString(), '2026-10-22T15:00:00.000Z');
   assert.equal(getCalendarDateKey(new Date(release), 'America/Los_Angeles'), '2026-10-22');
+});
+
+test('countdown state distinguishes unknown, upcoming, releasing, released, and cancelled episodes', () => {
+  const releaseInstant = Date.parse('2026-10-22T15:00:00.000Z');
+
+  assert.equal(getEpisodeCountdownState(null, 'Scheduled', releaseInstant - 1), 'unknown');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant - 1), 'upcoming');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant), 'releasing');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 60_000), 'releasing');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 300_000), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Released', releaseInstant - 1), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Cancelled', releaseInstant - 1), 'cancelled');
+});
+
+test('countdown parts round up remaining seconds and never become negative', () => {
+  assert.deepEqual(getCountdownParts(86_461_000), {
+    days: 1,
+    hours: 0,
+    minutes: 1,
+    seconds: 1,
+  });
+  assert.deepEqual(getCountdownParts(1), {
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 1,
+  });
+  assert.deepEqual(getCountdownParts(-1), {
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+  });
 });
 
 test('calculates today, tomorrow, and the remaining calendar-week boundaries in the chosen timezone', () => {

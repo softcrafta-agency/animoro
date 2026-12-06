@@ -1,4 +1,25 @@
 const RELEASE_STATUSES = new Set(['Scheduled', 'Released', 'Delayed', 'Cancelled']);
+export const EPISODE_LIVE_WINDOW_MS = 5 * 60 * 1000;
+
+export function getEpisodeCountdownState(releaseInstant, releaseStatus, now = Date.now()) {
+  if (releaseStatus === 'Cancelled') return 'cancelled';
+  if (releaseStatus === 'Released') return 'released';
+  if (!Number.isFinite(releaseInstant)) return 'unknown';
+  if (releaseInstant > now) return 'upcoming';
+  return now - releaseInstant < EPISODE_LIVE_WINDOW_MS ? 'releasing' : 'released';
+}
+
+export function getCountdownParts(remainingMs) {
+  const totalSeconds = Number.isFinite(remainingMs)
+    ? Math.max(0, Math.ceil(remainingMs / 1000))
+    : 0;
+  return {
+    days: Math.floor(totalSeconds / 86400),
+    hours: Math.floor((totalSeconds % 86400) / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+  };
+}
 
 function isValidDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
