@@ -56,24 +56,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="/css/animoro.css" />
-  <script id="animoro-intro-guard">
-    try {
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        || localStorage.getItem('animoro_pref_reduced_motion') === '1';
-      if (reducedMotion) {
-        sessionStorage.setItem('animoro-intro-seen', '1');
-      } else if (sessionStorage.getItem('animoro-intro-seen') !== '1') {
-        const root = document.documentElement;
-        root.classList.add('intro-pending');
-        window.__animoroIntroFallbackTimer = window.setTimeout(() => {
-          root.classList.remove('intro-pending');
-          delete window.__animoroIntroFallbackTimer;
-        }, 12500);
-      }
-    } catch (error) {
-      console.warn('Cinematic intro could not check browser storage.', error);
-    }
-  </script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -98,67 +80,6 @@
       </div>
     </div>
   </header>
-  <div class="intro-loader" data-intro-loader role="dialog" aria-modal="true" aria-labelledby="intro-loader-title" hidden>
-  <button class="intro-loader__skip" type="button" data-intro-skip>Skip intro</button>
-  <div class="intro-loader__headline" id="intro-loader-title"><span>Loading</span><strong>Animation</strong></div>
-  <div class="intro-loader__signature" aria-hidden="true"><strong>ANIMORO</strong><span>Explore beyond anime.</span></div>
-  <svg class="intro-loader__eyes" viewBox="0 0 720 220" aria-hidden="true">
-    <defs>
-      <clipPath id="intro-eye-left-clip"><path d="M66 110C128 54 251 54 324 110 251 166 128 166 66 110Z" /></clipPath>
-      <clipPath id="intro-eye-right-clip"><path d="M396 110C469 54 592 54 654 110 592 166 469 166 396 110Z" /></clipPath>
-      <radialGradient id="intro-iris-red" cx="38%" cy="35%">
-        <stop offset="0" stop-color="#ffaaa1" /><stop offset=".58" stop-color="#f34352" /><stop offset="1" stop-color="#99142d" />
-      </radialGradient>
-      <radialGradient id="intro-iris-violet" cx="38%" cy="35%">
-        <stop offset="0" stop-color="#ffeaff" /><stop offset=".55" stop-color="#d47cff" /><stop offset="1" stop-color="#6421ae" />
-      </radialGradient>
-    </defs>
-    <g class="intro-loader__eye intro-loader__eye--left">
-      <path class="intro-loader__sclera" d="M66 110C128 54 251 54 324 110 251 166 128 166 66 110Z" />
-      <g clip-path="url(#intro-eye-left-clip)">
-        <circle class="intro-loader__iris-red" cx="200" cy="110" r="39" />
-        <g class="intro-loader__iris-details intro-loader__iris-details--red">
-          <circle cx="200" cy="110" r="32" /><circle cx="200" cy="110" r="24" />
-          <path d="M200 78c16 5 25 19 15 31-9 12-24 10-30 21-5 10 2 21 15 22 10 1 18-6 17-14-1-7-10-10-15-5" />
-          <path d="M168 92l11 6m37-18 1 14m15 40-12-4m-30 16-2-13" />
-        </g>
-        <circle class="intro-loader__iris-violet" cx="200" cy="110" r="39" />
-        <g class="intro-loader__iris-details intro-loader__iris-details--violet">
-          <circle cx="200" cy="110" r="34" /><circle cx="200" cy="110" r="26" />
-          <circle cx="200" cy="110" r="18" /><circle cx="200" cy="110" r="10" />
-          <path d="M200 77c18 5 28 20 26 37-2 17-16 31-34 32-18 1-33-14-32-31 1-15 13-27 28-27 12 0 21 8 21 19 0 8-7 15-15 15-7 0-12-5-12-12 0-5 4-9 9-9" />
-        </g>
-        <circle class="intro-loader__pupil" cx="200" cy="110" r="7" />
-        <circle class="intro-loader__glint" cx="195" cy="105" r="3" />
-      </g>
-      <path class="intro-loader__lid" d="M66 110C128 54 251 54 324 110" />
-      <path class="intro-loader__lower-lid" d="M66 110C128 166 251 166 324 110" />
-    </g>
-    <g class="intro-loader__eye intro-loader__eye--right">
-      <path class="intro-loader__sclera" d="M396 110C469 54 592 54 654 110 592 166 469 166 396 110Z" />
-      <g clip-path="url(#intro-eye-right-clip)">
-        <circle class="intro-loader__iris-red" cx="520" cy="110" r="39" />
-        <g class="intro-loader__iris-details intro-loader__iris-details--red">
-          <circle cx="520" cy="110" r="32" /><circle cx="520" cy="110" r="24" />
-          <path d="M520 78c16 5 25 19 15 31-9 12-24 10-30 21-5 10 2 21 15 22 10 1 18-6 17-14-1-7-10-10-15-5" />
-          <path d="M488 92l11 6m37-18 1 14m15 40-12-4m-30 16-2-13" />
-        </g>
-        <circle class="intro-loader__iris-violet" cx="520" cy="110" r="39" />
-        <g class="intro-loader__iris-details intro-loader__iris-details--violet">
-          <circle cx="520" cy="110" r="34" /><circle cx="520" cy="110" r="26" />
-          <circle cx="520" cy="110" r="18" /><circle cx="520" cy="110" r="10" />
-          <path d="M520 77c18 5 28 20 26 37-2 17-16 31-34 32-18 1-33-14-32-31 1-15 13-27 28-27 12 0 21 8 21 19 0 8-7 15-15 15-7 0-12-5-12-12 0-5 4-9 9-9" />
-        </g>
-        <circle class="intro-loader__pupil" cx="520" cy="110" r="7" />
-        <circle class="intro-loader__glint" cx="515" cy="105" r="3" />
-      </g>
-      <path class="intro-loader__lid" d="M396 110C469 54 592 54 654 110" />
-      <path class="intro-loader__lower-lid" d="M396 110C469 166 592 166 654 110" />
-    </g>
-  </svg>
-  <p class="intro-loader__welcome" aria-live="polite">WELCOME TO ANIMORO</p>
-</div>
-<script type="module" src="/js/intro-loader.js"></script>
   <div class="drawer-backdrop" id="mobileBackdrop"></div>
   <aside class="drawer" id="mobileNavDrawer" aria-label="Site menu" aria-hidden="true" inert>
     <div class="drawer-head">
