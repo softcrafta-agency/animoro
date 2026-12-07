@@ -107,6 +107,21 @@
     ],
     "redirects": [
       {
+        "source": "/blog/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
+        "destination": "/blog/black-clover-spade-kingdom-arc",
+        "type": 301
+      },
+      {
+        "source": "/blog.html/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
+        "destination": "/blog/black-clover-spade-kingdom-arc",
+        "type": 301
+      },
+      {
+        "source": "/index.html",
+        "destination": "/",
+        "type": 301
+      },
+      {
         "source": "/anime-news",
         "destination": "/category.html?category=Anime%20News",
         "type": 301

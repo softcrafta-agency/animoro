@@ -31,9 +31,11 @@ function init() {
   });
   document.getElementById('discoverSearchForm').addEventListener('submit', event => {
     event.preventDefault();
-    browser.search(input.value);
+    window.location.assign(input.value.trim()
+      ? `/search.html?q=${encodeURIComponent(input.value.trim())}`
+      : '/search.html');
   });
-  attachSuggestions(input, { onSubmit: query => browser.search(query) });
+  attachSuggestions(input, { onSubmit: query => window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html') });
   const chips = document.getElementById('popularSearches');
   chips.replaceChildren(...POPULAR_SEARCHES.map(term => {
     const chip = el('button', { className: 'chip', type: 'button', text: term });

@@ -939,6 +939,9 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .search-input-wrap { position: relative; display: flex; align-items: center; gap: 10px; }
 .search-input-wrap .search-icon { position: absolute; left: 16px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
 .search-input-wrap .search-field, .search-field { width: 100%; min-height: 56px; padding: 0 18px 0 48px; border-radius: var(--radius-pill); background: var(--charcoal); border: 1px solid var(--line-strong); color: var(--text); font-size: var(--step-1); }
+.search-clear { position: absolute; right: 12px; min-height: 34px; padding: 0 10px; border: 0; background: transparent; color: var(--muted); font-size: 0.82rem; cursor: pointer; }
+.search-field { padding-right: 68px; }
+.search-clear:hover { color: var(--text); }
 .search-field:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--shadow-glow); }
 .search-suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--charcoal); border: 1px solid var(--line-strong); border-radius: var(--radius-panel); padding: 6px; box-shadow: var(--shadow-lift); }
 .search-suggestion { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; background: none; border: 0; text-align: left; color: var(--text); }

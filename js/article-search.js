@@ -8,13 +8,20 @@ const SEARCH_STOP_WORDS = new Set([
 const COMMON_CONTENT_TERMS = new Set(['anime', 'manga', 'story', 'series', 'characters', 'episode']);
 
 export function normalizeArticleSearchText(value) {
-  return String(value || '')
+  const normalized = String(value || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  return normalized
+    .replace(/\bjjk\b/g, 'jujutsu kaisen')
+    .replace(/\bomn\b/g, 'one punch man')
+    .replace(/\bopm\b/g, 'one punch man')
+    .replace(/\baot\b/g, 'attack on titan')
+    .replace(/\bdemonslayer\b/g, 'demon slayer')
+    .replace(/\bds\b/g, 'demon slayer');
 }
 
 function tokenVariants(token) {

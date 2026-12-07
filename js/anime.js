@@ -21,6 +21,7 @@ import { getSimilarAnime } from './discovery-profiles.js';
 import { loadPublishedPosts, postsAboutAnime } from './editorial-data.js';
 import { getGenre, getGenrePath } from './genre-data.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
+import { attachSuggestions } from './shell.js';
 
 const ANIME_ID_PATTERN = /^(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)--(?<id>[1-9]\d*)$/i;
 const $ = id => document.getElementById(id);
@@ -63,6 +64,9 @@ async function loadTopAnime() {
 function initCatalogue() {
   const root = $('animeCatalogue');
   const input = $('animeSearchInput');
+  attachSuggestions(input, { onSubmit: query => {
+    window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html');
+  } });
   const popular = $('popularAnimeSection');
   const browser = createBrowser({
     root,

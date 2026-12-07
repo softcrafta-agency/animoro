@@ -13,6 +13,7 @@ import { getArticlePath } from './article-url.js';
 import { getAnimePath } from './anime-url.js';
 import { normalizeArticleSearchText, scoreArticleSearch } from './article-search.js';
 import { getArticleCategories } from './article-editor-fields.js';
+import { searchGlobal } from './global-search.js';
 
 let allPublishedPosts = [];
 let lastPostDoc = null;
@@ -77,6 +78,20 @@ function initSearchPage() {
       updateSearchUrl(term);
       debounceTimer = setTimeout(() => searchArticles(term), 180);
     });
+    const clearButton = document.getElementById('searchClearBtn');
+    if (clearButton) {
+      clearButton.hidden = !initialQuery;
+      clearButton.addEventListener('click', () => {
+        searchInput.value = '';
+        clearButton.hidden = true;
+        updateSearchUrl('');
+        searchArticles('');
+        searchInput.focus();
+      });
+      searchInput.addEventListener('input', () => {
+        clearButton.hidden = !searchInput.value.trim();
+      });
+    }
     searchInput.addEventListener('keydown', handleSearchKeydown);
     searchInput.addEventListener('focus', () => {
       if (searchInput.value.trim()) renderSuggestions(searchInput.value.trim());
@@ -141,19 +156,19 @@ async function searchArticles(term) {
     return;
   }
 
-  if (!isConfigured || !db) {
-    renderSearchMessage('Search is unavailable until Firebase is configured.');
-    return;
-  }
-
   renderSearchLoading(term);
 
-  if (!isLoaded || !isAnimeLoaded) {
-    await Promise.all([loadNextPublishedPage(), loadAnimePage()]);
+  await Promise.all([loadNextPublishedPage(), loadAnimePage()]);
+  if (requestId !== searchRequestId) return;
+  let globalResults = null;
+  try {
+    globalResults = await searchGlobal(term, { animeLimit: 24, articleLimit: 50 });
+  } catch (error) {
+    console.warn('Global search request failed.', error);
   }
   if (requestId !== searchRequestId) return;
-  if (!isLoaded) return;
-  renderSearchResults(term);
+  if (globalResults) renderGlobalSearchResults(term, globalResults);
+  else renderSearchResults(term);
   renderSuggestions(term);
 }
 
@@ -244,6 +259,41 @@ function renderSearchLoading(term) {
   message.textContent = `Searching for “${term}”...`;
   state.appendChild(message);
   resultsContainer.replaceChildren(state);
+}
+
+function renderGlobalSearchResults(term, globalResults) {
+  const resultsContainer = document.getElementById('searchResultsContainer');
+  const resultsCount = document.getElementById('searchResultsCount');
+  const animeContainer = document.getElementById('animeSearchResults');
+  const animeSection = document.getElementById('animeSearchSection');
+  if (!resultsContainer) return;
+
+  const animeMatches = globalResults.anime || [];
+  const articleMatches = globalResults.articles || [];
+
+  if (resultsCount) {
+    resultsCount.textContent = `Found ${animeMatches.length} anime and ${articleMatches.length} matching article${articleMatches.length === 1 ? '' : 's'}.`;
+  }
+
+  if (animeContainer && animeSection) {
+    animeContainer.replaceChildren();
+    animeSection.hidden = animeMatches.length === 0;
+    animeMatches.forEach(item => {
+      animeContainer.appendChild(createAnimeCard(item.anime));
+    });
+  }
+
+  resultsContainer.replaceChildren();
+  if (!articleMatches.length) {
+    renderSearchMessage(animeMatches.length
+      ? 'No matching published articles found.'
+      : 'No anime or articles found. Try another title, character, arc or topic.');
+  } else {
+    articleMatches.forEach(item => {
+      resultsContainer.appendChild(createArticleCard(item.id, item.post));
+    });
+  }
+  updateLoadMoreButton();
 }
 
 function renderSearchResults(term = document.getElementById('searchInput')?.value.trim() || '') {

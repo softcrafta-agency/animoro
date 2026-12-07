@@ -4,9 +4,9 @@
  * Markup lives in scripts/shell-template.mjs and is static in every page.
  */
 import { initializeAuthNavigation } from './auth-nav.js';
-import { getAnimeDirectory } from './anime-api.js';
-import { animeHref, debounce, el, icon, safeList, formatScore } from './components.js';
+import { debounce, el, icon, formatScore } from './components.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
+import { searchGlobal } from './global-search.js';
 
 export const POPULAR_SEARCHES = ['Frieren', 'Solo Leveling', 'Jujutsu Kaisen', 'One Piece', 'Spy x Family', 'Attack on Titan', 'Dandadan', 'Vinland Saga'];
 
@@ -115,15 +115,23 @@ export function attachSuggestions(input, { container, onSubmit, limit = 6 } = {}
     input.setAttribute('aria-expanded', 'true');
     list.innerHTML = '<p class="suggest-empty">Searching…</p>';
     try {
-      const result = await getAnimeDirectory({ query, limit: limit + 4, orderBy: 'popularity' });
+      const globalResult = await searchGlobal(query, { animeLimit: limit, articleLimit: 4 });
       if (current !== requestId) return;
-      const items = safeList(result.items).slice(0, limit);
-      list.innerHTML = items.length ? items.map((anime, index) => `
-        <a class="suggest-item" role="option" id="${listId}-${index}" aria-selected="false" href="${escapeHtml(animeHref(anime))}">
-          <img src="${escapeHtml(getSafeImageUrl(anime.coverImage, '/favicon.svg'))}" alt="" width="38" height="54" loading="lazy" />
-          <span><strong>${escapeHtml(anime.title)}</strong><span>${escapeHtml([anime.type, anime.releaseYear, formatScore(anime.rating) ? `★ ${formatScore(anime.rating)}` : ''].filter(Boolean).join('  ·  '))}</span></span>
-        </a>`).join('') : `<p class="suggest-empty">No anime titles match “${escapeHtml(query)}”. Try the English or Japanese title.</p>`;
-      list.insertAdjacentHTML('beforeend', `<a class="suggest-foot" href="/discover?q=${encodeURIComponent(query)}">See all results for “${escapeHtml(query)}”</a>`);
+      const animeItems = globalResult.anime;
+      let index = 0;
+      const animeHtml = animeItems.map(anime => `
+        <a class="suggest-item" role="option" id="${listId}-${index++}" aria-selected="false" href="${escapeHtml(anime.href)}">
+          <img src="${escapeHtml(getSafeImageUrl(anime.image, '/favicon.svg'))}" alt="" width="38" height="54" loading="lazy" />
+          <span><strong>${escapeHtml(anime.title)}</strong><span>${escapeHtml([anime.category, anime.rating ? `★ ${formatScore(anime.rating)}` : ''].filter(Boolean).join('  ·  '))}</span></span>
+        </a>`).join('');
+      const articleHtml = globalResult.articles.map(article => `
+        <a class="suggest-item" role="option" id="${listId}-${index++}" aria-selected="false" href="${escapeHtml(article.href)}">
+          <img src="${escapeHtml(getSafeImageUrl(article.image, '/animoro-logo-circle.webp'))}" alt="" width="38" height="54" loading="lazy" />
+          <span><strong>${escapeHtml(article.title)}</strong><span>Article · ${escapeHtml(article.category)}</span></span>
+        </a>`).join('');
+      list.innerHTML = `${animeHtml}${articleHtml}` ||
+        `<p class="suggest-empty">No titles or articles match “${escapeHtml(query)}”. Try another title or topic.</p>`;
+      list.insertAdjacentHTML('beforeend', `<a class="suggest-foot" href="/search.html?q=${encodeURIComponent(query)}">See all anime and article results for “${escapeHtml(query)}”</a>`);
     } catch {
       if (current !== requestId) return;
       list.innerHTML = `<p class="suggest-empty">Suggestions are unavailable right now. Press Enter to search.</p>`;
@@ -153,7 +161,7 @@ function setupSearchOverlay() {
     if (!overlay) {
       overlay = el('div', { className: 'search-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search anime' });
       overlay.innerHTML = `<div class="search-overlay-inner">
-        <form class="search-overlay-top" action="/discover" role="search">
+        <form class="search-overlay-top" action="/search.html" role="search">
           <div class="searchbar searchbar-lg">${icon('search')}<label class="sr-only" for="overlaySearchInput">Search anime</label>
             <input id="overlaySearchInput" name="q" type="search" placeholder="Search by title, e.g. Frieren" autocomplete="off" enterkeyhint="search" /></div>
           <button class="icon-btn" type="button" data-close-search aria-label="Close search">${icon('close')}</button>
@@ -167,7 +175,7 @@ function setupSearchOverlay() {
       document.body.append(overlay);
       const input = overlay.querySelector('input');
       attachSuggestions(input, { container: overlay.querySelector('[data-suggest-host]'), onSubmit: query => {
-        window.location.assign(query ? `/discover?q=${encodeURIComponent(query)}` : '/discover');
+        window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html');
       } });
       overlay.querySelector('[data-close-search]').addEventListener('click', close);
       overlay.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });

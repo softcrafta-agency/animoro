@@ -6,6 +6,11 @@ test('normalizes case, punctuation, accents, and repeated spaces', () => {
   assert.equal(normalizeArticleSearchText('  Jíro   Azuma—Rago! '), 'jiro azuma rago');
 });
 
+test('expands common anime abbreviations for practical search matching', () => {
+  assert.equal(normalizeArticleSearchText('JJK Culling Game'), 'jujutsu kaisen culling game');
+  assert.equal(normalizeArticleSearchText('OPM season 3'), 'one punch man season 3');
+});
+
 test('ranks exact titles ahead of title, keyword, and body matches', () => {
   const exactTitle = { title: 'Black Torch' };
   const titlePhrase = { title: 'Black Torch Anime Story Explained' };

@@ -59,13 +59,20 @@ function updateAdminUserDisplay(user) {
 }
 
 function setupTabs() {
-  const navItems = document.querySelectorAll('.admin-nav-item');
+  const navItems = document.querySelectorAll('.admin-nav-item[data-tab]');
   const tabPanes = document.querySelectorAll('.admin-tab-pane');
   const pageTitle = document.getElementById('adminViewTitle');
+  document.querySelectorAll('.admin-nav-item').forEach(item => {
+    const label = item.textContent.trim();
+    item.title = label;
+    if (!item.hasAttribute('aria-label')) item.setAttribute('aria-label', label);
+  });
 
   function activateTab(tabId) {
     navItems.forEach(item => {
-      item.classList.toggle('active', item.getAttribute('data-tab') === tabId);
+      const active = item.getAttribute('data-tab') === tabId;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', String(active));
     });
 
     tabPanes.forEach(pane => {
@@ -99,10 +106,17 @@ function setupTabs() {
   }
 
   navItems.forEach(item => {
+    item.setAttribute('role', 'button');
+    item.setAttribute('tabindex', '0');
     item.addEventListener('click', () => {
       const tab = item.getAttribute('data-tab');
       activateTab(tab);
       closeMobileAdminNavigation();
+    });
+    item.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      item.click();
     });
   });
 
@@ -117,12 +131,26 @@ function setupMobileAdminNavigation() {
   const sidebar = document.getElementById('adminSidebar');
   if (!toggle || !backdrop || !sidebar) return;
 
+  if (!window.matchMedia('(max-width: 768px)').matches) {
+    toggle.setAttribute('aria-expanded', String(!document.body.classList.contains('admin-sidebar-collapsed')));
+    toggle.setAttribute('aria-label', document.body.classList.contains('admin-sidebar-collapsed')
+      ? 'Expand dashboard navigation'
+      : 'Collapse dashboard navigation');
+  }
+
   toggle.addEventListener('click', () => {
-    const isOpen = sidebar.classList.toggle('open');
-    backdrop.classList.toggle('show', isOpen);
-    toggle.setAttribute('aria-expanded', String(isOpen));
-    toggle.setAttribute('aria-label', isOpen ? 'Close dashboard navigation' : 'Open dashboard navigation');
-    document.body.classList.toggle('admin-navigation-open', isOpen);
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      const isOpen = sidebar.classList.toggle('open');
+      backdrop.classList.toggle('show', isOpen);
+      toggle.setAttribute('aria-expanded', String(isOpen));
+      toggle.setAttribute('aria-label', isOpen ? 'Close dashboard navigation' : 'Open dashboard navigation');
+      document.body.classList.toggle('admin-navigation-open', isOpen);
+      return;
+    }
+
+    const isCollapsed = document.body.classList.toggle('admin-sidebar-collapsed');
+    toggle.setAttribute('aria-expanded', String(!isCollapsed));
+    toggle.setAttribute('aria-label', isCollapsed ? 'Expand dashboard navigation' : 'Collapse dashboard navigation');
   });
 
   backdrop.addEventListener('click', closeMobileAdminNavigation);

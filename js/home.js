@@ -351,7 +351,7 @@ function setupLazySections() {
 
 function init() {
   setupMobileNav();
-  attachSuggestions($('homeSearchInput'), { onSubmit: query => window.location.assign(query ? `/discover?q=${encodeURIComponent(query)}` : '/discover') });
+  attachSuggestions($('homeSearchInput'), { onSubmit: query => window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html') });
   renderMoods();
   renderGenreCloud();
   setupSeasonTabs();

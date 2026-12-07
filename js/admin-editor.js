@@ -1033,6 +1033,7 @@ function setupRichEditor() {
 
 export async function initAdminEditor() {
   initEditorThemeToggle();
+  initEditorSidebarNavigation();
   requireAdminAuth(async (user) => {
     currentAdminUser = user;
     setupFormControls();
@@ -1052,6 +1053,49 @@ export async function initAdminEditor() {
     }
     updateEditorStatistics();
     setupEditorSeoCopilot();
+  });
+}
+
+function initEditorSidebarNavigation() {
+  const toggle = document.getElementById('adminMobileToggle');
+  const sidebar = document.getElementById('adminSidebar');
+  const backdrop = document.getElementById('adminSidebarBackdrop');
+  if (!toggle || !sidebar || !backdrop) return;
+  sidebar.querySelectorAll('.admin-nav-item').forEach(item => {
+    const label = item.textContent.trim();
+    item.title = label;
+    if (!item.hasAttribute('aria-label')) item.setAttribute('aria-label', label);
+  });
+  if (!window.matchMedia('(max-width: 768px)').matches) {
+    toggle.setAttribute('aria-expanded', String(!document.body.classList.contains('admin-sidebar-collapsed')));
+    toggle.setAttribute('aria-label', 'Collapse dashboard navigation');
+  }
+
+  const close = () => {
+    sidebar.classList.remove('open');
+    backdrop.classList.remove('show');
+    document.body.classList.remove('admin-navigation-open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open dashboard navigation');
+  };
+
+  toggle.addEventListener('click', () => {
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      const open = sidebar.classList.toggle('open');
+      backdrop.classList.toggle('show', open);
+      document.body.classList.toggle('admin-navigation-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close dashboard navigation' : 'Open dashboard navigation');
+      return;
+    }
+
+    const collapsed = document.body.classList.toggle('admin-sidebar-collapsed');
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', collapsed ? 'Expand dashboard navigation' : 'Collapse dashboard navigation');
+  });
+  backdrop.addEventListener('click', close);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
   });
 }
 
