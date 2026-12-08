@@ -518,9 +518,33 @@
               <button class="action-btn-sm post-filter-btn" data-filter="draft">Drafts</button>
               <button class="action-btn-sm post-filter-btn" data-filter="featured">Featured</button>
             </div>
-            <div>
-              <input type="text" id="postsSearchInput" class="table-search-input" placeholder="Search articles..." />
+            <div class="posts-toolbar-actions">
+              <input type="search" id="postsSearchInput" class="table-search-input" placeholder="Search articles by title, author, category, keyword..." />
+              <button type="button" id="postsClearSearch" class="action-btn-sm" hidden>Clear Search</button>
             </div>
+          </div>
+          <div class="posts-filter-bar" aria-label="Article filters">
+            <div class="field posts-filter-field">
+              <label for="postsAuthorFilter">Author</label>
+              <select id="postsAuthorFilter" class="form-select"><option value="all">All Authors</option></select>
+            </div>
+            <div class="field posts-filter-field">
+              <label for="postsCategoryFilter">Category</label>
+              <select id="postsCategoryFilter" class="form-select"><option value="all">All Categories</option></select>
+            </div>
+            <div class="field posts-filter-field">
+              <label for="postsDateFrom">From</label>
+              <input type="date" id="postsDateFrom" class="form-input" />
+            </div>
+            <div class="field posts-filter-field">
+              <label for="postsDateTo">To</label>
+              <input type="date" id="postsDateTo" class="form-input" />
+            </div>
+            <button type="button" id="postsClearFilters" class="action-btn-sm" hidden>Clear Filters</button>
+          </div>
+          <div class="posts-search-summary">
+            <span id="postsResultCount" aria-live="polite">0 articles</span>
+            <span id="postsActiveFilters" class="posts-active-filters"></span>
           </div>
           <div class="admin-selection-toolbar">
             <span id="postsSelectedCount" aria-live="polite">0 selected</span>
@@ -538,6 +562,7 @@
                   <th><input type="checkbox" id="postsSelectAll" aria-label="Select all articles on this page" /></th>
                   <th>Cover</th>
                   <th>Title & Slug</th>
+                  <th>Author</th>
                   <th>Category</th>
                   <th>Status</th>
                   <th>Featured Slider</th>

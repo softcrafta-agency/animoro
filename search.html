@@ -64,9 +64,9 @@
   </nav>
   <main id="main-content" class="section-padded">
     <div class="container">
-      <div style="max-width: 680px; margin: 0 auto 48px auto; text-align: center;">
-        <h1 class="section-title" style="font-size: 2.3rem;">Search Animoro</h1>
-        <p class="section-subtitle" style="margin-bottom: 24px;">Search through titles, categories, authors, and anime tags.</p>
+      <div class="search-page-header">
+        <h1 class="section-title">Search Animoro</h1>
+        <p class="section-subtitle">Search through anime, articles, categories, authors, and tags.</p>
 
         <form id="searchForm" action="/search.html" role="search">
           <div class="search-input-wrap">
@@ -77,15 +77,19 @@
           </div>
           <div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
         </form>
-        <div id="searchResultsCount" style="margin-top: 12px; font-size: 0.88rem; color: var(--text-muted);"></div>
+        <div id="searchResultsCount" class="search-results-count" aria-live="polite"></div>
       </div>
 
-      <section id="animeSearchSection" aria-labelledby="animeSearchHeading" hidden>
-        <h2 id="animeSearchHeading" class="section-title">Anime</h2>
-        <div class="articles-grid" id="animeSearchResults"></div>
+      <section class="search-results-section" id="animeSearchSection" aria-labelledby="animeSearchHeading" hidden>
+        <div class="search-section-heading">
+          <h2 id="animeSearchHeading">Anime Results</h2>
+        </div>
+        <div class="articles-grid anime-card-grid" id="animeSearchResults"></div>
       </section>
-      <section aria-labelledby="articleSearchHeading">
-        <h2 id="articleSearchHeading" class="section-title">Articles</h2>
+      <section class="search-results-section" aria-labelledby="articleSearchHeading">
+        <div class="search-section-heading">
+          <h2 id="articleSearchHeading">Related Articles</h2>
+        </div>
         <div class="articles-grid" id="searchResultsContainer">
           <div class="empty-state" style="grid-column: 1 / -1;">
             <p class="empty-state-desc">Type keywords above to search across our full anime catalog.</p>

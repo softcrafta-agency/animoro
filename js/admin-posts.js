@@ -32,6 +32,11 @@ import { createAdminTableSelection, openBulkDeleteConfirmation } from './admin-t
 let adminPostsList = [];
 let currentFilter = 'all';
 let currentSearch = '';
+let currentAuthor = 'all';
+let currentCategory = 'all';
+let currentDateFrom = '';
+let currentDateTo = '';
+let postsSearchDebounce = null;
 let postsTableSelection = null;
 let postsStatsCallback = () => {};
 let registeredArticleCategoryNames = [];
@@ -105,6 +110,7 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
       };
       return getTime(b) - getTime(a);
     });
+    populatePostsFilters();
 
     // Calculate real stats
     const stats = {
@@ -212,13 +218,68 @@ export function setupPostsTableControls() {
   });
 
   const searchInput = document.getElementById('postsSearchInput');
+  const clearSearchButton = document.getElementById('postsClearSearch');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
-      currentSearch = e.target.value.toLowerCase().trim();
-      postsTableSelection?.resetPage();
-      renderPostsTable();
+      clearTimeout(postsSearchDebounce);
+      postsSearchDebounce = setTimeout(() => {
+        currentSearch = e.target.value.toLowerCase().trim();
+        if (clearSearchButton) clearSearchButton.hidden = !currentSearch;
+        postsTableSelection?.resetPage();
+        renderPostsTable();
+      }, 180);
     });
   }
+  clearSearchButton?.addEventListener('click', () => {
+    if (searchInput) searchInput.value = '';
+    currentSearch = '';
+    clearSearchButton.hidden = true;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+
+  const authorFilter = document.getElementById('postsAuthorFilter');
+  const categoryFilter = document.getElementById('postsCategoryFilter');
+  const dateFrom = document.getElementById('postsDateFrom');
+  const dateTo = document.getElementById('postsDateTo');
+  const clearFiltersButton = document.getElementById('postsClearFilters');
+
+  authorFilter?.addEventListener('change', () => {
+    currentAuthor = authorFilter.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  categoryFilter?.addEventListener('change', () => {
+    currentCategory = categoryFilter.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  dateFrom?.addEventListener('change', () => {
+    currentDateFrom = dateFrom.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  dateTo?.addEventListener('change', () => {
+    currentDateTo = dateTo.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  clearFiltersButton?.addEventListener('click', () => {
+    currentFilter = 'all';
+    currentAuthor = 'all';
+    currentCategory = 'all';
+    currentDateFrom = '';
+    currentDateTo = '';
+    if (authorFilter) authorFilter.value = 'all';
+    if (categoryFilter) categoryFilter.value = 'all';
+    if (dateFrom) dateFrom.value = '';
+    if (dateTo) dateTo.value = '';
+    document.querySelectorAll('.post-filter-btn').forEach(button => {
+      button.classList.toggle('active', button.dataset.filter === 'all');
+    });
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
 }
 
 async function savePostBulkRecord(post, draft) {
@@ -323,6 +384,48 @@ async function savePostBulkRecord(post, draft) {
   return payload;
 }
 
+function getPostAuthorName(post) {
+  if (typeof post.authorName === 'string' && post.authorName.trim()) return post.authorName.trim();
+  if (typeof post.author === 'string' && post.author.trim()) return post.author.trim();
+  if (post.author && typeof post.author === 'object') {
+    if (typeof post.author.name === 'string' && post.author.name.trim()) return post.author.name.trim();
+  }
+  return 'Unknown Author';
+}
+
+function populatePostsFilters() {
+  const authorFilter = document.getElementById('postsAuthorFilter');
+  const categoryFilter = document.getElementById('postsCategoryFilter');
+  if (authorFilter) {
+    const authors = [...new Set(adminPostsList.map(post => getPostAuthorName(post)))].sort((a, b) => a.localeCompare(b));
+    authorFilter.replaceChildren(new Option('All Authors', 'all'));
+    authors.forEach(author => authorFilter.add(new Option(author, author)));
+    authorFilter.value = currentAuthor;
+  }
+  if (categoryFilter) {
+    const categories = [...new Set(adminPostsList.flatMap(post => getArticleCategories(post)).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+    categoryFilter.replaceChildren(new Option('All Categories', 'all'));
+    categories.forEach(category => categoryFilter.add(new Option(category, category)));
+    categoryFilter.value = currentCategory;
+  }
+}
+
+function updatePostsActiveFilters() {
+  const clearFiltersButton = document.getElementById('postsClearFilters');
+  const activeFilters = document.getElementById('postsActiveFilters');
+  const filters = [];
+  if (currentAuthor !== 'all') filters.push(`Author: ${currentAuthor}`);
+  if (currentCategory !== 'all') filters.push(`Category: ${currentCategory}`);
+  if (currentFilter !== 'all') filters.push(`Status: ${currentFilter === 'featured' ? 'Featured' : currentFilter}`);
+  if (currentDateFrom) filters.push(`From: ${currentDateFrom}`);
+  if (currentDateTo) filters.push(`To: ${currentDateTo}`);
+  if (activeFilters) activeFilters.textContent = filters.join(' · ');
+  if (clearFiltersButton) {
+    clearFiltersButton.hidden = filters.length === 0;
+  }
+}
+
 export function renderPostsTable() {
   const tbody = document.getElementById('adminPostsTableBody');
   if (!tbody) return;
@@ -337,12 +440,49 @@ export function renderPostsTable() {
     filtered = filtered.filter(p => p.featured === true);
   }
 
-  if (currentSearch) {
-    filtered = filtered.filter(p => 
-      (p.title || '').toLowerCase().includes(currentSearch) ||
-      getArticleCategories(p).some(category => category.toLowerCase().includes(currentSearch))
+  if (currentAuthor !== 'all') {
+    filtered = filtered.filter(post => getPostAuthorName(post).toLowerCase() === currentAuthor.toLowerCase());
+  }
+  if (currentCategory !== 'all') {
+    filtered = filtered.filter(post =>
+      getArticleCategories(post).some(category => category.toLowerCase() === currentCategory.toLowerCase())
     );
   }
+  if (currentSearch) {
+    filtered = filtered.filter(post => {
+      const searchable = [
+        post.title,
+        getPostAuthorName(post),
+        post.slug,
+        post.excerpt,
+        post.description,
+        post.content,
+        post.seoTitle,
+        post.seoDescription,
+        post.primaryKeyword,
+        post.focusKeyword,
+        ...(Array.isArray(post.tags) ? post.tags : []),
+        ...getArticleCategories(post),
+        post.authorName,
+        typeof post.author === 'object' ? post.author?.name : post.author,
+      ].filter(value => typeof value === 'string').join(' ').toLowerCase();
+      return searchable.includes(currentSearch);
+    });
+  }
+  if (currentDateFrom || currentDateTo) {
+    filtered = filtered.filter(post => {
+      const timestamp = post.publishedAt || post.createdAt;
+      if (!timestamp) return false;
+      const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+      if (Number.isNaN(date.getTime())) return false;
+      const day = date.toISOString().slice(0, 10);
+      return (!currentDateFrom || day >= currentDateFrom) && (!currentDateTo || day <= currentDateTo);
+    });
+  }
+
+  const resultCount = document.getElementById('postsResultCount');
+  if (resultCount) resultCount.textContent = `${filtered.length} article${filtered.length === 1 ? '' : 's'} found`;
+  updatePostsActiveFilters(filtered.length);
 
   if (filtered.length === 0) {
     postsTableSelection?.render([], () => document.createElement('tr'), 8, 'No articles match the current filter or search criteria.');
@@ -360,6 +500,7 @@ export function renderPostsTable() {
     ));
     const postId = String(post.id);
     const encodedPostId = encodeURIComponent(postId);
+    const authorName = escapeHtml(getPostAuthorName(post));
     const row = document.createElement('tr');
     row.dataset.id = post.id;
     row.innerHTML = `
@@ -373,6 +514,9 @@ export function renderPostsTable() {
           <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
             ${escapeHtml(articlePath)}
           </div>
+        </td>
+        <td>
+          <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-primary);">${authorName}</span>
         </td>
         <td>
           <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">${escapeHtml(getArticleCategories(post).join(', ') || 'Anime')}</span>
@@ -404,6 +548,9 @@ export function renderPostsTable() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </a>
             ` : ''}
+            <button class="action-btn-sm toggle-post-status-btn" data-id="${escapeHtml(postId)}" data-status="${isPublished ? 'published' : 'draft'}" title="${isPublished ? 'Unpublish Article' : 'Publish Article'}">
+              ${isPublished ? 'Unpublish' : 'Publish'}
+            </button>
             <button class="action-btn-sm delete delete-post-btn" data-id="${escapeHtml(postId)}" data-title="${title}" title="Delete Article">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             </button>
@@ -437,6 +584,38 @@ function attachTableEventHandlers() {
       await toggleFeaturedStatus(id, !current);
     });
   });
+
+  document.querySelectorAll('.toggle-post-status-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      const id = e.currentTarget.dataset.id;
+      const currentStatus = e.currentTarget.dataset.status;
+      await togglePostStatus(id, currentStatus === 'published' ? 'draft' : 'published');
+    });
+  });
+}
+
+async function togglePostStatus(id, newStatus) {
+  if (!db) return;
+  try {
+    const user = auth?.currentUser;
+    if (!user || !await verifyAdminStatus(user)) {
+      throw new Error('Admin permission is required.');
+    }
+    await updateDoc(doc(db, 'posts', id), {
+      status: newStatus,
+      publishedAt: newStatus === 'published' ? serverTimestamp() : null,
+      updatedAt: serverTimestamp(),
+    });
+    const post = adminPostsList.find(item => item.id === id);
+    if (post) {
+      post.status = newStatus;
+      post.updatedAt = new Date();
+    }
+    renderPostsTable();
+  } catch (error) {
+    handleFirestoreError(error, 'update', `posts/${id}`);
+    alert(error?.message || 'Could not update article status.');
+  }
 }
 
 async function toggleFeaturedStatus(id, newStatus) {

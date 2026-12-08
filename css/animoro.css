@@ -463,6 +463,33 @@ ul, ol { margin: 0; padding: 0; }
 
 /* Article card (shared by client + server renderers) */
 .articles-grid, .article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 28px 22px; }
+.search-page-header {
+  max-width: 680px;
+  margin: 0 auto 48px;
+  text-align: center;
+}
+.search-page-header .section-title { font-size: clamp(2rem, 6vw, 2.3rem); }
+.search-page-header .section-subtitle { margin: 10px 0 24px; color: var(--muted); }
+.search-results-count { min-height: 22px; margin-top: 12px; color: var(--muted); font-size: 0.88rem; }
+.search-results-section { position: static; width: 100%; min-width: 0; margin-bottom: 48px; }
+.search-results-section:last-of-type { margin-bottom: 24px; }
+.search-section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.search-section-heading h2 { font-size: var(--step-3); }
+.search-results-section .articles-grid { width: 100%; min-width: 0; }
+.search-results-section .anime-card-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 20px 16px; }
+.empty-state {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 140px;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-panel);
+  background: rgba(21,21,31,.55);
+  text-align: center;
+}
+.empty-state-desc { color: var(--muted); }
 .article-card {
   display: flex; flex-direction: column; min-width: 0; background: transparent;
 }
@@ -1122,6 +1149,9 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   .anime-detail-layout, .author-page-profile, .contact-container { grid-template-columns: minmax(0, 1fr); }
   .signin-gate { grid-template-columns: minmax(0, 1fr); }
   .articles-grid, .article-grid { grid-template-columns: minmax(0, 1fr); }
+  .search-page-header { margin-bottom: 32px; }
+  .search-results-section { margin-bottom: 36px; }
+  .search-results-section .anime-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .page-hero h1 { font-size: clamp(2.2rem, 10vw, 3rem); }
   .toast-region { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .inline-form-row { flex-direction: column; }
@@ -1130,6 +1160,7 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 @media (max-width: 380px) {
   .brand-word { display: none; }
   .poster-grid.dense { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .search-results-section .anime-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 14. Motion --------------------------------------------------------------- */
