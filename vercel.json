@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/blogs?home=1"
+    },
+    {
       "source": "/api/seo-copilot",
       "destination": "/api/analytics?service=seo-copilot"
     },
@@ -95,7 +99,7 @@
   ],
   "functions": {
     "api/blogs.js": {
-      "includeFiles": "dist/blogs.html"
+      "includeFiles": "dist/blogs.html,dist/index.html"
     },
     "api/article.js": {
       "includeFiles": "dist/blog.html"
@@ -108,12 +112,12 @@
     {
       "source": "/blog/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
       "destination": "/blog/black-clover-spade-kingdom-arc",
-      "statusCode": 308
+      "statusCode": 301
     },
     {
       "source": "/blog.html/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
       "destination": "/blog/black-clover-spade-kingdom-arc",
-      "statusCode": 308
+      "statusCode": 301
     },
     {
       "source": "/anime-news",
@@ -138,7 +142,7 @@
     {
       "source": "/blog.html/:slug",
       "destination": "/blog/:slug",
-      "statusCode": 308
+      "statusCode": 301
     },
     {
       "source": "/anime.html",

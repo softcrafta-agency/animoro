@@ -223,6 +223,27 @@ test('renders published article content exceeding 100,000 characters', async () 
   assert.ok(response.body.includes(content));
 });
 
+test('adds safe alt text and reserved image dimensions to article body images', async () => {
+  const handler = createArticleHandler({
+    getServices: () => createServices({
+      title: 'Image Accessibility Story',
+      slug: 'image-accessibility-story',
+      status: 'published',
+      content: '<h1>Nested Heading</h1><img src="https://images.example.test/story.webp" /><img src="https://images.example.test/story-2.webp" alt="Story screenshot" width="640" height="360" />',
+      category: '',
+    }),
+    loadTemplate: async () => template,
+  });
+  const response = createResponse();
+
+  await handler({ method: 'GET', query: { slug: 'image-accessibility-story' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<h2>Nested Heading<\/h2>/);
+  assert.match(response.body, /<img src="https:\/\/images\.example\.test\/story\.webp" alt="Image Accessibility Story" width="800" height="450" loading="lazy" decoding="async" \/>/);
+  assert.match(response.body, /alt="Story screenshot" width="640" height="360"/);
+});
+
 test('resolves a published article slug from the rewritten Vercel request URL', async () => {
   const slugs = [
     'best-sports-anime-you-should-definitely-watch',

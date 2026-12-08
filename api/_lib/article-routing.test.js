@@ -24,7 +24,7 @@ test('Vercel permanently redirects legacy paths before serving the new article r
   assert.deepEqual(redirect, {
     source: '/blog.html/:slug',
     destination: '/blog/:slug',
-    statusCode: 308,
+    statusCode: 301,
   });
   assert.deepEqual(rewrite, {
     source: '/blog/:slug',
@@ -34,7 +34,7 @@ test('Vercel permanently redirects legacy paths before serving the new article r
     source: '/blogs.html',
     destination: '/api/blogs',
   });
-  assert.equal(vercelConfig.functions['api/blogs.js'].includeFiles, 'dist/blogs.html');
+  assert.equal(vercelConfig.functions['api/blogs.js'].includeFiles, 'dist/blogs.html,dist/index.html');
   assert.equal(vercelConfig.rewrites.some(item => item.source === '/blog.html/:slug'), false);
 });
 

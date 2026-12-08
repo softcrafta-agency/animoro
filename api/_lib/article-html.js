@@ -265,8 +265,10 @@ export function sanitizeArticleContent(value, fallbackAlt = 'Article image') {
         attribs: {
           ...attributes,
           alt: Object.prototype.hasOwnProperty.call(attributes, 'alt')
-            ? attributes.alt.trim()
+            ? attributes.alt
             : defaultAlt,
+          width: /^\d{1,4}$/.test(attributes.width || '') ? attributes.width : '800',
+          height: /^\d{1,4}$/.test(attributes.height || '') ? attributes.height : '450',
           loading: 'lazy',
           decoding: 'async',
         },

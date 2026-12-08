@@ -6,10 +6,16 @@ import { getArticleCategories } from '../js/article-editor-fields.js';
 import { getCategoryMetadata } from '../js/category-seo.js';
 import { escapeHtml } from '../js/html-utils.js';
 import { renderArticleList } from './_lib/article-list-html.js';
+import { renderArticleCard } from './_lib/article-list-html.js';
 
 const BLOGS_TEMPLATE_PATH = resolve(process.cwd(), 'dist', 'blogs.html');
 const BLOG_ARTICLES_MARKER = '<!-- BLOG_ARTICLES -->';
 const BLOG_PAGINATION_MARKER = '<!-- BLOG_PAGINATION -->';
+const HOME_TEMPLATE_PATH = resolve(process.cwd(), 'dist', 'index.html');
+const HOME_ARTICLES_MARKER = '<!-- HOME_ARTICLES -->';
+const HOME_NEWS_MARKER = '<!-- HOME_NEWS -->';
+const loadBlogsTemplate = () => readFile(BLOGS_TEMPLATE_PATH, 'utf8');
+const loadDefaultHomepageTemplate = () => readFile(HOME_TEMPLATE_PATH, 'utf8');
 const PAGE_SIZE = 9;
 const MAX_ARCHIVE_PAGE = 100;
 const CACHE_CONTROL = 'public, max-age=0, s-maxage=60, must-revalidate';
@@ -158,9 +164,52 @@ function getErrorDocument() {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Articles Temporarily Unavailable | Animoro</title></head><body><main><h1>Articles Temporarily Unavailable</h1><p>Please try again shortly.</p><a href="/blogs.html">Browse Animoro articles</a></main></body></html>';
 }
 
+function isHomepageRequest(request) {
+  return typeof request.query?.home === 'string'
+    ? request.query.home === '1'
+    : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('home') === '1';
+}
+
+function toPostDocumentDate(post) {
+  if (post.publishedAt?.toDate) return post.publishedAt.toDate();
+  const date = new Date(post.publishedAt || post.createdAt || 0);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
+async function loadHomepagePosts(firestore) {
+  const snapshot = await firestore.collection('posts')
+    .where('status', '==', 'published')
+    .orderBy('publishedAt', 'desc')
+    .limit(100)
+    .get();
+  return snapshot.docs
+    .map(document => ({ id: document.id, ...document.data() }))
+    .filter(post => post.status === 'published' &&
+      isValidArticleSlug(post.slug) &&
+      post.deleted !== true &&
+      post.isDeleted !== true &&
+      post.isPrivate !== true &&
+      post.visibility !== 'draft' &&
+      post.visibility !== 'private' &&
+      post.visibility !== 'deleted')
+    .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
+}
+
+function renderHomepageNews(posts) {
+  if (!posts.length) return '';
+  const [lead, ...side] = posts;
+  const leadCard = renderArticleCard(lead)
+    .replace('<article class="article-card">', '<article class="article-card is-lead">');
+  const sideCards = side.map(post =>
+    renderArticleCard(post).replace('<article class="article-card">', '<article class="article-card side-story">')
+  ).join('');
+  return `${leadCard}<div class="side-list">${sideCards}</div>`;
+}
+
 export function createBlogsHandler({
   getServices = getAdminServices,
-  loadTemplate = () => readFile(BLOGS_TEMPLATE_PATH, 'utf8'),
+  loadTemplate = loadBlogsTemplate,
+  loadHomepageTemplate = loadDefaultHomepageTemplate,
   logger = console,
 } = {}) {
   return async function blogsHandler(request, response) {
@@ -171,6 +220,42 @@ export function createBlogsHandler({
 
     let stage = 'initialize_firebase';
     try {
+      if (isHomepageRequest(request)) {
+        stage = 'query_homepage_articles';
+        const { firestore } = getServices();
+        let posts;
+        try {
+          posts = await loadHomepagePosts(firestore);
+        } catch (error) {
+          const snapshot = await firestore.collection('posts')
+            .where('status', '==', 'published')
+            .limit(100)
+            .get();
+          posts = snapshot.docs
+            .map(document => ({ id: document.id, ...document.data() }))
+            .filter(post => post.status === 'published' && isValidArticleSlug(post.slug))
+            .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
+        }
+        stage = 'load_homepage_template';
+        const template = await loadHomepageTemplate();
+        if (!template.includes(HOME_ARTICLES_MARKER)) {
+          throw new TypeError('Homepage template is missing the article render marker.');
+        }
+        const news = posts
+          .filter(post => getArticleCategories(post).includes('Anime News'))
+          .slice(0, 5);
+        const usedIds = new Set(news.map(post => post.id));
+        const editorial = posts.filter(post => !usedIds.has(post.id)).slice(0, 6);
+        const html = template
+          .replace(HOME_ARTICLES_MARKER, editorial.map(renderArticleCard).join('\n'))
+          .replace(HOME_NEWS_MARKER, renderHomepageNews(news));
+        return sendHtml(
+          response,
+          200,
+          request.method === 'HEAD' ? '' : html,
+          CACHE_CONTROL
+        );
+      }
       const page = getRequestedPage(request);
       const category = getRequestedCategory(request);
       const { firestore } = getServices();
