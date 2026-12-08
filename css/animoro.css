@@ -476,7 +476,10 @@ ul, ol { margin: 0; padding: 0; }
 .search-section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .search-section-heading h2 { font-size: var(--step-3); }
 .search-results-section .articles-grid { width: 100%; min-width: 0; }
+.search-results-section > .articles-grid { display: grid; }
 .search-results-section .anime-card-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 20px 16px; }
+#animeSearchResults > .poster-card { min-width: 0; }
+#searchResultsContainer > .article-card { position: static; grid-column: auto; width: auto; min-width: 0; }
 .empty-state {
   grid-column: 1 / -1;
   width: 100%;
@@ -970,6 +973,7 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .search-field { padding-right: 68px; }
 .search-clear:hover { color: var(--text); }
 .search-field:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--shadow-glow); }
+#searchForm { position: relative; }
 .search-suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--charcoal); border: 1px solid var(--line-strong); border-radius: var(--radius-panel); padding: 6px; box-shadow: var(--shadow-lift); }
 .search-suggestion { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; background: none; border: 0; text-align: left; color: var(--text); }
 .search-suggestion:hover, .search-suggestion[aria-selected="true"] { background: var(--graphite); }

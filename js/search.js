@@ -76,6 +76,8 @@ function initSearchPage() {
       clearTimeout(debounceTimer);
       const term = e.target.value.trim();
       updateSearchUrl(term);
+      if (term) renderSuggestions(term);
+      else closeSuggestions();
       debounceTimer = setTimeout(() => searchArticles(term), 180);
     });
     const clearButton = document.getElementById('searchClearBtn');
@@ -139,17 +141,9 @@ async function searchArticles(term) {
   const requestId = ++searchRequestId;
 
   if (!term) {
-    resultsContainer.innerHTML = `
-      <div class="empty-state" style="grid-column: 1 / -1;">
-        <p class="empty-state-desc">Type keywords above to search across titles, categories, authors, and tags.</p>
-      </div>
-    `;
-    const animeContainer = document.getElementById('animeSearchResults');
-    const animeSection = document.getElementById('animeSearchSection');
-    if (animeContainer && animeSection) {
-      animeContainer.replaceChildren();
-      animeSection.hidden = true;
-    }
+    closeSuggestions();
+    renderAnimeResults([]);
+    renderArticleResults([], 'Type keywords above to search across titles, categories, authors, and tags.');
     const resultsCount = document.getElementById('searchResultsCount');
     if (resultsCount) resultsCount.textContent = '';
     updateLoadMoreButton();
@@ -167,9 +161,9 @@ async function searchArticles(term) {
     console.warn('Global search request failed.', error);
   }
   if (requestId !== searchRequestId) return;
-  if (globalResults) renderGlobalSearchResults(term, globalResults);
+  closeSuggestions();
+  if (globalResults) renderGlobalSearchResults(globalResults);
   else renderSearchResults(term);
-  renderSuggestions(term);
 }
 
 function updateSearchUrl(term) {
@@ -249,8 +243,7 @@ function loadNextPublishedPage() {
 }
 
 function renderSearchLoading(term) {
-  const resultsContainer = document.getElementById('searchResultsContainer');
-  if (!resultsContainer) return;
+  renderAnimeResults([]);
   const state = document.createElement('div');
   state.className = 'empty-state';
   state.style.gridColumn = '1 / -1';
@@ -258,15 +251,15 @@ function renderSearchLoading(term) {
   message.className = 'empty-state-desc';
   message.textContent = `Searching for “${term}”...`;
   state.appendChild(message);
-  resultsContainer.replaceChildren(state);
+  const resultsContainer = document.getElementById('searchResultsContainer');
+  if (resultsContainer) {
+    resultsContainer.replaceChildren(state);
+    resultsContainer.closest('.search-results-section')?.removeAttribute('hidden');
+  }
 }
 
-function renderGlobalSearchResults(term, globalResults) {
-  const resultsContainer = document.getElementById('searchResultsContainer');
+function renderGlobalSearchResults(globalResults) {
   const resultsCount = document.getElementById('searchResultsCount');
-  const animeContainer = document.getElementById('animeSearchResults');
-  const animeSection = document.getElementById('animeSearchSection');
-  if (!resultsContainer) return;
 
   const animeMatches = globalResults.anime || [];
   const articleMatches = globalResults.articles || [];
@@ -275,43 +268,26 @@ function renderGlobalSearchResults(term, globalResults) {
     resultsCount.textContent = `Found ${animeMatches.length} anime and ${articleMatches.length} matching article${articleMatches.length === 1 ? '' : 's'}.`;
   }
 
-  if (animeContainer && animeSection) {
-    animeContainer.replaceChildren();
-    animeSection.hidden = animeMatches.length === 0;
-    animeMatches.forEach(item => {
-      animeContainer.appendChild(createAnimeCard(item.anime));
-    });
-  }
-
-  resultsContainer.replaceChildren();
-  if (!articleMatches.length) {
-    renderSearchMessage(animeMatches.length
-      ? 'No matching published articles found.'
-      : 'No anime or articles found. Try another title, character, arc or topic.');
-  } else {
-    articleMatches.forEach(item => {
-      resultsContainer.appendChild(createArticleCard(item.id, item.post));
-    });
-  }
+  renderAnimeResults(animeMatches.map(item => item.anime));
+  renderArticleResults(articleMatches, animeMatches.length
+    ? 'No matching published articles found.'
+    : 'No anime or articles found. Try another title, character, arc or topic.');
   updateLoadMoreButton();
 }
 
 function renderSearchResults(term = document.getElementById('searchInput')?.value.trim() || '') {
   const resultsContainer = document.getElementById('searchResultsContainer');
   const resultsCount = document.getElementById('searchResultsCount');
-  const animeContainer = document.getElementById('animeSearchResults');
-  const animeSection = document.getElementById('animeSearchSection');
-  if (!resultsContainer) return;
+  if (!resultsContainer) {
+    renderAnimeResults([]);
+    return;
+  }
 
   const lower = normalizeArticleSearchText(term);
   if (!lower) {
-    resultsContainer.replaceChildren();
-    renderSearchMessage('Enter a search term with letters or numbers.');
+    renderAnimeResults([]);
+    renderArticleResults([], 'Enter a search term with letters or numbers.');
     if (resultsCount) resultsCount.textContent = '';
-    if (animeContainer && animeSection) {
-      animeContainer.replaceChildren();
-      animeSection.hidden = true;
-    }
     updateLoadMoreButton();
     return;
   }
@@ -336,17 +312,10 @@ function renderSearchResults(term = document.getElementById('searchInput')?.valu
     resultsCount.textContent = `Found ${matchedAnime.length} anime and ${matched.length} matching article${matched.length === 1 ? '' : 's'} in the loaded results.`;
   }
 
-  if (animeContainer && animeSection) {
-    animeContainer.replaceChildren();
-    animeSection.hidden = matchedAnime.length === 0;
-    matchedAnime.slice(0, 12).forEach(anime => {
-      animeContainer.appendChild(createAnimeCard(anime));
-    });
-  }
+  renderAnimeResults(matchedAnime.slice(0, 12));
 
   if (matched.length === 0) {
-    resultsContainer.innerHTML = '';
-    renderSearchMessage(matchedAnime.length > 0
+    renderArticleResults([], matchedAnime.length > 0
       ? 'No matching articles found.'
       : hasMorePosts
       ? 'No matches in the articles loaded so far. Search older articles to continue.'
@@ -355,11 +324,30 @@ function renderSearchResults(term = document.getElementById('searchInput')?.valu
     return;
   }
 
-  resultsContainer.innerHTML = '';
-  matched.forEach(post => {
-    resultsContainer.appendChild(createArticleCard(post.id, post));
-  });
+  renderArticleResults(matched.map(post => ({ id: post.id, post })));
   updateLoadMoreButton();
+}
+
+function renderAnimeResults(animeMatches) {
+  const container = document.getElementById('animeSearchResults');
+  const section = document.getElementById('animeSearchSection');
+  if (!container || !section) return;
+
+  container.replaceChildren();
+  section.hidden = animeMatches.length === 0;
+  animeMatches.forEach(anime => container.appendChild(createAnimeCard(anime)));
+}
+
+function renderArticleResults(articleMatches, emptyMessage = '') {
+  const container = document.getElementById('searchResultsContainer');
+  if (!container) return;
+
+  container.replaceChildren();
+  if (articleMatches.length) {
+    articleMatches.forEach(item => container.appendChild(createArticleCard(item.id, item.post)));
+  } else {
+    renderSearchMessage(emptyMessage);
+  }
 }
 
 function renderSuggestions(term) {
