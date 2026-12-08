@@ -8,6 +8,7 @@ import {
   orderBy, 
   query,
   serverTimestamp,
+  writeBatch,
   where
 } from 'firebase/firestore';
 import { db, isConfigured, handleFirestoreError } from './firebase-init.js';
@@ -31,15 +32,21 @@ import { createAdminTableSelection, openBulkDeleteConfirmation } from './admin-t
 
 let adminPostsList = [];
 let currentFilter = 'all';
+let currentStatus = 'all';
 let currentSearch = '';
 let currentAuthor = 'all';
+let currentAuthorId = '';
+let currentAuthorSlug = '';
+let currentAuthorName = '';
 let currentCategory = 'all';
 let currentDateFrom = '';
 let currentDateTo = '';
+let currentSort = 'updated-desc';
 let postsSearchDebounce = null;
 let postsTableSelection = null;
 let postsStatsCallback = () => {};
 let registeredArticleCategoryNames = [];
+let openQuickEdit = async () => {};
 const POST_BULK_EDIT_FIELDS = [
   { key: 'title', label: 'Article Title', required: true, maxLength: 200 },
   { key: 'slug', label: 'URL Slug', required: true, maxLength: 200 },
@@ -67,6 +74,16 @@ const POST_BULK_EDIT_FIELDS = [
   { key: 'tags', label: 'Tags (comma separated)' },
 ];
 
+function notifyPostsStats() {
+  postsStatsCallback({
+    total: adminPostsList.length,
+    published: adminPostsList.filter(post => post.status === 'published').length,
+    draft: adminPostsList.filter(post => post.status === 'draft').length,
+    featured: adminPostsList.filter(post => post.featured === true).length,
+    totalViews: adminPostsList.reduce((sum, post) => sum + (Number(post.views) || 0), 0),
+  }, adminPostsList);
+}
+
 export async function loadAdminPosts(onStatsLoaded = () => {}) {
   postsStatsCallback = onStatsLoaded;
   const tbody = document.getElementById('adminPostsTableBody');
@@ -75,18 +92,22 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
   if (!isConfigured || !db) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align: center; padding: 36px; color: var(--text-secondary);">
+        <td colspan="10" style="text-align: center; padding: 36px; color: var(--text-secondary);">
           Firebase has not been configured with VITE_FIREBASE_* environment variables. Add the values and redeploy.
         </td>
       </tr>
     `;
-    onStatsLoaded({ total: 0, published: 0, draft: 0, featured: 0, totalViews: 0 });
+    onStatsLoaded(
+      { total: 0, published: 0, draft: 0, featured: 0, totalViews: 0 },
+      [],
+      { error: 'Firebase is not configured.' }
+    );
     return;
   }
 
   tbody.innerHTML = `
     <tr>
-      <td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">
+      <td colspan="10" style="text-align: center; padding: 28px; color: var(--text-muted);">
         Fetching articles from Cloud Firestore...
       </td>
     </tr>
@@ -128,14 +149,18 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
   } catch (error) {
     handleFirestoreError(error, 'list', 'posts');
     try {
-      onStatsLoaded({ total: 0, published: 0, draft: 0, featured: 0, totalViews: 0 }, []);
+      onStatsLoaded(
+        { total: 0, published: 0, draft: 0, featured: 0, totalViews: 0 },
+        [],
+        { error: error?.message || 'Could not load articles.' }
+      );
     } catch (e) {
       console.warn("Could not fire stats callback on error:", e);
     }
     const isPermError = error?.message?.includes('permission') || error?.code === 'permission-denied';
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align: center; padding: 36px 20px; color: var(--text-primary);">
+        <td colspan="10" style="text-align: center; padding: 36px 20px; color: var(--text-primary);">
           <div style="max-width: 620px; margin: 0 auto;">
             <div style="font-size: 1.1rem; font-weight: 700; color: #f87171; margin-bottom: 8px;">
               ${isPermError ? "Firestore Permission Denied (firestore.rules)" : "Unable to load articles"}
@@ -170,6 +195,23 @@ export function setupPostsTableControls() {
       postsTableSelection?.removeSelectedIds(updatedIds);
     },
   });
+  const showBulkEditor = async records => {
+    try {
+      await ensureLegacyArticleCategories();
+      const categories = await getRegisteredCategories();
+      registeredArticleCategoryNames = categories.map(category => category.name);
+      const categoryField = POST_BULK_EDIT_FIELDS.find(field => field.key === 'category');
+      categoryField.options = categories.map(category => ({ value: category.name, label: category.name }));
+      openPostsBulkEdit(records);
+    } catch (error) {
+      handleFirestoreError(error, 'list', 'categories');
+      alert(`Could not load categories for article editing: ${error.message}`);
+    }
+  };
+  openQuickEdit = async postId => {
+    const post = adminPostsList.find(item => item.id === postId);
+    if (post) await showBulkEditor([post]);
+  };
   postsTableSelection = createAdminTableSelection({
     collectionName: 'posts',
     tbodyId: 'adminPostsTableBody',
@@ -178,6 +220,12 @@ export function setupPostsTableControls() {
     bulkEditButtonId: 'postsBulkEditButton',
     bulkDeleteButtonId: 'postsBulkDeleteButton',
     paginationId: 'postsPagination',
+    onSelectionChange: ids => {
+      const publishButton = document.getElementById('postsBulkPublishButton');
+      const unpublishButton = document.getElementById('postsBulkUnpublishButton');
+      if (publishButton) publishButton.disabled = ids.length === 0;
+      if (unpublishButton) unpublishButton.disabled = ids.length === 0;
+    },
     onBulkDelete: ids => openBulkDeleteConfirmation({
       collectionName: 'posts',
       ids,
@@ -186,25 +234,20 @@ export function setupPostsTableControls() {
         const failedIds = new Set(failed.map(item => item.id));
         const removedIds = new Set(ids.filter(id => !failedIds.has(id)));
         adminPostsList = adminPostsList.filter(post => !removedIds.has(post.id));
+        notifyPostsStats();
         renderPostsTable();
         renderFeaturedSliderManager();
         postsTableSelection?.clearSelection();
         return { deletedCount, missingCount };
       },
     }),
-    onBulkEdit: async ids => {
-      try {
-        await ensureLegacyArticleCategories();
-        const categories = await getRegisteredCategories();
-        registeredArticleCategoryNames = categories.map(category => category.name);
-        const categoryField = POST_BULK_EDIT_FIELDS.find(field => field.key === 'category');
-        categoryField.options = categories.map(category => ({ value: category.name, label: category.name }));
-        openPostsBulkEdit(adminPostsList.filter(post => ids.includes(post.id)));
-      } catch (error) {
-        handleFirestoreError(error, 'list', 'categories');
-        alert(`Could not load categories for bulk editing: ${error.message}`);
-      }
-    },
+    onBulkEdit: ids => showBulkEditor(adminPostsList.filter(post => ids.includes(post.id))),
+  });
+  document.getElementById('postsBulkPublishButton')?.addEventListener('click', () => {
+    void updateSelectedPostStatuses(postsTableSelection?.getSelectedIds() || [], 'published');
+  });
+  document.getElementById('postsBulkUnpublishButton')?.addEventListener('click', () => {
+    void updateSelectedPostStatuses(postsTableSelection?.getSelectedIds() || [], 'draft');
   });
   const filterBtns = document.querySelectorAll('.post-filter-btn');
   filterBtns.forEach(btn => {
@@ -240,17 +283,32 @@ export function setupPostsTableControls() {
 
   const authorFilter = document.getElementById('postsAuthorFilter');
   const categoryFilter = document.getElementById('postsCategoryFilter');
+  const statusFilter = document.getElementById('postsStatusFilter');
+  const sortFilter = document.getElementById('postsSort');
   const dateFrom = document.getElementById('postsDateFrom');
   const dateTo = document.getElementById('postsDateTo');
   const clearFiltersButton = document.getElementById('postsClearFilters');
 
   authorFilter?.addEventListener('change', () => {
     currentAuthor = authorFilter.value;
+    currentAuthorId = '';
+    currentAuthorSlug = '';
+    currentAuthorName = '';
     postsTableSelection?.resetPage();
     renderPostsTable();
   });
   categoryFilter?.addEventListener('change', () => {
     currentCategory = categoryFilter.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  statusFilter?.addEventListener('change', () => {
+    currentStatus = statusFilter.value;
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+  sortFilter?.addEventListener('change', () => {
+    currentSort = sortFilter.value;
     postsTableSelection?.resetPage();
     renderPostsTable();
   });
@@ -266,12 +324,17 @@ export function setupPostsTableControls() {
   });
   clearFiltersButton?.addEventListener('click', () => {
     currentFilter = 'all';
+    currentStatus = 'all';
     currentAuthor = 'all';
+    currentAuthorId = '';
+    currentAuthorSlug = '';
+    currentAuthorName = '';
     currentCategory = 'all';
     currentDateFrom = '';
     currentDateTo = '';
     if (authorFilter) authorFilter.value = 'all';
     if (categoryFilter) categoryFilter.value = 'all';
+    if (statusFilter) statusFilter.value = 'all';
     if (dateFrom) dateFrom.value = '';
     if (dateTo) dateTo.value = '';
     document.querySelectorAll('.post-filter-btn').forEach(button => {
@@ -280,6 +343,87 @@ export function setupPostsTableControls() {
     postsTableSelection?.resetPage();
     renderPostsTable();
   });
+  window.addEventListener('animoro:filter-author-articles', event => {
+    const author = event.detail;
+    if (!author?.id) return;
+    currentFilter = 'all';
+    currentStatus = 'all';
+    currentAuthor = 'all';
+    currentAuthorId = author.id;
+    currentAuthorSlug = author.slug || '';
+    currentAuthorName = author.name || '';
+    currentCategory = 'all';
+    currentDateFrom = '';
+    currentDateTo = '';
+    currentSearch = '';
+    if (searchInput) searchInput.value = '';
+    if (clearSearchButton) clearSearchButton.hidden = true;
+    if (authorFilter) authorFilter.value = 'all';
+    if (categoryFilter) categoryFilter.value = 'all';
+    if (statusFilter) statusFilter.value = 'all';
+    if (dateFrom) dateFrom.value = '';
+    if (dateTo) dateTo.value = '';
+    document.querySelectorAll('.post-filter-btn').forEach(button => {
+      button.classList.toggle('active', button.dataset.filter === 'all');
+    });
+    postsTableSelection?.resetPage();
+    renderPostsTable();
+  });
+}
+
+async function updateSelectedPostStatuses(ids, status) {
+  if (!ids.length) return;
+  const user = auth?.currentUser;
+  if (!db || !isConfigured || !user || !await verifyAdminStatus(user)) {
+    alert('Admin permission and a configured Firebase connection are required.');
+    return;
+  }
+
+  const posts = ids
+    .map(id => adminPostsList.find(post => post.id === id))
+    .filter(post => post && post.status !== status);
+  if (!posts.length) {
+    alert(`All selected articles are already ${status === 'published' ? 'published' : 'drafts'}.`);
+    return;
+  }
+
+  const updatedIds = [];
+  try {
+    for (let index = 0; index < posts.length; index += 400) {
+      const batchPosts = posts.slice(index, index + 400);
+      const batch = writeBatch(db);
+      batchPosts.forEach(post => {
+        batch.update(doc(db, 'posts', post.id), {
+          status,
+          publishedAt: status === 'published' ? serverTimestamp() : null,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      batchPosts.forEach(post => {
+        post.status = status;
+        post.publishedAt = status === 'published' ? new Date() : null;
+        post.updatedAt = new Date();
+        updatedIds.push(post.id);
+      });
+    }
+
+    postsTableSelection?.removeSelectedIds(updatedIds);
+    notifyPostsStats();
+    renderPostsTable();
+    renderFeaturedSliderManager();
+    alert(`${updatedIds.length} article${updatedIds.length === 1 ? '' : 's'} ${status === 'published' ? 'published' : 'unpublished'}.`);
+  } catch (error) {
+    handleFirestoreError(error, 'bulk-status-update', 'posts');
+    postsTableSelection?.removeSelectedIds(updatedIds);
+    if (updatedIds.length) {
+      notifyPostsStats();
+    }
+    renderPostsTable();
+    alert(updatedIds.length
+      ? `${updatedIds.length} article${updatedIds.length === 1 ? '' : 's'} updated, but the remaining selected articles could not be changed: ${error.message}`
+      : `Could not update selected articles: ${error.message}`);
+  }
 }
 
 async function savePostBulkRecord(post, draft) {
@@ -415,14 +559,23 @@ function updatePostsActiveFilters() {
   const clearFiltersButton = document.getElementById('postsClearFilters');
   const activeFilters = document.getElementById('postsActiveFilters');
   const filters = [];
-  if (currentAuthor !== 'all') filters.push(`Author: ${currentAuthor}`);
+  if (currentSearch) filters.push(`Search: ${currentSearch}`);
+  if (currentAuthorId) filters.push(`Author: ${currentAuthorName}`);
+  else if (currentAuthor !== 'all') filters.push(`Author: ${currentAuthor}`);
   if (currentCategory !== 'all') filters.push(`Category: ${currentCategory}`);
   if (currentFilter !== 'all') filters.push(`Status: ${currentFilter === 'featured' ? 'Featured' : currentFilter}`);
+  if (currentStatus !== 'all') filters.push(`Publication: ${currentStatus}`);
   if (currentDateFrom) filters.push(`From: ${currentDateFrom}`);
   if (currentDateTo) filters.push(`To: ${currentDateTo}`);
   if (activeFilters) activeFilters.textContent = filters.join(' · ');
   if (clearFiltersButton) {
-    clearFiltersButton.hidden = filters.length === 0;
+    clearFiltersButton.hidden = currentAuthor === 'all' &&
+      !currentAuthorId &&
+      currentCategory === 'all' &&
+      currentFilter === 'all' &&
+      currentStatus === 'all' &&
+      !currentDateFrom &&
+      !currentDateTo;
   }
 }
 
@@ -430,7 +583,7 @@ export function renderPostsTable() {
   const tbody = document.getElementById('adminPostsTableBody');
   if (!tbody) return;
 
-  let filtered = adminPostsList;
+  let filtered = [...adminPostsList];
 
   if (currentFilter === 'published') {
     filtered = filtered.filter(p => p.status === 'published');
@@ -439,8 +592,17 @@ export function renderPostsTable() {
   } else if (currentFilter === 'featured') {
     filtered = filtered.filter(p => p.featured === true);
   }
+  if (currentStatus !== 'all') {
+    filtered = filtered.filter(post => post.status === currentStatus);
+  }
 
-  if (currentAuthor !== 'all') {
+  if (currentAuthorId) {
+    filtered = filtered.filter(post => {
+      if (typeof post.authorId === 'string' && post.authorId) return post.authorId === currentAuthorId;
+      if (typeof post.authorSlug === 'string' && post.authorSlug) return post.authorSlug === currentAuthorSlug;
+      return getPostAuthorName(post).toLocaleLowerCase() === currentAuthorName.toLocaleLowerCase();
+    });
+  } else if (currentAuthor !== 'all') {
     filtered = filtered.filter(post => getPostAuthorName(post).toLowerCase() === currentAuthor.toLowerCase());
   }
   if (currentCategory !== 'all') {
@@ -480,13 +642,34 @@ export function renderPostsTable() {
     });
   }
 
+  const getTimestamp = (post, field) => {
+    const value = post[field];
+    const date = value?.toDate instanceof Function ? value.toDate() : value ? new Date(value) : null;
+    return date instanceof Date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
+  };
+  filtered.sort((left, right) => {
+    if (currentSort === 'title-asc') {
+      return String(left.title || '').localeCompare(String(right.title || ''));
+    }
+    if (currentSort === 'views-desc') {
+      return (Number(right.views) || 0) - (Number(left.views) || 0);
+    }
+    const leftDate = currentSort === 'updated-desc'
+      ? getTimestamp(left, 'updatedAt') || getTimestamp(left, 'createdAt') || getTimestamp(left, 'publishedAt')
+      : getTimestamp(left, 'publishedAt') || getTimestamp(left, 'createdAt');
+    const rightDate = currentSort === 'updated-desc'
+      ? getTimestamp(right, 'updatedAt') || getTimestamp(right, 'createdAt') || getTimestamp(right, 'publishedAt')
+      : getTimestamp(right, 'publishedAt') || getTimestamp(right, 'createdAt');
+    return currentSort === 'date-asc' ? leftDate - rightDate : rightDate - leftDate;
+  });
+
   const resultCount = document.getElementById('postsResultCount');
   if (resultCount) resultCount.textContent = `${filtered.length} article${filtered.length === 1 ? '' : 's'} found`;
   updatePostsActiveFilters(filtered.length);
 
   if (filtered.length === 0) {
-    postsTableSelection?.render([], () => document.createElement('tr'), 8, 'No articles match the current filter or search criteria.');
-    if (!postsTableSelection) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted);">No articles match the current filter or search criteria.</td></tr>';
+    postsTableSelection?.render([], () => document.createElement('tr'), 9, 'No articles match the current filter or search criteria.');
+    if (!postsTableSelection) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--text-muted);">No articles match the current filter or search criteria.</td></tr>';
     return;
   }
 
@@ -543,6 +726,8 @@ export function renderPostsTable() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
               Edit
             </a>
+            <button type="button" class="action-btn-sm" data-quick-edit="${escapeHtml(postId)}" title="Quick edit article fields">Quick edit</button>
+            <a href="admin-post-editor.html?duplicate=${encodedPostId}" class="action-btn-sm" title="Duplicate as a new draft">Duplicate</a>
             ${isPublished ? `
               <a href="${escapeHtml(articlePath)}" target="_blank" class="action-btn-sm" title="View Published Article">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -561,12 +746,17 @@ export function renderPostsTable() {
     return row;
   };
 
-  postsTableSelection?.render(filtered, renderPostRow, 8, 'No articles match the current filter or search criteria.');
+  postsTableSelection?.render(filtered, renderPostRow, 9, 'No articles match the current filter or search criteria.');
   if (!postsTableSelection) tbody.replaceChildren(...filtered.map(renderPostRow));
   attachTableEventHandlers();
 }
 
 function attachTableEventHandlers() {
+  document.querySelectorAll('[data-quick-edit]').forEach(button => {
+    button.addEventListener('click', () => {
+      void openQuickEdit(button.dataset.quickEdit);
+    });
+  });
   // Delete buttons
   document.querySelectorAll('.delete-post-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -609,8 +799,10 @@ async function togglePostStatus(id, newStatus) {
     const post = adminPostsList.find(item => item.id === id);
     if (post) {
       post.status = newStatus;
+      post.publishedAt = newStatus === 'published' ? new Date() : null;
       post.updatedAt = new Date();
     }
+    notifyPostsStats();
     renderPostsTable();
   } catch (error) {
     handleFirestoreError(error, 'update', `posts/${id}`);
@@ -631,6 +823,7 @@ async function toggleFeaturedStatus(id, newStatus) {
       post.featured = newStatus;
       post.featuredOrder = newStatus ? 1 : 99;
     }
+    notifyPostsStats();
     renderPostsTable();
     renderFeaturedSliderManager();
   } catch (err) {
@@ -747,6 +940,7 @@ async function executeDelete(postId) {
   try {
     await deleteDoc(doc(db, 'posts', postId));
     adminPostsList = adminPostsList.filter(p => p.id !== postId);
+    notifyPostsStats();
     postsTableSelection?.removeSelectedIds([postId]);
     renderPostsTable();
     renderFeaturedSliderManager();

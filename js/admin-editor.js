@@ -38,6 +38,7 @@ import { getAuthors, getDefaultAuthorId } from './admin-authors.js';
 
 let currentAdminUser = null;
 let editingPostId = null;
+let duplicateDraftKey = '';
 let originalPostSlug = '';
 let originalPostStatus = 'draft';
 let originalPostCategories = [];
@@ -191,7 +192,7 @@ function getEditorSnapshot() {
 }
 
 function getEditorAutosaveKey() {
-  return `animoro_article_editor_${editingPostId || 'new'}`;
+  return `animoro_article_editor_${editingPostId || duplicateDraftKey || 'new'}`;
 }
 
 function saveEditorLocally() {
@@ -1042,15 +1043,23 @@ export async function initAdminEditor() {
 
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id');
+    const duplicateId = params.get('duplicate');
     if (id) {
       editingPostId = id;
       document.getElementById('editorPageTitle').textContent = 'Edit Article';
       document.getElementById('publishSubmitBtn').textContent = 'Save Changes';
       await loadPostForEditing(id);
+    } else if (duplicateId) {
+      sessionStorage.removeItem('animoro-seo-copilot-draft-key');
+      duplicateDraftKey = `duplicate_${duplicateId}`;
+      document.getElementById('editorPageTitle').textContent = 'Duplicate Article';
+      document.getElementById('publishSubmitBtn').textContent = 'Save Draft';
+      await loadPostForEditing(duplicateId, { duplicate: true });
     } else {
       editorInitialSnapshot = getEditorSnapshot();
       restoreEditorAutosave();
     }
+    updateSeoReadinessChecklist();
     updateEditorStatistics();
     setupEditorSeoCopilot();
   });
@@ -1189,6 +1198,75 @@ function setupFormControls() {
       handlePostSubmit(e);
     });
   }
+
+  ['postTitle', 'postSlug', 'postExcerpt', 'postSeoTitle', 'postSeoDescription', 'postAuthor', 'postStatus', 'coverUrlInput']
+    .forEach(id => {
+      document.getElementById(id)?.addEventListener('input', updateSeoReadinessChecklist);
+      document.getElementById(id)?.addEventListener('change', updateSeoReadinessChecklist);
+    });
+  document.getElementById('richEditorArea')?.addEventListener('input', updateSeoReadinessChecklist);
+  const coverPreview = document.getElementById('coverPreview');
+  if (coverPreview && typeof MutationObserver === 'function') {
+    new MutationObserver(updateSeoReadinessChecklist).observe(coverPreview, {
+      attributes: true,
+      attributeFilter: ['src', 'style'],
+    });
+  }
+  updateSeoReadinessChecklist();
+}
+
+function updateSeoReadinessChecklist() {
+  const checklist = document.getElementById('seoReadinessChecklist');
+  if (!checklist) return;
+
+  const title = document.getElementById('postTitle')?.value.trim() || '';
+  const slug = document.getElementById('postSlug')?.value.trim() || '';
+  const excerpt = document.getElementById('postExcerpt')?.value.trim() || '';
+  const seoTitle = document.getElementById('postSeoTitle')?.value.trim() || title;
+  const description = document.getElementById('postSeoDescription')?.value.trim() || excerpt;
+  const authorSelect = document.getElementById('postAuthor');
+  const author = authorSelect?.value
+    ? authorSelect.selectedOptions[0]?.textContent.trim() || ''
+    : '';
+  const content = document.getElementById('richEditorArea');
+  const images = [...(content?.querySelectorAll('img') || [])];
+  const missingAlt = images.filter(image => !image.getAttribute('alt')?.trim()).length;
+  const internalLinkCount = [...(content?.querySelectorAll('a[href]') || [])].filter(anchor => {
+    try {
+      const target = new URL(anchor.getAttribute('href'), window.location.origin);
+      return target.origin === window.location.origin ||
+        target.hostname === 'animoro.in' ||
+        target.hostname === 'www.animoro.in';
+    } catch {
+      return false;
+    }
+  }).length;
+  const coverPreview = document.getElementById('coverPreview');
+  const hasCover = Boolean(
+    document.getElementById('coverUrlInput')?.value.trim() ||
+    (coverPreview && coverPreview.style.display !== 'none' && coverPreview.getAttribute('src'))
+  );
+  const items = [
+    { label: 'SEO title', ready: Boolean(seoTitle), detail: seoTitle ? 'Uses the SEO title or article title fallback.' : 'Add an article title.' },
+    { label: 'Meta description', ready: Boolean(description), detail: description ? 'A description or excerpt is available.' : 'Add a meta description or excerpt.' },
+    { label: 'Page H1', ready: Boolean(title), detail: title ? 'The article title is used as the page H1.' : 'Add an article title.' },
+    { label: 'Image alt text', ready: missingAlt === 0, detail: !images.length ? 'No inline images to review.' : missingAlt ? `${missingAlt} inline image${missingAlt === 1 ? '' : 's'} missing alt text.` : 'All inline images have alt text.' },
+    { label: 'Internal links', ready: internalLinkCount > 0, detail: internalLinkCount ? `${internalLinkCount} internal link${internalLinkCount === 1 ? '' : 's'} found.` : 'No internal links found; consider linking to related coverage.' },
+    { label: 'Canonical path', ready: Boolean(normalizeArticleSlug(slug || title)), detail: normalizeArticleSlug(slug || title) ? 'The public article route can be derived from its slug.' : 'Add a valid article title or slug.' },
+    { label: 'Article schema fields', ready: Boolean(title && author), detail: title && author ? 'Title and author fields are available to the public template.' : 'A title and author are required for complete article metadata.' },
+    { label: 'Open Graph fields', ready: Boolean(seoTitle && description && hasCover), detail: seoTitle && description && hasCover ? 'Title, description, and cover image are available.' : 'Check the title, description, and cover image.' },
+  ];
+
+  checklist.replaceChildren(...items.map(item => {
+    const row = document.createElement('li');
+    row.className = item.ready ? 'is-ready' : 'is-review';
+    const label = document.createElement('strong');
+    label.textContent = item.label;
+    const detail = document.createElement('span');
+    detail.textContent = item.detail;
+    row.append(label, detail);
+    return row;
+  }));
 }
 
 function renderArticleCategorySelector() {
@@ -2577,7 +2655,7 @@ function buildCoverSelectionFromState() {
   return { mode: 'none', coverImage: '', coverImageType: null, coverImageName: null, coverImageSize: null, coverImageWidth: null, coverImageHeight: null };
 }
 
-async function loadPostForEditing(postId) {
+async function loadPostForEditing(postId, { duplicate = false } = {}) {
   if (!db) return;
   try {
     const snap = await getDoc(doc(db, 'posts', postId));
@@ -2588,10 +2666,10 @@ async function loadPostForEditing(postId) {
     }
 
     const post = snap.data();
-    originalPostSlug = typeof post.slug === 'string' ? post.slug : '';
-    originalPostStatus = post.status || 'draft';
+    originalPostSlug = duplicate ? '' : typeof post.slug === 'string' ? post.slug : '';
+    originalPostStatus = duplicate ? 'draft' : post.status || 'draft';
     originalPostCategories = getArticleCategories(post);
-    originalPublishedAt = post.publishedAt || null;
+    originalPublishedAt = duplicate ? null : post.publishedAt || null;
     originalCreatedAt = post.createdAt || null;
     existingCoverData = {
       coverImage: post.coverImage || '',
@@ -2602,8 +2680,10 @@ async function loadPostForEditing(postId) {
       coverImageHeight: post.coverImageHeight || null,
     };
 
-    document.getElementById('postTitle').value = post.title || '';
-    document.getElementById('postSlug').value = post.slug || '';
+    document.getElementById('postTitle').value = duplicate ? `${post.title || 'Untitled article'} (Copy)` : post.title || '';
+    document.getElementById('postSlug').value = duplicate
+      ? normalizeArticleSlug(`${post.slug || post.title || 'article'}-copy`)
+      : post.slug || '';
     document.getElementById('postExcerpt').value = post.excerpt || '';
     selectSavedArticleCategories(originalPostCategories);
     document.getElementById('postAnimeTitle').value = post.animeTitle || '';
@@ -2627,16 +2707,16 @@ async function loadPostForEditing(postId) {
     );
     if (existingAuthor) {
       authorSelect.value = existingAuthor.id;
-    } else if (originalAuthorName) {
+    } else if (originalAuthorName && !duplicate) {
       const legacyOption = new Option(`Existing attribution: ${originalAuthorName}`, 'legacy-existing');
       authorSelect.add(legacyOption);
       authorSelect.value = 'legacy-existing';
     } else {
       authorSelect.value = '';
     }
-    document.getElementById('postStatus').value = post.status || 'draft';
-    document.getElementById('postFeatured').checked = !!post.featured;
-    document.getElementById('postFeaturedOrder').value = post.featuredOrder ?? 1;
+    document.getElementById('postStatus').value = duplicate ? 'draft' : post.status || 'draft';
+    document.getElementById('postFeatured').checked = duplicate ? false : !!post.featured;
+    document.getElementById('postFeaturedOrder').value = duplicate ? 1 : post.featuredOrder ?? 1;
     document.getElementById('postSeoTitle').dispatchEvent(new Event('input', { bubbles: true }));
     document.getElementById('postSeoDescription').dispatchEvent(new Event('input', { bubbles: true }));
     document.getElementById('postFeatured').dispatchEvent(new Event('change', { bubbles: true }));
@@ -2681,6 +2761,7 @@ async function loadPostForEditing(postId) {
     restoreEditorAutosave();
     updateArticleStructure();
     updateCurrentEditorBlock();
+    updateSeoReadinessChecklist();
     if (!editorIsDirty) setEditorSaveStatus('Changes are saved when you publish.');
   } catch (err) {
     handleFirestoreError(err, 'get', `posts/${postId}`);

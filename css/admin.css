@@ -4818,3 +4818,428 @@ html[data-theme='light'] .action-btn-sm {
     transition-duration: .01ms !important;
   }
 }
+
+.dashboard-editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.admin-section-intro {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+.dashboard-article-list {
+  min-width: 0;
+}
+
+.dashboard-article-list .table-toolbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-article-list .table-toolbar span {
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+
+.dashboard-article-list-body {
+  padding: 6px 18px 14px;
+  color: var(--text-muted);
+  font-size: .84rem;
+}
+
+.dashboard-article-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dashboard-article-row:last-child {
+  border-bottom: 0;
+}
+
+.dashboard-article-row:hover strong {
+  color: var(--accent-crimson);
+}
+
+.dashboard-article-details {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.dashboard-article-details strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-article-details small {
+  color: var(--text-muted);
+}
+
+.editorial-calendar-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 22px;
+  margin-bottom: 18px;
+}
+
+.editorial-calendar-header h2 {
+  margin: 4px 0 8px;
+  color: var(--text-primary);
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+}
+
+.editorial-calendar-header p:last-child {
+  max-width: 720px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .84rem;
+  line-height: 1.55;
+}
+
+.editorial-calendar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editorial-calendar-controls > strong {
+  min-width: 150px;
+  text-align: center;
+  color: var(--text-primary);
+  font-size: .9rem;
+}
+
+.editorial-calendar-view-toggle {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.editorial-calendar-view-toggle .action-btn-sm {
+  border-color: transparent;
+}
+
+.editorial-calendar-view-toggle .action-btn-sm.active {
+  border-color: rgba(225, 29, 72, .35);
+  background: rgba(225, 29, 72, .12);
+  color: #fb7185;
+}
+
+.editorial-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.editorial-calendar-weekday {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+  color: var(--text-muted);
+  font-size: .72rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.editorial-calendar-day {
+  display: flex;
+  min-width: 0;
+  min-height: 125px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.editorial-calendar-day:nth-child(7n) {
+  border-right: 0;
+}
+
+.editorial-calendar-day.is-outside-month {
+  background: rgba(0, 0, 0, .12);
+}
+
+.editorial-calendar-day.is-outside-month .editorial-calendar-day-number {
+  opacity: .45;
+}
+
+.editorial-calendar-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--accent-crimson);
+}
+
+.editorial-calendar-day-number {
+  align-self: flex-start;
+  color: var(--text-secondary);
+  font-size: .76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-calendar-article {
+  display: block;
+  min-width: 0;
+  padding: 6px;
+  border-left: 2px solid #e11d48;
+  border-radius: 4px;
+  background: rgba(225, 29, 72, .1);
+  color: var(--text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.editorial-calendar-article.is-draft {
+  border-left-color: #d3a13f;
+  background: rgba(211, 161, 63, .1);
+}
+
+.editorial-calendar-article strong,
+.editorial-calendar-article small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editorial-calendar-article strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: .72rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.editorial-calendar-article small {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: .63rem;
+  white-space: nowrap;
+}
+
+.editorial-calendar-article:hover {
+  outline: 1px solid var(--accent-crimson);
+}
+
+.editorial-calendar-grid.is-week-view .editorial-calendar-day {
+  min-height: 300px;
+}
+
+.author-profile-cell {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 250px;
+}
+
+.author-profile-cell > img {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.author-profile-cell > div {
+  display: grid;
+  gap: 3px;
+}
+
+.author-profile-cell code,
+.author-profile-cell span,
+.author-profile-cell p {
+  color: var(--text-muted);
+  font-size: .72rem;
+}
+
+.author-profile-cell p {
+  max-width: 360px;
+  margin: 3px 0 0;
+  line-height: 1.45;
+}
+
+.seo-readiness-panel {
+  margin: 14px 0 18px;
+  padding: 13px 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.seo-readiness-panel > summary {
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.seo-readiness-panel > p {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: .74rem;
+}
+
+.seo-readiness-panel ul {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seo-readiness-panel li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: .74rem;
+}
+
+.seo-readiness-panel li strong {
+  color: var(--text-secondary);
+}
+
+.seo-readiness-panel li.is-ready strong::before {
+  content: "✓ ";
+  color: #34d399;
+}
+
+.seo-readiness-panel li.is-review strong::before {
+  content: "• ";
+  color: #fbbf24;
+}
+
+@media (max-width: 850px) {
+  .editorial-calendar-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .editorial-calendar-controls {
+    justify-content: flex-start;
+  }
+
+  .dashboard-editorial-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .posts-filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editorial-calendar-controls {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .editorial-calendar-controls > strong {
+    min-width: 110px;
+    flex: 1;
+    font-size: .78rem;
+  }
+
+  .editorial-calendar-controls > .action-btn-sm {
+    padding: 7px 8px;
+    font-size: .72rem;
+  }
+
+  .editorial-calendar-view-toggle {
+    margin-left: 0;
+  }
+
+  .editorial-calendar-weekday {
+    padding: 8px 2px;
+    font-size: .62rem;
+  }
+
+  .editorial-calendar-day {
+    min-height: 88px;
+    padding: 4px;
+  }
+
+  .editorial-calendar-grid.is-week-view .editorial-calendar-day {
+    min-height: 220px;
+  }
+
+  .editorial-calendar-article {
+    padding: 4px;
+  }
+
+  .editorial-calendar-article strong {
+    font-size: .64rem;
+  }
+
+  .editorial-calendar-article small {
+    font-size: .56rem;
+  }
+
+  .seo-readiness-panel li {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.posts-filter-bar {
+  grid-template-columns: repeat(6, minmax(120px, 1fr)) auto;
+}
+
+.table-actions {
+  flex-wrap: wrap;
+}
+
+.admin-selection-toolbar > div {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1150px) {
+  .posts-filter-bar {
+    grid-template-columns: repeat(3, minmax(140px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .posts-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .posts-filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

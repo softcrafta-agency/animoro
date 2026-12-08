@@ -12,7 +12,7 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { db, isConfigured, handleFirestoreError } from './firebase-init.js';
-import { escapeHtml } from './html-utils.js';
+import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { isValidAuthorSlug, normalizeAuthorSlug } from './author-data.js';
 
 const AUTHORS_COLLECTION = 'authors';
@@ -173,8 +173,60 @@ export function setupAuthorManager() {
   const slugInput = formFields.slug;
   let manuallyEditedSlug = false;
   let authors = [];
+  let relatedPosts = [];
+  let relatedPostsLoaded = false;
+  let relatedPostsError = false;
   const defaultAuthorSelect = document.getElementById('defaultAuthorSelect');
   const defaultAuthorFeedback = document.getElementById('defaultAuthorFeedback');
+
+  function getAuthorPosts(author) {
+    return relatedPosts.filter(post => {
+      if (typeof post.authorId === 'string' && post.authorId) return post.authorId === author.id;
+      if (typeof post.authorSlug === 'string' && post.authorSlug) return post.authorSlug === author.slug;
+      const authorName = typeof post.authorName === 'string'
+        ? post.authorName
+        : typeof post.author === 'string' ? post.author : post.author?.name;
+      return typeof authorName === 'string' && authorName.trim().toLocaleLowerCase() === author.name.toLocaleLowerCase();
+    });
+  }
+
+  function renderAuthors() {
+    table.innerHTML = authors.map(author => {
+      const posts = getAuthorPosts(author);
+      const published = posts.filter(post => post.status === 'published').length;
+      const drafts = posts.filter(post => post.status === 'draft').length;
+      const hasCompleteViewData = posts.length === 0 ||
+        posts.every(post => typeof post.views === 'number' && Number.isFinite(post.views));
+      const views = posts.length
+        ? hasCompleteViewData ? posts.reduce((total, post) => total + post.views, 0).toLocaleString() : '—'
+        : '0';
+      return `
+        <tr>
+          <td>
+            <div class="author-profile-cell">
+              <img src="${escapeHtml(getSafeImageUrl(author.profileImage, '/favicon-small.png'))}" alt="" width="44" height="44" loading="lazy" />
+              <div>
+                <strong>${escapeHtml(author.name)}</strong>
+                <code>${escapeHtml(author.slug)}</code>
+                <span>${escapeHtml(author.role || 'Contributor')}</span>
+                <p>${escapeHtml(author.bio || 'No biography added.')}</p>
+              </div>
+            </div>
+          </td>
+          <td>${relatedPostsLoaded && !relatedPostsError ? posts.length : '—'}</td>
+          <td>${relatedPostsLoaded && !relatedPostsError ? published : '—'}</td>
+          <td>${relatedPostsLoaded && !relatedPostsError ? drafts : '—'}</td>
+          <td>${relatedPostsLoaded && !relatedPostsError ? views : '—'}</td>
+          <td>
+            <div class="table-actions">
+              <button class="action-btn-sm" type="button" data-view-author="${escapeHtml(author.id)}" ${relatedPostsLoaded && !relatedPostsError && posts.length ? '' : 'disabled'}>View articles</button>
+              <button class="action-btn-sm" type="button" data-edit-author="${escapeHtml(author.id)}">Edit</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="6">No authors have been added.</td></tr>';
+  }
 
   async function refresh() {
     try {
@@ -185,16 +237,10 @@ export function setupAuthorManager() {
         authors.forEach(author => defaultAuthorSelect.add(new Option(author.name, author.id)));
         defaultAuthorSelect.value = currentDefault;
       }
-      table.innerHTML = authors.map(author => `
-        <tr>
-          <td>${escapeHtml(author.name)}</td>
-          <td><code>${escapeHtml(author.slug)}</code></td>
-          <td>${escapeHtml(author.role || '—')}</td>
-          <td><button class="action-btn-sm" type="button" data-edit-author="${escapeHtml(author.id)}">Edit</button></td>
-        </tr>
-      `).join('') || '<tr><td colspan="4">No authors have been added.</td></tr>';
+      renderAuthors();
     } catch (error) {
       handleFirestoreError(error, 'list', AUTHORS_COLLECTION);
+      table.innerHTML = '<tr><td colspan="6">Author records could not be loaded.</td></tr>';
       setAuthorFeedback(feedback, error.message || 'Could not load authors.', true);
     }
   }
@@ -207,6 +253,15 @@ export function setupAuthorManager() {
   slugInput.addEventListener('input', () => { manuallyEditedSlug = true; });
 
   table.addEventListener('click', event => {
+    const viewButton = event.target.closest('[data-view-author]');
+    if (viewButton) {
+      const author = authors.find(item => item.id === viewButton.dataset.viewAuthor);
+      if (!author) return;
+      document.querySelector('.admin-nav-item[data-tab="posts"]')?.click();
+      window.dispatchEvent(new CustomEvent('animoro:filter-author-articles', { detail: author }));
+      return;
+    }
+
     const button = event.target.closest('[data-edit-author]');
     if (!button) return;
     const author = authors.find(item => item.id === button.dataset.editAuthor);
@@ -258,6 +313,12 @@ export function setupAuthorManager() {
   });
 
   document.getElementById('refreshAuthorsButton')?.addEventListener('click', refresh);
+  window.addEventListener('animoro:admin-posts-loaded', event => {
+    relatedPosts = Array.isArray(event.detail?.posts) ? event.detail.posts : [];
+    relatedPostsLoaded = true;
+    relatedPostsError = Boolean(event.detail?.error);
+    renderAuthors();
+  });
   document.getElementById('saveDefaultAuthorButton')?.addEventListener('click', async () => {
     const author = authors.find(item => item.id === defaultAuthorSelect?.value);
     if (author && !window.confirm(`Set ${author.name} as the default and assign them to existing articles without an author?`)) {

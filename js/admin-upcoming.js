@@ -727,6 +727,9 @@ async function loadUpcomingEntries() {
   if (!tbody) return;
   if (!isConfigured || !db) {
     renderUpcomingRows([], 'Firebase not configured.');
+    window.dispatchEvent(new CustomEvent('animoro:upcoming-anime-loaded', {
+      detail: { entries: [], error: 'Firebase not configured.' },
+    }));
     return;
   }
 
@@ -734,10 +737,16 @@ async function loadUpcomingEntries() {
     const snapshot = await getDocs(query(collection(db, 'upcomingAnime')));
     upcomingEntries = snapshot.docs.map(document => ({ id: document.id, ...document.data() }));
     renderUpcomingRows(upcomingEntries);
+    window.dispatchEvent(new CustomEvent('animoro:upcoming-anime-loaded', {
+      detail: { entries: upcomingEntries },
+    }));
   } catch (error) {
     handleFirestoreError(error, 'list', 'upcomingAnime');
     upcomingEntries = [];
     renderUpcomingRows([], 'Unable to load upcoming anime.');
+    window.dispatchEvent(new CustomEvent('animoro:upcoming-anime-loaded', {
+      detail: { entries: [], error: error.message || 'Unable to load upcoming anime.' },
+    }));
   }
 }
 

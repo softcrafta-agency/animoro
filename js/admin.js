@@ -22,6 +22,7 @@ import { setupVisitorAnalytics } from './admin-visitor-analytics.js';
 import { setupAdminArticlePerformance } from './admin-article-performance.js';
 import { setupAdminSeoCopilot } from './admin-seo-copilot.js';
 import { setupAuthorManager } from './admin-authors.js';
+import { setupEditorialCalendar, setEditorialCalendarArticles } from './admin-editorial-calendar.js';
 
 let currentAdmin = null;
 
@@ -33,10 +34,14 @@ async function initAdminDashboard() {
     setupAdminArticlePerformance();
     void setupAdminSeoCopilot();
     setupTabs();
+    setupEditorialCalendar();
     setupMobileAdminNavigation();
     setupPostsTableControls();
     setupCategoryManager();
     setupAnimeManager();
+    window.addEventListener('animoro:upcoming-anime-loaded', event => {
+      renderDashboardUpcomingAnime(event.detail?.entries, event.detail?.error || '');
+    });
     setupUpcomingManager();
     setupAuthorManager();
     setupFirebaseSettings();
@@ -68,9 +73,14 @@ function setupTabs() {
     if (!item.hasAttribute('aria-label')) item.setAttribute('aria-label', label);
   });
 
-  function activateTab(tabId) {
+  function activateTab(tabId, selectedNavItem = null) {
+    const activeNavItem = selectedNavItem || [...navItems].find(item =>
+      item.getAttribute('data-tab') === tabId &&
+      !item.dataset.focusTarget &&
+      item.dataset.openAnimeLists !== 'true'
+    );
     navItems.forEach(item => {
-      const active = item.getAttribute('data-tab') === tabId;
+      const active = item === activeNavItem;
       item.classList.toggle('active', active);
       item.setAttribute('aria-pressed', String(active));
     });
@@ -81,19 +91,24 @@ function setupTabs() {
 
     if (pageTitle) {
       const titles = {
-        overview: 'Dashboard Overview',
+        overview: 'Dashboard',
+        'editorial-calendar': 'Editorial Calendar',
         analytics: 'Visitor Analytics',
-        'seo-copilot': 'Smart SEO Copilot',
+        'seo-copilot': 'SEO Copilot',
         posts: 'Articles Management',
         authors: 'Authors Management',
-        anime: 'Anime List',
+        anime: 'Anime Database',
         upcoming: 'Upcoming Anime',
-        categories: 'Categories Manager',
-        slider: 'Featured Slider Manager',
+        categories: 'Categories & Tags',
+        slider: 'Homepage & Featured Content',
         contacts: 'Contact Inquiries',
         settings: 'System Settings'
       };
-      pageTitle.textContent = titles[tabId] || 'Dashboard';
+      pageTitle.textContent = selectedNavItem?.dataset.focusTarget
+        ? 'Search Console'
+        : selectedNavItem?.dataset.openAnimeLists === 'true'
+          ? 'Anime Lists'
+          : titles[tabId] || 'Dashboard';
     }
 
     window.location.hash = tabId;
@@ -110,7 +125,16 @@ function setupTabs() {
     item.setAttribute('tabindex', '0');
     item.addEventListener('click', () => {
       const tab = item.getAttribute('data-tab');
-      activateTab(tab);
+      activateTab(tab, item);
+      if (item.dataset.focusTarget) {
+        requestAnimationFrame(() => document.getElementById(item.dataset.focusTarget)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        }));
+      }
+      if (item.dataset.openAnimeLists === 'true') {
+        requestAnimationFrame(() => document.getElementById('animeManageListsButton')?.click());
+      }
       closeMobileAdminNavigation();
     });
     item.addEventListener('keydown', event => {
@@ -173,19 +197,31 @@ function closeMobileAdminNavigation() {
 }
 
 async function refreshDashboardData() {
-  const postsRequest = loadAdminPosts((stats, posts) => {
+  const postsRequest = loadAdminPosts((stats, posts, dataState = {}) => {
+    const loadedPosts = Array.isArray(posts) ? posts : [];
+    window.dispatchEvent(new CustomEvent('animoro:admin-posts-loaded', {
+      detail: { posts: loadedPosts, error: dataState.error || '' },
+    }));
+    setEditorialCalendarArticles(loadedPosts, dataState.error || '');
+    renderDashboardArticleLists(loadedPosts, dataState.error || '');
+
     // Update KPI Cards with real Firestore data
-    setKpiValue('kpiTotalPosts', stats.total);
-    setKpiValue('kpiTotalViews', formatViews(stats.totalViews));
-    setKpiValue('kpiPublished', stats.published);
-    setKpiValue('kpiDrafts', stats.draft);
-    setKpiValue('kpiFeatured', stats.featured);
+    setKpiValue('kpiTotalPosts', dataState.error ? '—' : stats.total);
+    setKpiValue('kpiTotalViews', dataState.error ? '—' : formatViews(stats.totalViews));
+    setKpiValue('kpiPublished', dataState.error ? '—' : stats.published);
+    setKpiValue('kpiDrafts', dataState.error ? '—' : stats.draft);
+    setKpiValue('kpiFeatured', dataState.error ? '—' : stats.featured);
 
     // Render Analytics Chart
-    renderPerformanceChart('analyticsChartContainer', posts.filter(p => p.status === 'published'));
+    if (dataState.error) {
+      const chart = document.getElementById('analyticsChartContainer');
+      if (chart) chart.textContent = 'Article view data could not be loaded.';
+    } else {
+      renderPerformanceChart('analyticsChartContainer', loadedPosts.filter(p => p.status === 'published'));
+    }
 
     // Render Top Performing Articles Table
-    renderTopPerformingTable(posts);
+    renderTopPerformingTable(loadedPosts, dataState.error || '');
   });
 
   void loadCategories();
@@ -193,14 +229,110 @@ async function refreshDashboardData() {
   await postsRequest;
 }
 
+function getTimestampMillis(value) {
+  const date = value?.toDate instanceof Function
+    ? value.toDate()
+    : value ? new Date(value) : null;
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
+}
+
+function renderDashboardArticleLists(posts, error = '') {
+  const lists = [
+    { id: 'dashboardRecentArticles', timestamp: post => post.createdAt || post.publishedAt },
+    { id: 'dashboardUpdatedArticles', timestamp: post => post.updatedAt || post.createdAt || post.publishedAt },
+  ];
+
+  lists.forEach(({ id, timestamp }) => {
+    const container = document.getElementById(id);
+    if (!container) return;
+    const records = [...posts]
+      .sort((left, right) => getTimestampMillis(timestamp(right)) - getTimestampMillis(timestamp(left)))
+      .slice(0, 5);
+    container.replaceChildren();
+    if (error) {
+      container.textContent = 'Article records could not be loaded.';
+      return;
+    }
+    if (!records.length) {
+      container.textContent = 'No articles are available yet.';
+      return;
+    }
+
+    records.forEach(post => {
+      const link = document.createElement('a');
+      link.className = 'dashboard-article-row';
+      link.href = `admin-post-editor.html?id=${encodeURIComponent(post.id)}`;
+      const details = document.createElement('span');
+      details.className = 'dashboard-article-details';
+      const title = document.createElement('strong');
+      title.textContent = post.title || 'Untitled article';
+      const meta = document.createElement('small');
+      meta.textContent = `${post.authorName || 'Unknown author'} · ${formatDate(timestamp(post))}`;
+      const status = document.createElement('span');
+      status.className = `status-pill ${post.status === 'published' ? 'published' : 'draft'}`;
+      status.textContent = post.status === 'published' ? 'Published' : 'Draft';
+      details.append(title, meta);
+      link.append(details, status);
+      container.appendChild(link);
+    });
+  });
+}
+
+function renderDashboardUpcomingAnime(entries, error = '') {
+  const container = document.getElementById('dashboardUpcomingAnime');
+  if (!container) return;
+  container.replaceChildren();
+  if (error) {
+    container.textContent = 'Upcoming anime records could not be loaded.';
+    return;
+  }
+  const records = Array.isArray(entries)
+    ? [...entries]
+      .sort((left, right) => getTimestampMillis(right.updatedAt || right.createdAt) -
+        getTimestampMillis(left.updatedAt || left.createdAt))
+      .slice(0, 5)
+    : [];
+  if (!records.length) {
+    container.textContent = 'No upcoming anime records are available yet.';
+    return;
+  }
+
+  records.forEach(record => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dashboard-article-row';
+    const details = document.createElement('span');
+    details.className = 'dashboard-article-details';
+    const title = document.createElement('strong');
+    title.textContent = record.title || 'Untitled anime';
+    const meta = document.createElement('small');
+    const release = [record.season, record.releaseYear].filter(Boolean).join(' ');
+    meta.textContent = [record.releaseStatus || 'Release status not set', release].filter(Boolean).join(' · ');
+    details.append(title, meta);
+    const status = document.createElement('span');
+    status.className = `status-pill ${record.status === 'published' ? 'published' : 'draft'}`;
+    status.textContent = record.status === 'published' ? 'Published' : 'Draft';
+    button.append(details, status);
+    button.addEventListener('click', () => {
+      document.querySelector('.admin-nav-item[data-tab="upcoming"]')?.click();
+    });
+    container.appendChild(button);
+  });
+}
+
 function setKpiValue(id, val) {
   const el = document.getElementById(id);
   if (el) el.textContent = val !== undefined ? val : '0';
 }
 
-function renderTopPerformingTable(posts) {
+function renderTopPerformingTable(posts, error = '') {
   const tbody = document.getElementById('topPerformingTableBody');
   if (!tbody) return;
+
+  if (error) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 28px; color: var(--accent-crimson);">Article performance data could not be loaded.</td></tr>';
+    return;
+  }
 
   const published = posts
     .filter(p => p.status === 'published')

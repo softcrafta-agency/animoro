@@ -30,10 +30,22 @@
       <span class="admin-nav-label">Workspace</span>
       <div class="admin-nav-item active" data-tab="overview">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-        Overview
+        Dashboard
+      </div>
+      <div class="admin-nav-item" data-tab="posts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+        Articles
+      </div>
+      <div class="admin-nav-item" data-tab="authors">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
+        Authors
+      </div>
+      <div class="admin-nav-item" data-tab="editorial-calendar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18"></path></svg>
+        Editorial Calendar
       </div>
 
-      <span class="admin-nav-label">Insights</span>
+      <span class="admin-nav-label">Growth</span>
       <div class="admin-nav-item" data-tab="analytics">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
         Visitor Analytics
@@ -41,48 +53,37 @@
 
       <div class="admin-nav-item" data-tab="seo-copilot">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"></path><path d="m5.64 5.64 2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12"></path><circle cx="12" cy="12" r="4"></circle></svg>
-        Smart SEO Copilot
+        SEO Copilot
+      </div>
+      <div class="admin-nav-item" data-tab="seo-copilot" data-focus-target="seoCopilotDashboardGscStatus">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4M8 11h6M11 8v6"></path></svg>
+        Search Console
+      </div>
+      <div class="admin-nav-item" data-tab="slider">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        Homepage &amp; Featured Content
       </div>
 
-      <span class="admin-nav-label">Publishing</span>
-      <div class="admin-nav-item" data-tab="posts">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-        Articles
-      </div>
-
-      <div class="admin-nav-item" data-tab="authors">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
-        Authors
-      </div>
-
-      <span class="admin-nav-label">Catalogue</span>
+      <span class="admin-nav-label">Anime Management</span>
       <div class="admin-nav-item" data-tab="anime">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
-        Anime List
+        Anime Database
       </div>
 
       <div class="admin-nav-item" data-tab="upcoming">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M12 2v20M2 12h20"></path></svg>
         Upcoming Anime
       </div>
-
-      <span class="admin-nav-label">Library</span>
-      <a href="admin-post-editor.html" class="admin-nav-item" style="text-decoration: none;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        Add New Article
-      </a>
-
+      <div class="admin-nav-item" data-tab="anime" data-open-anime-lists="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"></path></svg>
+        Anime Lists
+      </div>
       <div class="admin-nav-item" data-tab="categories">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-        Categories
+        Categories &amp; Tags
       </div>
 
-      <div class="admin-nav-item" data-tab="slider">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-        Hero Slider
-      </div>
-
-      <span class="admin-nav-label">System</span>
+      <span class="admin-nav-label">Management</span>
       <div class="admin-nav-item" data-tab="contacts">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
         Inquiries
@@ -243,6 +244,41 @@
             </table>
           </div>
         </div>
+        <div class="dashboard-editorial-grid">
+          <section class="data-table-container dashboard-article-list">
+            <div class="table-toolbar"><h3>Recent Articles</h3><span>Newest records</span></div>
+            <div id="dashboardRecentArticles" class="dashboard-article-list-body" role="status" aria-live="polite">Loading articles…</div>
+          </section>
+          <section class="data-table-container dashboard-article-list">
+            <div class="table-toolbar"><h3>Recently Updated</h3><span>Latest edits</span></div>
+            <div id="dashboardUpdatedArticles" class="dashboard-article-list-body" role="status" aria-live="polite">Loading articles…</div>
+          </section>
+          <section class="data-table-container dashboard-article-list">
+            <div class="table-toolbar"><h3>Upcoming Anime Updates</h3><span>Recently changed records</span></div>
+            <div id="dashboardUpcomingAnime" class="dashboard-article-list-body" role="status" aria-live="polite">Loading upcoming anime…</div>
+          </section>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-editorial-calendar" style="display: none;">
+        <div class="editorial-calendar-header">
+          <div>
+            <p class="article-performance-eyebrow">Editorial workspace</p>
+            <h2>Editorial Calendar</h2>
+            <p>Published articles use their publication date; drafts use their creation date. Scheduled publishing is not configured.</p>
+          </div>
+          <div class="editorial-calendar-controls">
+            <button type="button" class="action-btn-sm" id="editorialCalendarPrevious" aria-label="Previous period">Previous</button>
+            <strong id="editorialCalendarHeading" aria-live="polite"></strong>
+            <button type="button" class="action-btn-sm" id="editorialCalendarNext" aria-label="Next period">Next</button>
+            <div class="editorial-calendar-view-toggle" role="group" aria-label="Calendar view">
+              <button type="button" class="action-btn-sm active" data-calendar-view="month" aria-pressed="true">Month</button>
+              <button type="button" class="action-btn-sm" data-calendar-view="week" aria-pressed="false">Week</button>
+            </div>
+          </div>
+        </div>
+        <p id="editorialCalendarStatus" class="analytics-dashboard-status" role="status" aria-live="polite">Loading article dates…</p>
+        <div id="editorialCalendarGrid" class="editorial-calendar-grid" role="grid" aria-label="Article dates"></div>
       </section>
 
       <section class="admin-tab-pane" id="tab-analytics" style="display: none;">
@@ -525,6 +561,10 @@
           </div>
           <div class="posts-filter-bar" aria-label="Article filters">
             <div class="field posts-filter-field">
+              <label for="postsStatusFilter">Status</label>
+              <select id="postsStatusFilter" class="form-select"><option value="all">All Statuses</option><option value="published">Published</option><option value="draft">Draft</option></select>
+            </div>
+            <div class="field posts-filter-field">
               <label for="postsAuthorFilter">Author</label>
               <select id="postsAuthorFilter" class="form-select"><option value="all">All Authors</option></select>
             </div>
@@ -540,6 +580,16 @@
               <label for="postsDateTo">To</label>
               <input type="date" id="postsDateTo" class="form-input" />
             </div>
+            <div class="field posts-filter-field">
+              <label for="postsSort">Sort by</label>
+              <select id="postsSort" class="form-select">
+                <option value="updated-desc">Recently updated</option>
+                <option value="date-desc">Newest first</option>
+                <option value="date-asc">Oldest first</option>
+                <option value="title-asc">Title A–Z</option>
+                <option value="views-desc">Most viewed</option>
+              </select>
+            </div>
             <button type="button" id="postsClearFilters" class="action-btn-sm" hidden>Clear Filters</button>
           </div>
           <div class="posts-search-summary">
@@ -550,6 +600,8 @@
             <span id="postsSelectedCount" aria-live="polite">0 selected</span>
             <span class="admin-selection-hint">Select all applies to the current page only.</span>
             <div>
+              <button type="button" id="postsBulkPublishButton" class="action-btn-sm" disabled>Publish Selected</button>
+              <button type="button" id="postsBulkUnpublishButton" class="action-btn-sm" disabled>Unpublish Selected</button>
               <button type="button" id="postsBulkEditButton" class="action-btn-sm" disabled>Bulk Edit</button>
               <button type="button" id="postsBulkDeleteButton" class="action-btn-sm delete" disabled>Bulk Delete</button>
             </div>
@@ -734,6 +786,7 @@
            TAB 3: CATEGORIES MANAGER
            ============================================================ -->
       <section class="admin-tab-pane" id="tab-categories" style="display: none;">
+        <p class="admin-section-intro">Manage registered categories here. Article tags remain editable on each article in the editor.</p>
         <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 32px;">
           <!-- Add Category Form -->
           <div class="editor-card">
@@ -830,8 +883,8 @@
             </div>
             <div class="table-responsive">
               <table class="admin-table">
-                <thead><tr><th>Name</th><th>Slug</th><th>Role</th><th>Manage</th></tr></thead>
-                <tbody id="authorsTableBody"><tr><td colspan="4">Loading authors…</td></tr></tbody>
+                <thead><tr><th>Author Profile</th><th>Articles</th><th>Published</th><th>Drafts</th><th>Reader Views</th><th>Manage</th></tr></thead>
+                <tbody id="authorsTableBody"><tr><td colspan="6">Loading authors…</td></tr></tbody>
               </table>
             </div>
           </div>
