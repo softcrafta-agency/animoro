@@ -14,8 +14,12 @@ const BLOG_PAGINATION_MARKER = '<!-- BLOG_PAGINATION -->';
 const HOME_TEMPLATE_PATH = resolve(process.cwd(), 'dist', 'index.html');
 const HOME_ARTICLES_MARKER = '<!-- HOME_ARTICLES -->';
 const HOME_NEWS_MARKER = '<!-- HOME_NEWS -->';
+const NEWS_TEMPLATE_PATH = resolve(process.cwd(), 'dist', 'news.html');
+const NEWS_LEAD_MARKER = '<!-- NEWS_LEAD -->';
+const NEWS_LATEST_MARKER = '<!-- NEWS_LATEST -->';
 const loadBlogsTemplate = () => readFile(BLOGS_TEMPLATE_PATH, 'utf8');
 const loadDefaultHomepageTemplate = () => readFile(HOME_TEMPLATE_PATH, 'utf8');
+const loadDefaultNewsTemplate = () => readFile(NEWS_TEMPLATE_PATH, 'utf8');
 const PAGE_SIZE = 9;
 const MAX_ARCHIVE_PAGE = 100;
 const CACHE_CONTROL = 'public, max-age=0, s-maxage=60, must-revalidate';
@@ -170,6 +174,12 @@ function isHomepageRequest(request) {
     : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('home') === '1';
 }
 
+function isNewsRequest(request) {
+  return typeof request.query?.news === 'string'
+    ? request.query.news === '1'
+    : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('news') === '1';
+}
+
 function toPostDocumentDate(post) {
   if (post.publishedAt?.toDate) return post.publishedAt.toDate();
   const date = new Date(post.publishedAt || post.createdAt || 0);
@@ -210,6 +220,7 @@ export function createBlogsHandler({
   getServices = getAdminServices,
   loadTemplate = loadBlogsTemplate,
   loadHomepageTemplate = loadDefaultHomepageTemplate,
+  loadNewsTemplate = loadDefaultNewsTemplate,
   logger = console,
 } = {}) {
   return async function blogsHandler(request, response) {
@@ -220,6 +231,43 @@ export function createBlogsHandler({
 
     let stage = 'initialize_firebase';
     try {
+      if (isNewsRequest(request)) {
+        stage = 'query_news_articles';
+        const { firestore } = getServices();
+        let posts;
+        try {
+          posts = await loadHomepagePosts(firestore);
+        } catch (error) {
+          const snapshot = await firestore.collection('posts')
+            .where('status', '==', 'published')
+            .limit(100)
+            .get();
+          posts = snapshot.docs
+            .map(document => ({ id: document.id, ...document.data() }))
+            .filter(post => post.status === 'published' && isValidArticleSlug(post.slug))
+            .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
+        }
+        stage = 'load_news_template';
+        const template = await loadNewsTemplate();
+        if (!template.includes(NEWS_LEAD_MARKER) || !template.includes(NEWS_LATEST_MARKER)) {
+          throw new TypeError('News template is missing server-render markers.');
+        }
+        const news = posts.filter(post => getArticleCategories(post).includes('Anime News'));
+        const leadPool = news.length >= 3 ? news : posts;
+        const usedIds = new Set(leadPool.slice(0, 5).map(post => post.id));
+        const latestPool = (news.length ? news : posts)
+          .filter(post => !usedIds.has(post.id))
+          .slice(0, 9);
+        const html = template
+          .replace(NEWS_LEAD_MARKER, renderHomepageNews(leadPool.slice(0, 5)))
+          .replace(NEWS_LATEST_MARKER, renderArticleList(latestPool));
+        return sendHtml(
+          response,
+          200,
+          request.method === 'HEAD' ? '' : html,
+          CACHE_CONTROL
+        );
+      }
       if (isHomepageRequest(request)) {
         stage = 'query_homepage_articles';
         const { firestore } = getServices();

@@ -69,7 +69,7 @@ test('Anime List build entry, canonical metadata, internal links, and sitemap us
   assert.match(animeClient, /setJsonLd\('animeListJsonLd', createAnimeListStructuredData\(items\)\)/);
   assert.match(animeClient, /\$\('animeCatalogue'\)\.hidden = true/);
   assert.match(animeClient, /\$\('animeListJsonLd'\)\?\.remove\(\)/);
-  assert.match(robots, /^Allow: \/api\/tenrai$/m);
+  assert.doesNotMatch(robots, /^Allow: \/api\/tenrai$/m);
   assert.match(robots, /^Disallow: \/api\/$/m);
 });
 

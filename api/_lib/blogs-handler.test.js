@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createBlogsHandler } from '../blogs.js';
 
 const template = await readFile(new URL('../../blogs.html', import.meta.url), 'utf8');
+const newsTemplate = await readFile(new URL('../../news.html', import.meta.url), 'utf8');
 
 function createResponse() {
   return {
@@ -89,6 +90,39 @@ test('renders published article cards in the canonical listing HTML', async () =
   assert.match(response.body, /&lt;script&gt;alert\(1\)&lt;\/script&gt;Useful excerpt\./);
   assert.doesNotMatch(response.body, /Draft Story|Missing Slug|BLOG_ARTICLES/);
   assert.doesNotMatch(response.body, /BLOG_PAGINATION/);
+});
+
+test('renders published news cards in the initial news HTML', async () => {
+  const handler = createBlogsHandler({
+    getServices: () => createServices([
+      {
+        id: 'news-story',
+        title: 'News Story',
+        slug: 'news-story',
+        status: 'published',
+        category: 'Anime News',
+        publishedAt: new Date('2026-12-08T12:00:00Z'),
+      },
+      {
+        id: 'guide-story',
+        title: 'Guide Story',
+        slug: 'guide-story',
+        status: 'published',
+        category: 'Guides',
+        publishedAt: new Date('2026-12-07T12:00:00Z'),
+      },
+    ]),
+    loadNewsTemplate: async () => newsTemplate,
+    logger: { error() { assert.fail('A valid news request must not be logged as an error.'); } },
+  });
+  const response = createResponse();
+
+  await handler({ method: 'GET', query: { news: '1' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /href="\/blog\/news-story"/);
+  assert.match(response.body, /News Story/);
+  assert.doesNotMatch(response.body, /NEWS_LEAD|NEWS_LATEST/);
 });
 
 test('renders crawlable pagination links with distinct page canonicals', async () => {

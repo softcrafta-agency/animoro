@@ -28,6 +28,20 @@ function getRequestId(request) {
     : undefined;
 }
 
+function isPublicPublishedPost(post) {
+  return post?.status === 'published' &&
+    post.deleted !== true &&
+    post.isDeleted !== true &&
+    post.isPrivate !== true &&
+    post.private !== true &&
+    post.isPublic !== false &&
+    post.public !== false &&
+    post.deletedAt == null &&
+    post.visibility !== 'draft' &&
+    post.visibility !== 'private' &&
+    post.visibility !== 'deleted';
+}
+
 function logArticleFailure(logger, error, stage, requestId) {
   logger.error('Article request failed.', JSON.stringify({
     stage,
@@ -246,7 +260,7 @@ export function createArticleHandler({
         throw new TypeError('Firestore returned an invalid article query result.');
       }
       const articleDocument = snapshot.docs.find(document =>
-        document?.data()?.status === 'published' &&
+        isPublicPublishedPost(document?.data()) &&
         document.data().slug === slug
       );
       if (!articleDocument) {

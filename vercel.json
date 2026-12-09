@@ -86,7 +86,7 @@
     },
     {
       "source": "/news",
-      "destination": "/news.html"
+      "destination": "/api/blogs?news=1"
     },
     {
       "source": "/terms",
