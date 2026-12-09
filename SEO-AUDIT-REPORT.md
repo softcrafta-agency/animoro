@@ -169,3 +169,55 @@ Scores are estimated architectural/source-audit scores, not Lighthouse or field 
 - Image SEO: **8/10** — alt/dimension/lazy/eager behavior exists; live external dataset audit remains.
 - Performance: **7/10** — verified build but no field or lab CWV measurements.
 - Indexing readiness: **9/10** — published filtering, SSR article/archive/news and sitemap foundations are strong.
+
+## 12. Internal Links and Article Schema implementation
+
+### Internal Links
+
+- Added `Internal Links` and `Article Schema` collapsible sections to the article editor.
+- Added published-article search across title, anime name, category, author and keywords.
+- Added related-article suggestions ranked by anime, category, title terms and tags.
+- Added manual article selection, removal and custom anchor text.
+- Added cursor-position insertion using existing rich-text selection.
+- Added duplicate internal-link prevention and publish-time broken `/blog/:slug` validation.
+- Added an internal link count to the editor.
+- Stored selected links in the optional `posts.internalLinks` array.
+- Server article rendering merges manually selected links into the existing Related Articles section and only includes published slugs.
+
+### Article Schema
+
+- Added dedicated schema fields for type, headline, description, image, author, publisher, logo, dates, section, keywords, main entity and canonical URL.
+- Supported `NewsArticle`, `Article`, and `BlogPosting`.
+- Schema fields auto-populate from title, excerpt, cover, author, categories and tags.
+- The initial article HTML now reads optional `posts.articleSchema` fields and emits one Article JSON-LD script plus a separate BreadcrumbList script.
+- `dateModified` is refreshed as an ISO string on article saves and updates.
+- Existing `publishedAt` remains the publication source when no manual date is supplied.
+- Canonical schema data is forced to the article route canonical URL.
+- Published articles are blocked for invalid or mismatched schema fields; drafts receive warnings.
+- Author schema is kept consistent with the visible article author.
+
+### Database changes
+
+No collection or document structure was replaced. Optional fields are now used:
+
+- `posts/{id}.internalLinks`: array of `{slug,title,anchorText,path}` objects.
+- `posts/{id}.articleSchema`: normalized Article/NewsArticle/BlogPosting fields.
+
+Existing `posts` fields such as `title`, `slug`, `excerpt`, `content`, `coverImage`, `authorName`, `publishedAt`, `updatedAt`, `categories`, `tags`, `keywords`, and `status` remain the source of defaults.
+
+### Testing additions
+
+- Added internal-link normalization, search and suggestion ranking tests.
+- Added Article schema normalization and validation tests.
+- Added SSR test coverage for `NewsArticle` JSON-LD and duplicate Article script prevention.
+- Full suite: **325 passed, 0 failed**.
+- Production build: **passed**.
+
+### Deployment steps
+
+1. Deploy the Vercel build.
+2. Open `admin-post-editor.html` and create or edit a test article.
+3. Publish a test article only after checking schema warnings and internal-link validation.
+4. Inspect the live article HTML and confirm one canonical link and one Article JSON-LD script.
+5. Validate the JSON-LD in Google's Rich Results Test or Schema Markup Validator.
+6. Verify updates change `dateModified` without changing `publishedAt`.

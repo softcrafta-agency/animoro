@@ -29,12 +29,23 @@ import {
   isValidFeaturedOrder,
   isValidSearchIntent,
   normalizeArticleCategories,
+  normalizeArticleKeywords,
   normalizeArticleTags,
 } from './article-editor-fields.js';
 import { getArticleSeo } from './article-seo.js';
 import { setupEditorSeoCopilot } from './article-editor-seo-copilot.js';
 import { linkDraftRecommendations } from './seo-copilot-client.js';
 import { getAuthors, getDefaultAuthorId } from './admin-authors.js';
+import {
+  normalizeInternalLinks,
+  searchInternalLinkCandidates,
+  scoreRelatedArticle,
+} from './internal-links.js';
+import {
+  ARTICLE_SCHEMA_TYPES,
+  normalizeArticleSchema,
+  validateArticleSchema,
+} from './article-schema.js';
 
 let currentAdminUser = null;
 let editingPostId = null;
@@ -82,6 +93,9 @@ let registeredArticleCategories = [];
 let selectedArticleCategories = [];
 let categoryLoadError = false;
 const THEME_STORAGE_KEY = 'animoro-theme';
+let publishedArticleCandidates = [];
+let selectedInternalLinks = [];
+let activeInternalLinkSlug = '';
 
 function getPreferredTheme() {
   try {
@@ -1061,7 +1075,9 @@ export async function initAdminEditor() {
     }
     updateSeoReadinessChecklist();
     updateEditorStatistics();
-    setupEditorSeoCopilot();
+    setupEditorSeoCopilot({
+      insertSection: html => insertEditorHtml(html, { block: true }),
+    });
   });
 }
 
@@ -1173,6 +1189,8 @@ function setupFormControls() {
   }
 
   setupPublishingDetails();
+  setupInternalLinks();
+  setupArticleSchema();
   setupRichEditor();
 
   setupArticleImageModal();
@@ -1433,6 +1451,317 @@ function renderTagChips() {
     badge.append(label, removeButton);
     container.insertBefore(badge, tagInput);
   });
+}
+
+function getCurrentArticleDraft() {
+  const title = document.getElementById('postTitle')?.value.trim() || '';
+  const excerpt = document.getElementById('postExcerpt')?.value.trim() || '';
+  const authorSelect = document.getElementById('postAuthor');
+  return {
+    title,
+    excerpt,
+    content: getRichEditor()?.innerHTML || '',
+    slug: document.getElementById('postSlug')?.value.trim() || '',
+    coverImage: document.getElementById('coverUrlInput')?.value.trim() ||
+      (document.getElementById('coverPreview')?.getAttribute('src') || ''),
+    categories: selectedArticleCategories,
+    category: selectedArticleCategories[0] || '',
+    tags: postTags,
+    keywords: postTags,
+    authorName: authorSelect?.selectedOptions[0]?.textContent.trim() || '',
+  };
+}
+
+function updateInternalLinkCount() {
+  const content = getRichEditor();
+  const embeddedCount = content
+    ? [...content.querySelectorAll('a[href]')].filter(anchor => {
+        try {
+          const target = new URL(anchor.getAttribute('href'), window.location.origin);
+          return target.hostname === 'www.animoro.in' || target.hostname === 'animoro.in';
+        } catch {
+          return false;
+        }
+      }).length
+    : 0;
+  const count = new Set([
+    ...selectedInternalLinks.map(link => link.slug),
+    ...[...(content?.querySelectorAll('a[href]') || [])].flatMap(anchor => {
+      const match = anchor.getAttribute('href')?.match(/^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+      return match ? [match[1]] : [];
+    }),
+  ]).size;
+  const label = document.getElementById('internalLinkCount');
+  if (label) label.textContent = `${count || embeddedCount} link${count === 1 ? '' : 's'}`;
+  updateSeoReadinessChecklist();
+}
+
+function renderSelectedInternalLinks() {
+  const container = document.getElementById('selectedInternalLinks');
+  if (!container) return;
+  container.replaceChildren();
+  selectedInternalLinks.forEach((link, index) => {
+    const row = document.createElement('div');
+    row.className = 'selected-internal-link';
+    if (link.slug === activeInternalLinkSlug) row.classList.add('is-selected');
+    const copy = document.createElement('div');
+    copy.className = 'internal-link-result-copy';
+    const title = document.createElement('strong');
+    title.textContent = link.anchorText || link.title;
+    const detail = document.createElement('small');
+    detail.textContent = link.path;
+    copy.append(title, detail);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'action-btn-sm';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', () => {
+      selectedInternalLinks.splice(index, 1);
+      if (activeInternalLinkSlug === link.slug) activeInternalLinkSlug = '';
+      renderSelectedInternalLinks();
+      renderInternalLinkCandidates();
+      updateInternalLinkCount();
+      markEditorChanged();
+    });
+    row.addEventListener('click', event => {
+      if (event.target === remove) return;
+      activeInternalLinkSlug = link.slug;
+      renderSelectedInternalLinks();
+    });
+    row.append(copy, remove);
+    container.append(row);
+  });
+  const insertButton = document.getElementById('insertInternalLinkBtn');
+  if (insertButton) insertButton.disabled = selectedInternalLinks.length === 0;
+  updateInternalLinkCount();
+}
+
+function renderInternalLinkCandidates() {
+  const container = document.getElementById('internalLinkSuggestions');
+  if (!container) return;
+  const query = document.getElementById('internalLinkSearch')?.value || '';
+  const current = getCurrentArticleDraft();
+  let candidates = query
+    ? searchInternalLinkCandidates(publishedArticleCandidates, query)
+    : [...publishedArticleCandidates]
+        .map(post => ({ post, score: scoreRelatedArticle(current, post) }))
+        .filter(item => item.score >= 0)
+        .sort((left, right) => right.score - left.score || (left.post.title || '').localeCompare(right.post.title || ''))
+        .slice(0, 12)
+        .map(item => item.post);
+  candidates = candidates
+    .filter(post => post.slug !== current.slug)
+    .slice(0, 20);
+  container.replaceChildren();
+  if (!candidates.length) {
+    const empty = document.createElement('p');
+    empty.className = 'editor-field-hint';
+    empty.textContent = 'No matching published articles found.';
+    container.append(empty);
+    return;
+  }
+  candidates.forEach(post => {
+    const selected = selectedInternalLinks.some(link => link.slug === post.slug);
+    const row = document.createElement('div');
+    row.className = `internal-link-result${selected ? ' is-selected' : ''}`;
+    const copy = document.createElement('div');
+    copy.className = 'internal-link-result-copy';
+    const title = document.createElement('strong');
+    title.textContent = post.title || 'Untitled article';
+    const detail = document.createElement('small');
+    detail.textContent = [post.animeTitle, getArticleCategories(post)[0], post.authorName].filter(Boolean).join(' · ');
+    copy.append(title, detail);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'action-btn-sm';
+    button.textContent = selected ? 'Selected' : 'Select';
+    button.disabled = selected;
+    button.addEventListener('click', () => {
+      selectedInternalLinks = normalizeInternalLinks([
+        ...selectedInternalLinks,
+        { slug: post.slug, title: post.title || 'Untitled article', anchorText: '' },
+      ]);
+      activeInternalLinkSlug = post.slug;
+      renderSelectedInternalLinks();
+      renderInternalLinkCandidates();
+      markEditorChanged();
+    });
+    row.append(copy, button);
+    container.append(row);
+  });
+}
+
+async function loadPublishedArticleCandidates() {
+  const status = document.getElementById('internalLinkSearchStatus');
+  if (!db) return;
+  try {
+    if (status) status.textContent = 'Loading published articles…';
+    const snapshot = await getDocs(query(
+      collection(db, 'posts'),
+      where('status', '==', 'published'),
+      limit(300)
+    ));
+    publishedArticleCandidates = snapshot.docs.map(documentSnapshot => ({
+      id: documentSnapshot.id,
+      ...documentSnapshot.data(),
+    })).filter(post => isValidArticleSlug(post.slug));
+    if (status) status.textContent = `${publishedArticleCandidates.length} published article${publishedArticleCandidates.length === 1 ? '' : 's'} available.`;
+    renderInternalLinkCandidates();
+  } catch (error) {
+    console.error('Could not load internal link candidates:', error);
+    if (status) status.textContent = 'Published article search is unavailable.';
+  }
+}
+
+function setupInternalLinks() {
+  const search = document.getElementById('internalLinkSearch');
+  search?.addEventListener('input', () => {
+    renderInternalLinkCandidates();
+  });
+  document.getElementById('insertInternalLinkBtn')?.addEventListener('click', () => {
+    const selectedSlug = activeInternalLinkSlug || selectedInternalLinks[0]?.slug;
+    const selected = selectedInternalLinks.find(link => link.slug === selectedSlug);
+    if (!selected) return;
+    const existing = [...(getRichEditor()?.querySelectorAll('a[href]') || [])]
+      .some(anchor => anchor.getAttribute('href') === `/blog/${selected.slug}`);
+    if (existing) {
+      showFeedback(document.getElementById('editorFeedback'), 'This article is already linked in the content.', 'error');
+      return;
+    }
+    const anchorTextInput = document.getElementById('internalLinkAnchorText');
+    const anchorText = anchorTextInput?.value.trim() || selected.anchorText || selected.title || 'Read related article';
+    const editor = restoreEditorSelection();
+    if (!editor) return;
+    const anchor = document.createElement('a');
+    anchor.href = `/blog/${encodeURIComponent(selected.slug)}`;
+    anchor.textContent = anchorText;
+    anchor.setAttribute('rel', 'noopener');
+    const range = window.getSelection()?.rangeCount ? window.getSelection().getRangeAt(0) : null;
+    if (range && getRichEditor()?.contains(range.commonAncestorContainer)) {
+      range.deleteContents();
+      range.insertNode(anchor);
+      range.setStartAfter(anchor);
+      range.collapse(true);
+    } else {
+      getRichEditor()?.appendChild(anchor);
+    }
+    selected.anchorText = anchorText;
+    rememberEditorSelection();
+    markEditorChanged();
+    renderSelectedInternalLinks();
+  });
+  loadPublishedArticleCandidates();
+  renderSelectedInternalLinks();
+}
+
+function toDatetimeLocalValue(value) {
+  if (!value) return '';
+  try {
+    const date = value.toDate ? value.toDate() : new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const offset = date.getTimezoneOffset();
+    return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+  } catch {
+    return '';
+  }
+}
+
+function getArticleSchemaDraft() {
+  const schemaCanonical = document.getElementById('schemaCanonicalUrl')?.value.trim() ||
+    `https://www.animoro.in/blog/${normalizeArticleSlug(document.getElementById('postSlug')?.value.trim() || document.getElementById('postTitle')?.value.trim() || 'article')}`;
+  return normalizeArticleSchema({
+    ...getCurrentArticleDraft(),
+    articleSchema: {
+      schemaType: document.getElementById('schemaType')?.value || 'BlogPosting',
+      headline: document.getElementById('schemaHeadline')?.value.trim() || '',
+      description: document.getElementById('schemaDescription')?.value.trim() || '',
+      imageUrl: document.getElementById('schemaImageUrl')?.value.trim() || '',
+      authorName: document.getElementById('schemaAuthorName')?.value.trim() || '',
+      publisherName: document.getElementById('schemaPublisherName')?.value.trim() || 'Animoro',
+      publisherLogoUrl: document.getElementById('schemaPublisherLogoUrl')?.value.trim() || '',
+      datePublished: document.getElementById('schemaDatePublished')?.value
+        ? new Date(document.getElementById('schemaDatePublished').value).toISOString()
+        : '',
+      dateModified: document.getElementById('schemaDateModified')?.value
+        ? new Date(document.getElementById('schemaDateModified').value).toISOString()
+        : '',
+      articleSection: document.getElementById('schemaArticleSection')?.value.trim() || '',
+      keywords: document.getElementById('schemaKeywords')?.value.trim() || '',
+      mainEntity: document.getElementById('schemaMainEntity')?.value.trim() || '',
+      canonicalUrl: schemaCanonical,
+    },
+  }, schemaCanonical);
+}
+
+function updateArticleSchemaPreview() {
+  const canonicalUrl = document.getElementById('schemaCanonicalUrl')?.value.trim() ||
+    `https://www.animoro.in/blog/${normalizeArticleSlug(document.getElementById('postSlug')?.value.trim() || document.getElementById('postTitle')?.value.trim() || 'article')}`;
+  const schema = getArticleSchemaDraft();
+  const warnings = validateArticleSchema(schema, canonicalUrl);
+  const warningElement = document.getElementById('articleSchemaWarnings');
+  if (warningElement) {
+    warningElement.textContent = warnings.length ? warnings.join(' · ') : 'Schema fields look complete.';
+  }
+  const preview = document.getElementById('articleSchemaPreview');
+  if (preview) {
+    preview.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': schema.schemaType,
+      headline: schema.headline,
+      description: schema.description,
+      image: schema.imageUrl ? [schema.imageUrl] : undefined,
+      author: schema.authorName ? { '@type': 'Person', name: schema.authorName } : undefined,
+      publisher: {
+        '@type': 'Organization',
+        name: schema.publisherName,
+        logo: { '@type': 'ImageObject', url: schema.publisherLogoUrl },
+      },
+      datePublished: schema.datePublished || undefined,
+      dateModified: schema.dateModified || undefined,
+      articleSection: schema.articleSection ? schema.articleSection.split(',').map(value => value.trim()).filter(Boolean) : undefined,
+      keywords: schema.keywords || undefined,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': schema.canonicalUrl },
+      url: schema.canonicalUrl,
+    }, null, 2);
+  }
+}
+
+function setupArticleSchema() {
+  const ids = [
+    'schemaType', 'schemaHeadline', 'schemaDescription', 'schemaImageUrl', 'schemaAuthorName',
+    'schemaPublisherName', 'schemaPublisherLogoUrl', 'schemaDatePublished', 'schemaDateModified',
+    'schemaArticleSection', 'schemaKeywords', 'schemaMainEntity', 'schemaCanonicalUrl',
+  ];
+  ids.forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateArticleSchemaPreview);
+    document.getElementById(id)?.addEventListener('change', updateArticleSchemaPreview);
+  });
+  ['postTitle', 'postSlug', 'postExcerpt', 'postSeoDescription', 'postAuthor', 'coverUrlInput'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      populateSchemaDefaults({ preserve: true });
+      updateArticleSchemaPreview();
+    });
+  });
+  populateSchemaDefaults();
+  updateArticleSchemaPreview();
+}
+
+function populateSchemaDefaults({ preserve = false } = {}) {
+  const draft = getCurrentArticleDraft();
+  const canonicalUrl = `https://www.animoro.in/blog/${normalizeArticleSlug(document.getElementById('postSlug')?.value.trim() || draft.title || 'article')}`;
+  const setDefault = (id, value) => {
+    const field = document.getElementById(id);
+    if (field && (!preserve || !field.value)) field.value = value || '';
+  };
+  setDefault('schemaHeadline', draft.title);
+  setDefault('schemaDescription', draft.excerpt);
+  setDefault('schemaImageUrl', draft.coverImage);
+  setDefault('schemaAuthorName', draft.authorName);
+  setDefault('schemaPublisherName', 'Animoro');
+  setDefault('schemaPublisherLogoUrl', 'https://www.animoro.in/animoro-logo-circle.webp');
+  setDefault('schemaArticleSection', selectedArticleCategories.join(', '));
+  setDefault('schemaKeywords', postTags.join(', '));
+  setDefault('schemaCanonicalUrl', canonicalUrl);
 }
 
 function setupPublishingDetails() {
@@ -2685,6 +3014,30 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
       ? normalizeArticleSlug(`${post.slug || post.title || 'article'}-copy`)
       : post.slug || '';
     document.getElementById('postExcerpt').value = post.excerpt || '';
+    selectedInternalLinks = normalizeInternalLinks(post.internalLinks);
+    renderSelectedInternalLinks();
+    const savedSchema = post.articleSchema && typeof post.articleSchema === 'object'
+      ? post.articleSchema
+      : {};
+    document.getElementById('schemaType').value = ARTICLE_SCHEMA_TYPES.includes(savedSchema.schemaType)
+      ? savedSchema.schemaType
+      : 'BlogPosting';
+    document.getElementById('schemaHeadline').value = savedSchema.headline || post.title || '';
+    document.getElementById('schemaDescription').value = savedSchema.description || post.seoDescription || post.excerpt || '';
+    document.getElementById('schemaImageUrl').value = savedSchema.imageUrl || post.coverImage || '';
+    document.getElementById('schemaAuthorName').value = savedSchema.authorName || post.authorName || '';
+    document.getElementById('schemaPublisherName').value = savedSchema.publisherName || 'Animoro';
+    document.getElementById('schemaPublisherLogoUrl').value = savedSchema.publisherLogoUrl || 'https://www.animoro.in/animoro-logo-circle.webp';
+    document.getElementById('schemaDatePublished').value = toDatetimeLocalValue(savedSchema.datePublished || post.publishedAt);
+    document.getElementById('schemaDateModified').value = toDatetimeLocalValue(savedSchema.dateModified || post.updatedAt);
+    document.getElementById('schemaArticleSection').value = savedSchema.articleSection ||
+      getArticleCategories(post).join(', ');
+    document.getElementById('schemaKeywords').value = savedSchema.keywords ||
+      normalizeArticleKeywords([...(Array.isArray(post.tags) ? post.tags : []), ...getArticleCategories(post)]).join(', ');
+    document.getElementById('schemaMainEntity').value = savedSchema.mainEntity || '';
+    document.getElementById('schemaCanonicalUrl').value = savedSchema.canonicalUrl ||
+      `https://www.animoro.in/blog/${duplicate ? normalizeArticleSlug(`${post.slug || post.title || 'article'}-copy`) : post.slug || normalizeArticleSlug(post.title || 'article')}`;
+    updateArticleSchemaPreview();
     selectSavedArticleCategories(originalPostCategories);
     document.getElementById('postAnimeTitle').value = post.animeTitle || '';
     document.getElementById('postAnimeSlug').value = post.animeSlug || '';
@@ -2841,6 +3194,24 @@ async function submitArticle(e) {
   const selectedCover = buildCoverSelectionFromState();
   const coverImage = selectedCover.coverImage || '';
 
+  const internalHrefSlugs = [...content.matchAll(/href=["']\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)["']/gi)]
+    .map(match => match[1]);
+  const uniqueInternalHrefSlugs = [...new Set(internalHrefSlugs)].filter(slug => slug !== normalizeArticleSlug(requestedSlug));
+  const brokenInternalLinks = [];
+  for (const internalSlug of uniqueInternalHrefSlugs) {
+    try {
+      const snapshot = await getDocs(query(
+        collection(db, 'posts'),
+        where('status', '==', 'published'),
+        where('slug', '==', internalSlug),
+        limit(1)
+      ));
+      if (!snapshot.docs.length) brokenInternalLinks.push(internalSlug);
+    } catch (error) {
+      console.warn('Could not verify an internal article link:', error);
+    }
+  }
+
   if (!title) {
     showFeedback(feedbackEl, "Please enter an article title.", "error");
     return;
@@ -2886,6 +3257,17 @@ async function submitArticle(e) {
   if (!['draft', 'published'].includes(status)) {
     showFeedback(feedbackEl, "Choose Draft or Published status.", "error");
     return;
+  }
+  if (brokenInternalLinks.length) {
+    const message = `Broken internal article link${brokenInternalLinks.length === 1 ? '' : 's'} found: ${brokenInternalLinks.join(', ')}.`;
+    if (status === 'published') {
+      showFeedback(feedbackEl, `Publish blocked. ${message}`, 'error');
+      submitBtn.disabled = false;
+      submitBtn.textContent = editingPostId ? 'Save Changes' : 'Publish Article';
+      return;
+    } else {
+      showFeedback(feedbackEl, `Draft warning: ${message}`, 'error');
+    }
   }
   if (selectedCover.mode === 'url' && !isValidExternalCoverUrl(coverImage)) {
     showFeedback(feedbackEl, "Please enter a valid HTTPS image URL.", "error");
@@ -3012,6 +3394,66 @@ async function submitArticle(e) {
   }
 
   const coverImageToSave = selectedCover.coverImage || '';
+  const canonicalUrl = `https://www.animoro.in/blog/${encodeURIComponent(slug)}`;
+  const schemaDatePublishedInput = document.getElementById('schemaDatePublished')?.value || '';
+  let schemaDatePublished = schemaDatePublishedInput
+    ? new Date(schemaDatePublishedInput).toISOString()
+    : '';
+  if (!schemaDatePublished && editingPostId && originalPostStatus === 'published') {
+    try {
+      const originalDate = originalPublishedAt?.toDate ? originalPublishedAt.toDate() : new Date(originalPublishedAt || 0);
+      if (originalPublishedAt && !Number.isNaN(originalDate.getTime())) {
+        schemaDatePublished = originalDate.toISOString();
+      }
+    } catch {
+      schemaDatePublished = '';
+    }
+  }
+  if (!schemaDatePublished && status === 'published') {
+    schemaDatePublished = new Date().toISOString();
+  }
+  const schemaConfig = normalizeArticleSchema({
+    title,
+    excerpt,
+    content,
+    coverImage: coverImageToSave,
+    categories,
+    tags: normalizeArticleTags(postTags),
+    authorName,
+    articleSchema: {
+      schemaType: document.getElementById('schemaType')?.value || 'BlogPosting',
+      headline: document.getElementById('schemaHeadline')?.value.trim() || title,
+      description: document.getElementById('schemaDescription')?.value.trim() || seoDescription,
+      imageUrl: document.getElementById('schemaImageUrl')?.value.trim() || coverImageToSave,
+      authorName: document.getElementById('schemaAuthorName')?.value.trim() || authorName,
+      publisherName: document.getElementById('schemaPublisherName')?.value.trim() || 'Animoro',
+      publisherLogoUrl: document.getElementById('schemaPublisherLogoUrl')?.value.trim() || 'https://www.animoro.in/animoro-logo-circle.webp',
+      datePublished: schemaDatePublished,
+      dateModified: editingPostId || status === 'published'
+        ? new Date().toISOString()
+        : (document.getElementById('schemaDateModified')?.value
+            ? new Date(document.getElementById('schemaDateModified').value).toISOString()
+            : ''),
+      articleSection: document.getElementById('schemaArticleSection')?.value.trim() || categories.join(', '),
+      keywords: document.getElementById('schemaKeywords')?.value.trim() || normalizeArticleKeywords(postTags).join(', '),
+      mainEntity: document.getElementById('schemaMainEntity')?.value.trim() || '',
+      canonicalUrl,
+    },
+  }, canonicalUrl);
+
+  const schemaWarnings = validateArticleSchema(schemaConfig, canonicalUrl);
+  if (schemaConfig.authorName && schemaConfig.authorName !== authorName) {
+    schemaWarnings.push('Schema author name must match the displayed author');
+  }
+  if (status === 'published' && schemaWarnings.length) {
+    showFeedback(feedbackEl, `Publish blocked by Article SEO validation: ${schemaWarnings.join('; ')}.`, 'error');
+    submitBtn.disabled = false;
+    submitBtn.textContent = editingPostId ? 'Save Changes' : 'Publish Article';
+    return;
+  }
+  if (status === 'draft' && schemaWarnings.length) {
+    showFeedback(feedbackEl, `Draft saved with schema warnings: ${schemaWarnings.join('; ')}.`, 'error');
+  }
 
   const articlePayload = {
     title,
@@ -3034,6 +3476,11 @@ async function submitArticle(e) {
     status,
     featured,
     featuredOrder,
+    internalLinks: normalizeInternalLinks(selectedInternalLinks),
+    articleSchema: {
+      ...schemaConfig,
+      canonicalUrl,
+    },
     updatedAt: serverTimestamp()
   };
 

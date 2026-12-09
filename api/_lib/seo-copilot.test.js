@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { sanitizeArticleContent } from './article-html.js';
 import { createSeoCopilotHandler } from './seo-copilot.js';
 
 function makeResponse() {
@@ -123,6 +124,13 @@ test('SEO Copilot requires verified admin authorization', async () => {
 
   assert.equal(response.statusCode, 403);
   assert.deepEqual(response.body, { error: 'Admin access required.' });
+});
+
+test('article content sanitizer preserves generated section structure', () => {
+  const html = sanitizeArticleContent(
+    '<section><h2>Section heading</h2><p>First paragraph.</p><h3>Subheading</h3><p>Second paragraph.</p></section>'
+  );
+  assert.match(html, /^<section><h2>Section heading<\/h2><p>First paragraph\.<\/p><h3>Subheading<\/h3><p>Second paragraph\.<\/p><\/section>$/);
 });
 
 test('analyzes a saved article with verified Groq model, caches it, and saves recommendation decisions', async () => {
@@ -269,6 +277,164 @@ test('rejects invalid analysis input before calling Groq', async () => {
 
   assert.equal(response.statusCode, 400);
   assert.equal(called, false);
+});
+
+test('generates structured complete sections for representative SEO topics', async () => {
+  const originalEnvironment = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
+  };
+  process.env.GROQ_API_KEY = 'test-secret';
+  process.env.GROQ_MODEL = 'test-model';
+  const topics = [
+    'Gachiakuta Season 2 Trailer',
+    'Demon Slayer Upcoming Movie',
+    'Best Romance Anime',
+    'One Piece Anime News',
+  ];
+  const prompts = [];
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith('/models')) {
+      return new Response(JSON.stringify({ data: [{ id: 'test-model' }] }), { status: 200 });
+    }
+    const request = JSON.parse(options.body);
+    const user = JSON.parse(request.messages[1].content);
+    prompts.push({ system: request.messages[0].content, user });
+    const topic = user.selectedOpportunity.topic;
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            heading: `${topic}: What Readers Should Know`,
+            blocks: [
+              { type: 'p', text: `This section explains the main context for ${topic} using details already present in the article.` },
+              { type: 'h3', text: `Why ${topic} Matters` },
+              { type: 'p', text: 'It adds focused background without repeating the article’s existing headings or making unsupported announcements.' },
+            ],
+          }),
+        },
+      }],
+      usage: { prompt_tokens: 80, completion_tokens: 55, total_tokens: 135 },
+    }), { status: 200 });
+  };
+  const handler = createSeoCopilotHandler({
+    authorize: async () => ({ authorized: true, uid: 'admin-1', services: { firestore: new MemoryFirestore() } }),
+    fetchImpl,
+    logger: { error() {} },
+  });
+
+  try {
+    for (const topic of topics) {
+      const response = makeResponse();
+      await handler(createRequest('POST', {
+        body: {
+          action: 'generate-section',
+          title: `${topic} — latest anime article`,
+          content: '<h2>Existing coverage</h2><p>Context already covered by this article.</p>',
+          category: topic === 'Best Romance Anime' ? 'Recommendations' : 'Anime News',
+          searchIntent: 'informational',
+          primaryKeyword: topic,
+          secondaryKeywords: ['anime update', 'series details'],
+          topic,
+          reason: 'Provide relevant additional context.',
+        },
+      }), response);
+      assert.equal(response.statusCode, 200);
+      assert.match(response.body.section.heading, /What Readers Should Know/);
+      assert.equal(response.body.section.blocks.filter(block => block.type === 'p').length, 2);
+      assert.equal(response.body.section.blocks.some(block => block.type === 'h3'), true);
+      assert.equal(response.body.section.blocks.every(block => block.text.trim() && !/[<>]/.test(block.text)), true);
+      assert.equal(response.body.model, 'test-model');
+    }
+    assert.equal(prompts.length, topics.length);
+    assert.equal(prompts[0].user.article.title, 'Gachiakuta Season 2 Trailer — latest anime article');
+    assert.equal(prompts[0].user.article.primaryKeyword, topics[0]);
+    assert.deepEqual(prompts[0].user.article.secondaryKeywords, ['anime update', 'series details']);
+    assert.match(prompts[0].system, /Do not invent claims, plot details, release dates, studio announcements, cast members/);
+    assert.match(prompts[0].system, /full existing text/);
+  } finally {
+    for (const [name, value] of Object.entries(originalEnvironment)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test('regenerates one selected section paragraph and rejects incomplete generated sections', async () => {
+  const originalEnvironment = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
+  };
+  process.env.GROQ_API_KEY = 'test-secret';
+  process.env.GROQ_MODEL = 'test-model';
+  let promptUser;
+  const fetchImpl = async url => {
+    if (url.endsWith('/models')) {
+      return new Response(JSON.stringify({ data: [{ id: 'test-model' }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            paragraph: 'The revised paragraph adds a distinct explanation without repeating the other section blocks.',
+          }),
+        },
+      }],
+      usage: { prompt_tokens: 50, completion_tokens: 25, total_tokens: 75 },
+    }), { status: 200 });
+  };
+  const wrappedFetch = async (url, options) => {
+    if (url.endsWith('/chat/completions')) promptUser = JSON.parse(JSON.parse(options.body).messages[1].content);
+    return fetchImpl(url, options);
+  };
+  const handler = createSeoCopilotHandler({
+    authorize: async () => ({ authorized: true, uid: 'admin-1', services: { firestore: new MemoryFirestore() } }),
+    fetchImpl: wrappedFetch,
+    logger: { error() {} },
+  });
+  const section = {
+    heading: 'One Piece anime news update',
+    blocks: [
+      { type: 'p', text: 'Original paragraph one.' },
+      { type: 'h3', text: 'Current context' },
+      { type: 'p', text: 'Original paragraph two.' },
+    ],
+  };
+
+  try {
+    const response = makeResponse();
+    await handler(createRequest('POST', {
+      body: {
+        action: 'regenerate-paragraph',
+        title: 'One Piece anime news',
+        content: '<p>Existing article context.</p>',
+        topic: 'One Piece Anime News',
+        section,
+        paragraphIndex: 2,
+      },
+    }), response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.paragraphIndex, 2);
+    assert.match(response.body.paragraph, /revised paragraph/);
+    assert.equal(promptUser.currentSection.blocks[2].text, 'Original paragraph two.');
+
+    const incomplete = makeResponse();
+    await handler(createRequest('POST', {
+      body: {
+        action: 'generate-section',
+        title: 'One Piece anime news',
+        content: '<p>Existing article context.</p>',
+        topic: 'One Piece Anime News',
+      },
+    }), incomplete);
+    assert.equal(incomplete.statusCode, 503);
+    assert.match(incomplete.body.error, /incomplete section/i);
+  } finally {
+    for (const [name, value] of Object.entries(originalEnvironment)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });
 
 test('links temporary draft analysis and recommendation records after article save', async () => {

@@ -170,6 +170,27 @@ export async function loadRelatedPosts(firestore, currentPost, currentId) {
     }
   }
 
+  if (Array.isArray(currentPost.internalLinks)) {
+    for (const selected of currentPost.internalLinks.slice(0, 12)) {
+      if (!selected?.slug) continue;
+      try {
+        const snapshot = await firestore.collection('posts')
+          .where('status', '==', 'published')
+          .where('slug', '==', selected.slug)
+          .limit(1)
+          .get();
+        snapshot.docs.forEach(document => {
+          const post = document.data();
+          if (document.id !== currentId && post.status === 'published' && post.slug === selected.slug) {
+            candidates.set(document.id, { id: document.id, ...post, priority: 100 });
+          }
+        });
+      } catch (error) {
+        console.warn('A selected internal-link article could not be loaded.', error);
+      }
+    }
+  }
+
   return [...candidates.values()]
     .sort((left, right) =>
       right.priority - left.priority ||

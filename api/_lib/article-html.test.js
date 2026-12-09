@@ -52,6 +52,36 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /<section class="article-author-profile" aria-labelledby="articleAuthorHeading">/);
 });
 
+test('renders a manually configured NewsArticle schema without duplicate Article scripts', () => {
+  const html = renderArticleDocument(template, {
+    id: 'news-schema',
+    title: 'Visible News Headline',
+    slug: 'news-headline',
+    excerpt: 'Visible news summary.',
+    authorName: 'Amit',
+    coverImage: 'https://images.example.test/news.webp',
+    content: '<p>Visible news body.</p>',
+    publishedAt: new Date('2026-12-09T10:00:00Z'),
+    articleSchema: {
+      schemaType: 'NewsArticle',
+      headline: 'Visible News Headline',
+      description: 'Visible news summary.',
+      imageUrl: 'https://images.example.test/news.webp',
+      authorName: 'Amit',
+      publisherName: 'Animoro',
+      publisherLogoUrl: 'https://www.animoro.in/animoro-logo-circle.webp',
+      datePublished: '2026-12-09T10:00:00.000Z',
+      canonicalUrl: 'https://www.animoro.in/blog/news-headline',
+    },
+  });
+
+  assert.match(html, /"@type":"NewsArticle"/);
+  assert.match(html, /<script id="articleJsonLd" type="application\/ld\+json">/);
+  assert.equal((html.match(/type="application\/ld\+json"/g) || []).length, 2);
+  assert.match(html, /"headline":"Visible News Headline"/);
+  assert.match(html, /"url":"https:\/\/www\.animoro\.in\/blog\/news-headline"/);
+});
+
 test('renders optional featured image alt text and caption without changing the source URL', () => {
   const html = renderArticleDocument(template, {
     id: 'captioned-article',

@@ -1,8 +1,10 @@
 import {
   analyzeArticle,
   decideRecommendation,
+  generateArticleSection,
   getEditorArticlePayload,
   getSeoCopilotJson,
+  regenerateSectionParagraph,
   renderAnalysisSummary,
   renderContentQuality,
   renderRecommendationList,
@@ -15,6 +17,9 @@ let lastAnalyzedSnapshot = '';
 let currentAnalysis = null;
 let initialized = false;
 const notifiedRecommendationIds = new Set();
+const sectionDrafts = new Map();
+let activeSectionRecommendationId = '';
+let editorSectionInserter = null;
 
 function setStatus(message, isError = false) {
   const status = document.getElementById('seoCopilotStatus');
@@ -112,7 +117,10 @@ function renderAnalysis(result) {
   );
   renderSearchConsole(analysis.searchConsole);
   const recommendationList = document.getElementById('seoCopilotRecommendations');
-  renderRecommendationList(recommendationList, analysis.recommendations, { allowInsert: true });
+  renderRecommendationList(recommendationList, analysis.recommendations, {
+    allowInsert: true,
+    sectionDrafts,
+  });
 
   const notice = document.getElementById('seoCopilotOpportunityNotice');
   const newOpportunity = (analysis.recommendations || []).find(item =>
@@ -184,28 +192,178 @@ function scheduleAnalysis(force = false) {
   analysisTimer = window.setTimeout(() => void runAnalysis(force), force ? 0 : 1400);
 }
 
-function insertAcceptedText(recommendation, kind) {
-  const editor = document.getElementById('richEditorArea');
-  if (!editor) return;
-  const value = kind === 'heading' ? recommendation.suggestedHeading : recommendation.suggestedParagraph;
-  if (!value) return;
-  const block = document.createElement(kind === 'heading' ? 'h2' : 'p');
-  block.textContent = value;
-  editor.appendChild(block);
-  editor.dispatchEvent(new Event('input', { bubbles: true }));
-  block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+function getSectionRecommendation(recommendationId) {
+  return currentAnalysis?.analysis?.recommendations?.find(item => item.id === recommendationId) ||
+    currentAnalysis?.recommendations?.find(item => item.id === recommendationId) ||
+    null;
+}
+
+function getSectionRequestContext(recommendation) {
+  const article = getEditorArticlePayload();
+  const recommendations = currentAnalysis?.analysis?.recommendations || currentAnalysis?.recommendations || [];
+  return {
+    title: article.title,
+    content: article.content,
+    category: article.category,
+    searchIntent: article.searchIntent,
+    primaryKeyword: currentAnalysis?.analysis?.primaryTopic || '',
+    secondaryKeywords: recommendations
+      .map(item => item.keyword)
+      .filter(keyword => keyword && keyword !== recommendation.keyword)
+      .slice(0, 8),
+    topic: recommendation.keyword,
+    reason: recommendation.reason,
+    suggestedHeading: recommendation.suggestedHeading,
+    opportunitySearchIntent: recommendation.searchIntent,
+  };
+}
+
+function getEditedSectionDraft() {
+  const draft = sectionDrafts.get(activeSectionRecommendationId);
+  const fields = document.getElementById('seoCopilotSectionFields');
+  if (!draft || !fields) return draft;
+  const heading = fields.querySelector('[data-section-heading]');
+  const blocks = Array.from(fields.querySelectorAll('[data-section-block]')).map(row => ({
+    type: row.dataset.blockType,
+    text: row.querySelector('textarea')?.value.trim() || '',
+  }));
+  return { ...draft, heading: heading?.value.trim() || '', blocks };
+}
+
+function updateInsertButtonState() {
+  const draft = getEditedSectionDraft();
+  const button = document.getElementById('seoCopilotInsertSection');
+  const paragraphCount = draft?.blocks.filter(block => block.type === 'p' && block.text.trim()).length || 0;
+  if (button) button.disabled = !draft?.heading || paragraphCount < 2;
+}
+
+function renderSectionPreview(recommendationId) {
+  const draft = sectionDrafts.get(recommendationId);
+  const preview = document.getElementById('seoCopilotSectionPreview');
+  const fields = document.getElementById('seoCopilotSectionFields');
+  if (!draft || !preview || !fields) return;
+  activeSectionRecommendationId = recommendationId;
+  document.getElementById('seoCopilotSectionTopic').textContent =
+    `Topic: ${getSectionRecommendation(recommendationId)?.keyword || 'Selected SEO opportunity'}`;
+  fields.replaceChildren();
+
+  const headingLabel = document.createElement('label');
+  headingLabel.className = 'form-label';
+  headingLabel.textContent = 'H2 heading';
+  const headingInput = document.createElement('textarea');
+  headingInput.className = 'form-textarea seo-copilot-section-heading-input';
+  headingInput.dataset.sectionHeading = 'true';
+  headingInput.value = draft.heading;
+  headingInput.rows = 2;
+  headingLabel.appendChild(headingInput);
+  fields.appendChild(headingLabel);
+
+  draft.blocks.forEach((block, index) => {
+    const row = document.createElement('div');
+    row.className = 'seo-copilot-section-block';
+    row.dataset.sectionBlock = 'true';
+    row.dataset.blockType = block.type;
+    row.dataset.blockIndex = String(index);
+    const label = document.createElement('label');
+    label.className = 'form-label';
+    const paragraphNumber = draft.blocks
+      .slice(0, index + 1)
+      .filter(item => item.type === 'p').length;
+    label.textContent = block.type === 'h3' ? 'H3 subheading' : `Paragraph ${paragraphNumber}`;
+    const textarea = document.createElement('textarea');
+    textarea.className = 'form-textarea';
+    textarea.value = block.text;
+    textarea.rows = block.type === 'h3' ? 2 : 4;
+    label.appendChild(textarea);
+    const actions = document.createElement('div');
+    actions.className = 'seo-copilot-actions';
+    if (block.type === 'p') {
+      const regenerate = document.createElement('button');
+      regenerate.type = 'button';
+      regenerate.className = 'action-btn-sm';
+      regenerate.dataset.copilotParagraphAction = 'regenerate';
+      regenerate.textContent = 'Regenerate Paragraph';
+      actions.appendChild(regenerate);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'action-btn-sm';
+    remove.dataset.copilotParagraphAction = 'remove';
+    remove.textContent = block.type === 'p' ? 'Remove Paragraph' : 'Remove H3';
+    actions.appendChild(remove);
+    row.append(label, actions);
+    fields.appendChild(row);
+  });
+  preview.hidden = false;
+  updateInsertButtonState();
+}
+
+function createSectionHtml(draft) {
+  const section = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = draft.heading;
+  section.appendChild(heading);
+  draft.blocks.forEach(block => {
+    if (!block.text.trim()) return;
+    const element = document.createElement(block.type === 'h3' ? 'h3' : 'p');
+    element.textContent = block.text;
+    section.appendChild(element);
+  });
+  return section.outerHTML;
+}
+
+async function generateSection(recommendation, { paragraphIndex = null } = {}) {
+  if (!recommendation) return;
+  const button = document.querySelector(`[data-copilot-action="generate-section"][data-recommendation-id="${CSS.escape(recommendation.id)}"]`);
+  const regenerateButton = document.getElementById('seoCopilotRegenerateSection');
+  if (button) button.disabled = true;
+  if (regenerateButton) regenerateButton.disabled = true;
+  setStatus(paragraphIndex === null ? 'Generating a complete article section with Groq…' : 'Regenerating paragraph with Groq…');
+  try {
+    const context = getSectionRequestContext(recommendation);
+    if (!context.title.trim() || !context.topic.trim()) {
+      throw new Error('Add an article title and select an SEO topic before generating a section.');
+    }
+    if (paragraphIndex === null) {
+      const result = await generateArticleSection(context);
+      sectionDrafts.set(recommendation.id, result.section);
+      activeSectionRecommendationId = recommendation.id;
+      renderSectionPreview(recommendation.id);
+      renderRecommendationList(document.getElementById('seoCopilotRecommendations'),
+        currentAnalysis?.analysis?.recommendations || currentAnalysis?.recommendations || [],
+        { allowInsert: true, sectionDrafts });
+      setStatus(`Section generated with ${result.model || 'Groq'}. Review and edit it before insertion.`);
+    } else {
+      const draft = getEditedSectionDraft();
+      if (draft.blocks.some(block => !block.text.trim())) {
+        throw new Error('Complete or remove empty preview blocks before regenerating a paragraph.');
+      }
+      const result = await regenerateSectionParagraph(context, draft, paragraphIndex);
+      draft.blocks[paragraphIndex].text = result.paragraph;
+      sectionDrafts.set(recommendation.id, draft);
+      renderSectionPreview(recommendation.id);
+      setStatus(`Paragraph regenerated with ${result.model || 'Groq'}. Review the section before insertion.`);
+    }
+  } catch (error) {
+    setStatus(error.message || 'Section generation failed.', true);
+  } finally {
+    if (button?.isConnected) button.disabled = false;
+    if (regenerateButton?.isConnected) regenerateButton.disabled = false;
+  }
 }
 
 async function onRecommendationAction(event) {
   const button = event.target.closest('[data-copilot-action]');
   if (!button) return;
-  const recommendation = currentAnalysis?.analysis?.recommendations?.find(item =>
-    item.id === button.dataset.recommendationId
-  );
+  const recommendation = getSectionRecommendation(button.dataset.recommendationId);
   if (!recommendation) return;
   const action = button.dataset.copilotAction;
-  if (action === 'insert-heading' || action === 'insert-paragraph') {
-    insertAcceptedText(recommendation, action === 'insert-heading' ? 'heading' : 'paragraph');
+  if (action === 'generate-section') {
+    await generateSection(recommendation);
+    return;
+  }
+  if (action === 'preview-section') {
+    renderSectionPreview(recommendation.id);
     return;
   }
   if (!['accept', 'reject'].includes(action)) return;
@@ -221,10 +379,10 @@ async function onRecommendationAction(event) {
     renderRecommendationList(
       document.getElementById('seoCopilotRecommendations'),
       currentAnalysis.analysis.recommendations,
-      { allowInsert: true }
+      { allowInsert: true, sectionDrafts }
     );
     setStatus(decision.status === 'accepted'
-      ? 'Accepted. Review the optional draft and insert it manually if useful.'
+      ? 'Accepted. Generate a complete section for this topic and review it before insertion.'
       : 'Rejected. This keyword will not be suggested again for this article.');
   } catch (error) {
     button.disabled = false;
@@ -232,12 +390,65 @@ async function onRecommendationAction(event) {
   }
 }
 
-export function setupEditorSeoCopilot() {
+function setupSectionPreview() {
+  const preview = document.getElementById('seoCopilotSectionPreview');
+  const fields = document.getElementById('seoCopilotSectionFields');
+  preview?.addEventListener('click', event => {
+    if (event.target.closest('[data-copilot-preview-close]')) {
+      preview.hidden = true;
+      return;
+    }
+    if (event.target.id === 'seoCopilotRegenerateSection') {
+      void generateSection(getSectionRecommendation(activeSectionRecommendationId));
+    }
+    if (event.target.id === 'seoCopilotInsertSection') {
+      const draft = getEditedSectionDraft();
+      if (!draft?.heading ||
+          draft.blocks.filter(block => block.type === 'p' && block.text.trim()).length < 2) {
+        setStatus('A section needs an H2 and at least two non-empty paragraphs before insertion.', true);
+        return;
+      }
+      if (!editorSectionInserter) {
+        setStatus('The article editor insertion feature is unavailable. Reload the editor and try again.', true);
+        return;
+      }
+      editorSectionInserter(createSectionHtml(draft));
+      preview.hidden = true;
+      setStatus('Complete section inserted at the editor cursor. Review it in the article before saving.');
+    }
+  });
+  fields?.addEventListener('input', () => {
+    const draft = getEditedSectionDraft();
+    if (draft) sectionDrafts.set(activeSectionRecommendationId, draft);
+    updateInsertButtonState();
+  });
+  fields?.addEventListener('click', event => {
+    const button = event.target.closest('[data-copilot-paragraph-action]');
+    if (!button) return;
+    const row = button.closest('[data-section-block]');
+    if (!row) return;
+    const index = Number(row.dataset.blockIndex);
+    const draft = getEditedSectionDraft();
+    if (!draft) return;
+    if (button.dataset.copilotParagraphAction === 'remove') {
+      draft.blocks.splice(index, 1);
+      sectionDrafts.set(activeSectionRecommendationId, draft);
+      renderSectionPreview(activeSectionRecommendationId);
+    } else {
+      const recommendation = getSectionRecommendation(activeSectionRecommendationId);
+      void generateSection(recommendation, { paragraphIndex: index });
+    }
+  });
+}
+
+export function setupEditorSeoCopilot({ insertSection } = {}) {
   if (initialized) return;
   initialized = true;
+  editorSectionInserter = insertSection || null;
   const container = document.getElementById('seoCopilotPanel');
   if (!container) return;
 
+  setupSectionPreview();
   document.getElementById('seoCopilotRun')?.addEventListener('click', () => scheduleAnalysis(true));
   document.getElementById('seoCopilotRecommendations')?.addEventListener('click', onRecommendationAction);
   document.getElementById('postEditorForm')?.addEventListener('input', event => {
@@ -254,11 +465,14 @@ export function setupEditorSeoCopilot() {
   });
   if (params.has('articleId')) {
     void getSeoCopilotJson(`/api/analytics?service=seo-copilot&${params}`)
-      .then(data => renderRecommendationList(
-        document.getElementById('seoCopilotRecommendations'),
-        data.recommendations.filter(item => item.status !== 'pending'),
-        { allowInsert: true }
-      ))
+      .then(data => {
+        currentAnalysis = { recommendations: data.recommendations };
+        renderRecommendationList(
+          document.getElementById('seoCopilotRecommendations'),
+          data.recommendations.filter(item => item.status !== 'pending'),
+          { allowInsert: true, sectionDrafts }
+        );
+      })
       .catch(error => setStatus(error.message || 'Could not load recommendation history.', true));
   }
   scheduleAnalysis();

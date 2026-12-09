@@ -67,6 +67,29 @@ export async function analyzeArticle(article, { force = false, signal } = {}) {
   });
 }
 
+export async function generateArticleSection(article, { signal } = {}) {
+  return getSeoCopilotJson(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({ action: 'generate-section', ...article }),
+  });
+}
+
+export async function regenerateSectionParagraph(article, section, paragraphIndex, { signal } = {}) {
+  return getSeoCopilotJson(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      action: 'regenerate-paragraph',
+      ...article,
+      section,
+      paragraphIndex,
+    }),
+  });
+}
+
 export async function decideRecommendation(recommendationId, status) {
   return getSeoCopilotJson(API_URL, {
     method: 'POST',
@@ -102,7 +125,10 @@ function appendList(container, values, emptyMessage) {
   container.appendChild(list);
 }
 
-export function renderRecommendationList(container, recommendations, { allowInsert = false } = {}) {
+export function renderRecommendationList(container, recommendations, {
+  allowInsert = false,
+  sectionDrafts = new Map(),
+} = {}) {
   if (!container) return;
   container.replaceChildren();
   if (!recommendations?.length) {
@@ -150,22 +176,22 @@ export function renderRecommendationList(container, recommendations, { allowInse
       reject.dataset.recommendationId = recommendation.id;
       reject.textContent = 'Reject';
       actions.append(accept, reject);
-    } else if (recommendation.status === 'accepted' && allowInsert) {
-      const insertHeading = document.createElement('button');
-      insertHeading.type = 'button';
-      insertHeading.className = 'action-btn-sm';
-      insertHeading.dataset.copilotAction = 'insert-heading';
-      insertHeading.dataset.recommendationId = recommendation.id;
-      insertHeading.textContent = 'Insert H2 at end';
-      insertHeading.disabled = !recommendation.suggestedHeading;
-      const insertParagraph = document.createElement('button');
-      insertParagraph.type = 'button';
-      insertParagraph.className = 'action-btn-sm';
-      insertParagraph.dataset.copilotAction = 'insert-paragraph';
-      insertParagraph.dataset.recommendationId = recommendation.id;
-      insertParagraph.textContent = 'Insert paragraph at end';
-      insertParagraph.disabled = !recommendation.suggestedParagraph;
-      actions.append(insertHeading, insertParagraph);
+    }
+    if (allowInsert) {
+      const generate = document.createElement('button');
+      generate.type = 'button';
+      generate.className = 'action-btn-sm';
+      generate.dataset.copilotAction = 'generate-section';
+      generate.dataset.recommendationId = recommendation.id;
+      generate.textContent = 'Generate Full Section';
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'action-btn-sm';
+      preview.dataset.copilotAction = 'preview-section';
+      preview.dataset.recommendationId = recommendation.id;
+      preview.textContent = 'Preview Section';
+      preview.disabled = !sectionDrafts.has(recommendation.id);
+      actions.append(generate, preview);
     }
     if (actions.childElementCount) card.appendChild(actions);
     container.appendChild(card);

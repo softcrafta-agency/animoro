@@ -311,6 +311,57 @@
                 </ul>
               </details>
 
+              <details id="internalLinksPanel" class="admin-editor-details-panel">
+                <summary>
+                  <span>Internal Links</span>
+                  <small id="internalLinkCount">0 links</small>
+                </summary>
+                <div class="admin-editor-details-content">
+                  <div class="form-group">
+                    <label for="internalLinkSearch" class="form-label">Search published articles</label>
+                    <input type="search" id="internalLinkSearch" class="form-input" placeholder="Title, anime, category, author or keyword" autocomplete="off" />
+                  </div>
+                  <p id="internalLinkSearchStatus" class="editor-field-hint" role="status" aria-live="polite">Loading published articles…</p>
+                  <div id="internalLinkSuggestions" class="internal-link-list" aria-label="Suggested and searched articles"></div>
+                  <div class="form-group">
+                    <label for="internalLinkAnchorText" class="form-label">Custom anchor text</label>
+                    <input type="text" id="internalLinkAnchorText" class="form-input" maxlength="200" placeholder="Uses the selected article title if empty" />
+                  </div>
+                  <div id="selectedInternalLinks" class="selected-internal-links" aria-label="Selected internal links"></div>
+                  <button type="button" id="insertInternalLinkBtn" class="action-btn-sm" disabled>Insert link at cursor</button>
+                </div>
+              </details>
+
+              <details id="articleSchemaPanel" class="admin-editor-details-panel">
+                <summary>Article Schema</summary>
+                <div class="admin-editor-details-content">
+                  <div class="form-group">
+                    <label for="schemaType" class="form-label">Schema Type</label>
+                    <select id="schemaType" class="form-select">
+                      <option value="NewsArticle">NewsArticle</option>
+                      <option value="Article">Article</option>
+                      <option value="BlogPosting" selected>BlogPosting</option>
+                    </select>
+                  </div>
+                  <div class="article-schema-grid">
+                    <div class="form-group"><label for="schemaHeadline" class="form-label">Headline</label><input type="text" id="schemaHeadline" class="form-input" maxlength="200" /></div>
+                    <div class="form-group"><label for="schemaDescription" class="form-label">Description</label><textarea id="schemaDescription" class="form-textarea" maxlength="1000"></textarea></div>
+                    <div class="form-group"><label for="schemaImageUrl" class="form-label">Image URL</label><input type="url" id="schemaImageUrl" class="form-input" /></div>
+                    <div class="form-group"><label for="schemaAuthorName" class="form-label">Author Name</label><input type="text" id="schemaAuthorName" class="form-input" maxlength="100" /></div>
+                    <div class="form-group"><label for="schemaPublisherName" class="form-label">Publisher Name</label><input type="text" id="schemaPublisherName" class="form-input" maxlength="100" value="Animoro" /></div>
+                    <div class="form-group"><label for="schemaPublisherLogoUrl" class="form-label">Publisher Logo URL</label><input type="url" id="schemaPublisherLogoUrl" class="form-input" value="https://www.animoro.in/animoro-logo-circle.webp" /></div>
+                    <div class="form-group"><label for="schemaDatePublished" class="form-label">Date Published</label><input type="datetime-local" id="schemaDatePublished" class="form-input" /></div>
+                    <div class="form-group"><label for="schemaDateModified" class="form-label">Date Modified</label><input type="datetime-local" id="schemaDateModified" class="form-input" /></div>
+                    <div class="form-group"><label for="schemaArticleSection" class="form-label">Article Section</label><input type="text" id="schemaArticleSection" class="form-input" /></div>
+                    <div class="form-group"><label for="schemaKeywords" class="form-label">Keywords</label><input type="text" id="schemaKeywords" class="form-input" placeholder="Comma-separated keywords" /></div>
+                    <div class="form-group"><label for="schemaMainEntity" class="form-label">Main Entity</label><input type="text" id="schemaMainEntity" class="form-input" maxlength="300" /></div>
+                    <div class="form-group"><label for="schemaCanonicalUrl" class="form-label">Canonical URL</label><input type="url" id="schemaCanonicalUrl" class="form-input" /></div>
+                  </div>
+                  <p id="articleSchemaWarnings" class="editor-field-hint" role="status" aria-live="polite"></p>
+                  <pre id="articleSchemaPreview" class="article-schema-preview" aria-label="Generated JSON-LD preview"></pre>
+                </div>
+              </details>
+
               <details id="seoCopilotPanel" class="seo-copilot-panel" open>
                 <summary>
                   <span>Smart SEO Copilot</span>
@@ -331,6 +382,20 @@
                   <section class="seo-copilot-section">
                     <h4>Keyword and topic opportunities</h4>
                     <div id="seoCopilotRecommendations" class="seo-copilot-recommendations"></div>
+                    <section id="seoCopilotSectionPreview" class="seo-copilot-section-preview" aria-label="Generated section preview" hidden>
+                      <div class="seo-copilot-section-preview-header">
+                        <div>
+                          <h4>Section Preview</h4>
+                          <small id="seoCopilotSectionTopic"></small>
+                        </div>
+                        <button type="button" class="action-btn-sm" data-copilot-preview-close>Close Preview</button>
+                      </div>
+                      <div id="seoCopilotSectionFields"></div>
+                      <div class="seo-copilot-section-preview-actions">
+                        <button type="button" id="seoCopilotRegenerateSection" class="action-btn-sm">Regenerate Section</button>
+                        <button type="button" id="seoCopilotInsertSection" class="btn-cta">Insert Section</button>
+                      </div>
+                    </section>
                   </section>
                   <section class="seo-copilot-section">
                     <h4>Suggested headings</h4>

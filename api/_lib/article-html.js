@@ -3,13 +3,14 @@ import { ARTICLE_SITE_ORIGIN, getArticlePath, isValidArticleSlug } from '../../j
 import { getArticleSeo } from '../../js/article-seo.js';
 import { getAnimePath, isValidAnimeSlug } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
+import { normalizeArticleSchema } from '../../js/article-schema.js';
 
 export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
 
 const ARTICLE_CONTENT_TAGS = [
   'a', 'b', 'blockquote', 'br', 'caption', 'code', 'del', 'div', 'em',
   'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'iframe', 'img',
-  'ins', 'li', 'ol', 'p', 'pre', 's', 'span', 'strong', 'sub', 'sup',
+  'ins', 'li', 'ol', 'p', 'pre', 's', 'section', 'span', 'strong', 'sub', 'sup',
   'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul',
 ];
 
@@ -134,23 +135,26 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
   const authorRole = typeof post.authorRole === 'string' ? post.authorRole.trim() : '';
   const authorBio = typeof post.authorBio === 'string' ? post.authorBio.trim() : '';
   const authorSocialUrl = getSafeImageUrl(post.authorSocialUrl);
+  const configuredSchema = normalizeArticleSchema(post, canonicalUrl);
+  const configuredPublished = toIsoDateTime(configuredSchema.datePublished);
+  const configuredModified = toIsoDateTime(configuredSchema.dateModified);
+  const finalDatePublished = configuredPublished || datePublished;
+  const finalDateModified = configuredModified || dateModified;
   const schema = {
     '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: String(post.title || title),
-    description: typeof post.excerpt === 'string' && post.excerpt.trim()
-      ? post.excerpt.trim()
-      : description,
+    '@type': configuredSchema.schemaType,
+    headline: configuredSchema.headline,
+    description: configuredSchema.description,
     url: canonicalUrl,
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
     publisher: {
       '@type': 'Organization',
       '@id': `${SITE_ORIGIN}/#organization`,
-      name: 'Animoro',
+      name: configuredSchema.publisherName,
       url: `${SITE_ORIGIN}/`,
       logo: {
         '@type': 'ImageObject',
-        url: publisherLogoUrl,
+        url: configuredSchema.publisherLogoUrl || publisherLogoUrl,
       },
     },
     ...(authorName ? {
@@ -166,12 +170,15 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
           ...(authorSocialUrl ? { sameAs: [authorSocialUrl] } : {}),
         },
     } : {}),
-    ...(image ? { image: [image] } : {}),
-    ...(datePublished ? { datePublished } : {}),
-    ...(dateModified ? { dateModified } : {}),
-    ...(getArticleCategories(post).length
-      ? { articleSection: getArticleCategories(post) }
-      : {}),
+    ...(configuredSchema.imageUrl && getSafeImageUrl(configuredSchema.imageUrl)
+      ? { image: [getSafeImageUrl(configuredSchema.imageUrl)] }
+      : image ? { image: [image] } : {}),
+    ...(finalDatePublished ? { datePublished: finalDatePublished } : {}),
+    ...(finalDateModified ? { dateModified: finalDateModified } : {}),
+    ...(configuredSchema.articleSection
+      ? { articleSection: configuredSchema.articleSection.split(',').map(value => value.trim()).filter(Boolean) }
+      : getArticleCategories(post).length ? { articleSection: getArticleCategories(post) } : {}),
+    ...(configuredSchema.keywords ? { keywords: configuredSchema.keywords } : {}),
   };
 
   const breadcrumbs = [

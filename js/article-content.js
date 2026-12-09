@@ -2,7 +2,7 @@ const ALLOWED_TAGS = new Set([
   'A', 'B', 'BLOCKQUOTE', 'BR', 'CAPTION', 'CODE', 'DEL', 'DIV', 'EM',
   'FIGCAPTION', 'FIGURE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR',
   'I', 'IMG', 'INS', 'LI', 'OL', 'P', 'PRE', 'S', 'SPAN', 'SUB', 'SUP',
-  'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'U', 'UL', 'IFRAME',
+  'SECTION', 'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'U', 'UL', 'IFRAME',
 ]);
 
 const DROP_CONTENT_TAGS = new Set(['SCRIPT', 'STYLE', 'SVG', 'MATH', 'OBJECT', 'EMBED', 'FORM']);
