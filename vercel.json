@@ -292,7 +292,7 @@
       ]
     },
     {
-      "source": "/logo-small.webp",
+      "source": "/animoro-logo-circle.png",
       "headers": [
         {
           "key": "Cache-Control",
