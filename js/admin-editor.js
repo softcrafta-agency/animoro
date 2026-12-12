@@ -1758,7 +1758,7 @@ function populateSchemaDefaults({ preserve = false } = {}) {
   setDefault('schemaImageUrl', draft.coverImage);
   setDefault('schemaAuthorName', draft.authorName);
   setDefault('schemaPublisherName', 'Animoro');
-  setDefault('schemaPublisherLogoUrl', 'https://www.animoro.in/animoro-logo-circle.webp');
+  setDefault('schemaPublisherLogoUrl', 'https://www.animoro.in/animoro-logo-circle.png');
   setDefault('schemaArticleSection', selectedArticleCategories.join(', '));
   setDefault('schemaKeywords', postTags.join(', '));
   setDefault('schemaCanonicalUrl', canonicalUrl);
@@ -3027,7 +3027,7 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
     document.getElementById('schemaImageUrl').value = savedSchema.imageUrl || post.coverImage || '';
     document.getElementById('schemaAuthorName').value = savedSchema.authorName || post.authorName || '';
     document.getElementById('schemaPublisherName').value = savedSchema.publisherName || 'Animoro';
-    document.getElementById('schemaPublisherLogoUrl').value = savedSchema.publisherLogoUrl || 'https://www.animoro.in/animoro-logo-circle.webp';
+    document.getElementById('schemaPublisherLogoUrl').value = savedSchema.publisherLogoUrl || 'https://www.animoro.in/animoro-logo-circle.png';
     document.getElementById('schemaDatePublished').value = toDatetimeLocalValue(savedSchema.datePublished || post.publishedAt);
     document.getElementById('schemaDateModified').value = toDatetimeLocalValue(savedSchema.dateModified || post.updatedAt);
     document.getElementById('schemaArticleSection').value = savedSchema.articleSection ||
@@ -3427,7 +3427,7 @@ async function submitArticle(e) {
       imageUrl: document.getElementById('schemaImageUrl')?.value.trim() || coverImageToSave,
       authorName: document.getElementById('schemaAuthorName')?.value.trim() || authorName,
       publisherName: document.getElementById('schemaPublisherName')?.value.trim() || 'Animoro',
-      publisherLogoUrl: document.getElementById('schemaPublisherLogoUrl')?.value.trim() || 'https://www.animoro.in/animoro-logo-circle.webp',
+      publisherLogoUrl: document.getElementById('schemaPublisherLogoUrl')?.value.trim() || 'https://www.animoro.in/animoro-logo-circle.png',
       datePublished: schemaDatePublished,
       dateModified: editingPostId || status === 'published'
         ? new Date().toISOString()

@@ -86,12 +86,12 @@ async function initCategoryPage() {
   ensureMetaTag('property', 'og:title', metadata.title);
   ensureMetaTag('property', 'og:description', metadata.description);
   ensureMetaTag('property', 'og:url', canonicalUrl);
-  ensureMetaTag('property', 'og:image', 'https://www.animoro.in/animoro-logo-social.jpg');
+  ensureMetaTag('property', 'og:image', 'https://www.animoro.in/animoro-logo-social.png');
   ensureMetaTag('property', 'og:image:alt', 'Animoro logo');
   ensureMetaTag('name', 'twitter:card', 'summary_large_image');
   ensureMetaTag('name', 'twitter:title', metadata.title);
   ensureMetaTag('name', 'twitter:description', metadata.description);
-  ensureMetaTag('name', 'twitter:image', 'https://www.animoro.in/animoro-logo-social.jpg');
+  ensureMetaTag('name', 'twitter:image', 'https://www.animoro.in/animoro-logo-social.png');
   ensureMetaTag('name', 'twitter:image:alt', 'Animoro logo');
   ensureCanonical(canonicalUrl);
 

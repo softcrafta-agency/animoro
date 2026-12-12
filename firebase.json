@@ -87,7 +87,7 @@
         ]
       },
       {
-        "source": "/animoro-logo-circle.webp",
+        "source": "/animoro-logo-circle.png",
         "headers": [
           {
             "key": "Cache-Control",
@@ -96,7 +96,7 @@
         ]
       },
       {
-        "source": "/animoro-logo-social.jpg",
+        "source": "/animoro-logo-social.png",
         "headers": [
           {
             "key": "Cache-Control",

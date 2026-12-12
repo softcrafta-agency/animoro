@@ -82,7 +82,7 @@ export function createSideStory(post) {
   const href = getArticlePath(post);
   const item = document.createElement('article');
   item.className = 'side-story';
-  item.innerHTML = `<a href="${escapeHtml(href)}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(getSafeImageUrl(post.coverImage, '/animoro-logo-circle.webp'))}" alt="" width="140" height="88" loading="lazy" /></a>
+  item.innerHTML = `<a href="${escapeHtml(href)}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(getSafeImageUrl(post.coverImage, '/animoro-logo-circle.png'))}" alt="" width="140" height="88" loading="lazy" /></a>
     <div><h3><a href="${escapeHtml(href)}">${escapeHtml(post.title || 'Untitled article')}</a></h3><p>${escapeHtml(formatDate(post.publishedAt))}</p></div>`;
   return item;
 }

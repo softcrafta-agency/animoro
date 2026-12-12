@@ -70,7 +70,7 @@ test('homepage metadata and structured data declare the Animoro identity and fun
 
   assert.equal(organization['@id'], 'https://www.animoro.in/#organization');
   assert.equal(organization.name, 'Animoro');
-  assert.equal(organization.logo.url, 'https://www.animoro.in/animoro-logo-circle.webp');
+  assert.equal(organization.logo.url, 'https://www.animoro.in/animoro-logo-circle.png');
   assert.equal(website.publisher['@id'], organization['@id']);
   assert.equal(website.potentialAction.target, 'https://www.animoro.in/search.html?q={search_term_string}');
   assert.equal(faq, undefined);

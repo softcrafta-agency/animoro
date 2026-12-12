@@ -35,7 +35,7 @@ export function normalizeArticleSchema(post = {}, canonicalUrl = '') {
       : 'Animoro',
     publisherLogoUrl: typeof configured.publisherLogoUrl === 'string' && configured.publisherLogoUrl.trim()
       ? configured.publisherLogoUrl.trim()
-      : 'https://www.animoro.in/animoro-logo-circle.webp',
+      : 'https://www.animoro.in/animoro-logo-circle.png',
     datePublished: typeof configured.datePublished === 'string' && configured.datePublished.trim()
       ? configured.datePublished.trim()
       : '',

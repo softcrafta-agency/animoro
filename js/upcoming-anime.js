@@ -285,7 +285,7 @@ function renderUpcomingDetail(anime) {
   const poster = getSafeExternalUrl(anime.poster || anime.coverImage);
   const shareImage = poster.startsWith('https:')
     ? poster
-    : 'https://www.animoro.in/animoro-logo-social.jpg';
+    : 'https://www.animoro.in/animoro-logo-social.png';
   const imageAlt = poster.startsWith('https:') ? `${title} poster` : 'Animoro logo';
   document.title = pageTitle;
   setMeta('name', 'description', shareDescription);

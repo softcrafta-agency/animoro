@@ -37,7 +37,7 @@ test('accepts supported schema types and rejects invalid canonical or dates', ()
       imageUrl: 'https://images.example.test/news.webp',
       authorName: 'Animoro',
       publisherName: 'Animoro',
-      publisherLogoUrl: 'https://www.animoro.in/animoro-logo-circle.webp',
+      publisherLogoUrl: 'https://www.animoro.in/animoro-logo-circle.png',
       datePublished: '2026-12-09T12:00:00.000Z',
       canonicalUrl: 'https://www.animoro.in/blog/news',
     },

@@ -69,7 +69,7 @@ test('renders a manually configured NewsArticle schema without duplicate Article
       imageUrl: 'https://images.example.test/news.webp',
       authorName: 'Amit',
       publisherName: 'Animoro',
-      publisherLogoUrl: 'https://www.animoro.in/animoro-logo-circle.webp',
+      publisherLogoUrl: 'https://www.animoro.in/animoro-logo-circle.png',
       datePublished: '2026-12-09T10:00:00.000Z',
       canonicalUrl: 'https://www.animoro.in/blog/news-headline',
     },

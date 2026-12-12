@@ -24,7 +24,7 @@ const ANIME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*--([1-9]\d*)$/i;
 const TENRAI_TIMEOUT_MS = 10000;
 const CATEGORY_PAGE_SIZE = 9;
 const MAX_CATEGORY_PAGE = 100;
-const DEFAULT_SOCIAL_IMAGE = 'https://www.animoro.in/animoro-logo-social.jpg';
+const DEFAULT_SOCIAL_IMAGE = 'https://www.animoro.in/animoro-logo-social.png';
 
 function escapeHtml(value) {
   return String(value ?? '')

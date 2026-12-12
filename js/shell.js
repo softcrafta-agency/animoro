@@ -126,7 +126,7 @@ export function attachSuggestions(input, { container, onSubmit, limit = 6 } = {}
         </a>`).join('');
       const articleHtml = globalResult.articles.map(article => `
         <a class="suggest-item" role="option" id="${listId}-${index++}" aria-selected="false" href="${escapeHtml(article.href)}">
-          <img src="${escapeHtml(getSafeImageUrl(article.image, '/animoro-logo-circle.webp'))}" alt="" width="38" height="54" loading="lazy" />
+          <img src="${escapeHtml(getSafeImageUrl(article.image, '/animoro-logo-circle.png'))}" alt="" width="38" height="54" loading="lazy" />
           <span><strong>${escapeHtml(article.title)}</strong><span>Article · ${escapeHtml(article.category)}</span></span>
         </a>`).join('');
       list.innerHTML = `${animeHtml}${articleHtml}` ||
