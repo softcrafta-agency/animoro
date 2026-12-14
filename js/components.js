@@ -144,7 +144,7 @@ export function createWideCard(anime, { note = '' } = {}) {
   const card = el('article', { className: 'wide-card' });
   const imageLink = el('a', { href, tabindex: '-1', 'aria-hidden': 'true' });
   imageLink.append(posterImage(anime?.coverImage || anime?.poster, ''));
-  const body = el('div');
+  const body = el('div', { className: 'wide-card-body' });
   const heading = el('h3');
   heading.append(el('a', { href, text: anime?.title || 'Untitled anime' }));
   const meta = el('p', { className: 'poster-meta' });

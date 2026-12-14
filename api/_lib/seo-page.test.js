@@ -304,6 +304,35 @@ test('author pages render published articles, unique SEO metadata, and Person st
   assert.match(response.body, /profile/);
 });
 
+test('author profiles capitalize the visible name while preserving stored name in SEO and schema', async () => {
+  const handler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        authors: [{ id: 'author-sayed', name: 'sayed shoaib', slug: 'sayed-shoaib' }],
+        posts: [{
+          id: 'sayed-article',
+          title: 'Sayed Article',
+          slug: 'sayed-article',
+          status: 'published',
+          authorId: 'author-sayed',
+          authorSlug: 'sayed-shoaib',
+        }],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('A valid author page must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('author', { slug: 'sayed-shoaib' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<title>sayed shoaib \| Anime Writer &amp; Articles \| Animoro<\/title>/);
+  assert.match(response.body, /<h1>Sayed Shoaib<\/h1>/);
+  const person = JSON.parse(response.body.match(/<script id="authorPersonJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(person.name, 'sayed shoaib');
+});
+
 test('invalid author slugs return 404 without querying author records', async () => {
   const handler = createSeoPageHandler({
     getServices() {

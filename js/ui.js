@@ -7,6 +7,7 @@ import { initializeVisitorAnalytics, trackAnimeInteraction } from './visitor-ana
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { formatUpcomingReleaseDate, getUpcomingReleaseDescription } from './upcoming-date.js';
 import { getArticleCategories } from './article-editor-fields.js';
+import { formatAuthorDisplayName } from './author-data.js';
 
 initializeVisitorAnalytics();
 
@@ -39,8 +40,9 @@ export function createArticleCard(id, post) {
   ).join('');
   const excerpt = escapeHtml(post.excerpt || '');
   const rawAuthorName = typeof post.authorName === 'string' ? post.authorName.trim() : '';
-  const authorName = rawAuthorName
-    ? escapeHtml(rawAuthorName)
+  const displayAuthorName = formatAuthorDisplayName(rawAuthorName);
+  const authorName = displayAuthorName
+    ? escapeHtml(displayAuthorName)
     : '';
   const authorSlug = typeof post.authorSlug === 'string' &&
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)

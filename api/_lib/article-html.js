@@ -4,6 +4,7 @@ import { getArticleSeo } from '../../js/article-seo.js';
 import { getAnimePath, isValidAnimeSlug } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
 import { normalizeArticleSchema } from '../../js/article-schema.js';
+import { formatAuthorDisplayName } from '../../js/author-data.js';
 
 export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
 
@@ -333,9 +334,7 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
   const articleSlug = typeof post.slug === 'string' && post.slug.trim()
     ? post.slug.trim()
     : String(post.id || currentId || '');
-  const authorName = typeof post.authorName === 'string' && post.authorName.trim()
-    ? post.authorName.trim()
-    : '';
+  const authorName = formatAuthorDisplayName(post.authorName);
   const authorSlug = typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
     ? post.authorSlug
     : '';
@@ -432,7 +431,7 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
 }
 
 function renderAuthorInformation(post) {
-  const name = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  const name = formatAuthorDisplayName(post.authorName);
   if (!name) return '';
   const slug = typeof post.authorSlug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
     ? post.authorSlug

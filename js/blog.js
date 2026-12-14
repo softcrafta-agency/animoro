@@ -12,6 +12,7 @@ import { getArticleSeo } from './article-seo.js';
 import { shouldSkipPublicArticleView } from './article-view-policy.js';
 import { trackArticlePageView } from './visitor-analytics.js';
 import { getArticleCategories } from './article-editor-fields.js';
+import { formatAuthorDisplayName } from './author-data.js';
 
 const VISITOR_ID_KEY = 'animoro_visitor_id';
 const THEME_STORAGE_KEY = 'animoro-theme';
@@ -551,7 +552,7 @@ function renderArticleFooter(title, canonicalUrl, slug) {
 }
 
 function renderAuthorProfile(post) {
-  const name = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  const name = formatAuthorDisplayName(post.authorName);
   if (!name) return '';
   const slug = typeof post.authorSlug === 'string' &&
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug) ? post.authorSlug : '';
@@ -587,9 +588,7 @@ function renderArticle(container, post, canonicalUrl) {
     (!isoPublishedDate || Date.parse(modifiedDate) > Date.parse(isoPublishedDate))
     ? formatDate(modifiedDate)
     : '';
-  const authorName = typeof post.authorName === 'string' && post.authorName.trim()
-    ? post.authorName.trim()
-    : '';
+  const authorName = formatAuthorDisplayName(post.authorName);
   const title = post.title || 'Untitled Article';
   const articleSlug = typeof post.slug === 'string' && post.slug.trim()
     ? post.slug.trim()

@@ -1,5 +1,6 @@
 import { getArticlePath } from '../../js/article-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
+import { formatAuthorDisplayName } from '../../js/author-data.js';
 import { escapeHtml, getSafeImageUrl } from '../../js/html-utils.js';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=800&q=80';
@@ -25,7 +26,7 @@ export function renderArticleCard(post) {
     `<a class="badge-category" href="/category.html?category=${encodeURIComponent(name)}">${escapeHtml(name)}</a>`
   ).join('');
   const excerpt = escapeHtml(post.excerpt || '');
-  const authorName = typeof post.authorName === 'string' ? post.authorName.trim() : '';
+  const authorName = formatAuthorDisplayName(post.authorName);
   const authorSlug = typeof post.authorSlug === 'string' &&
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.authorSlug)
     ? post.authorSlug

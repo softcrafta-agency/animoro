@@ -67,6 +67,8 @@ test('renders published article cards in the canonical listing HTML', async () =
         slug: 'published-useful',
         status: 'published',
         category: 'Guides',
+        authorName: 'softcrafta',
+        authorSlug: 'softcrafta',
         excerpt: '<script>alert(1)</script>Useful excerpt.',
         publishedAt: new Date('2026-11-09T12:00:00Z'),
       },
@@ -87,6 +89,7 @@ test('renders published article cards in the canonical listing HTML', async () =
   assert.match(response.body, /<title>Anime News, Reviews &amp; Guides \| Animoro<\/title>/);
   assert.match(response.body, /href="\/blog\/published-useful"/);
   assert.match(response.body, /Published &amp; Useful/);
+  assert.match(response.body, /href="\/author\/softcrafta">Softcrafta<\/a>/);
   assert.match(response.body, /&lt;script&gt;alert\(1\)&lt;\/script&gt;Useful excerpt\./);
   assert.doesNotMatch(response.body, /Draft Story|Missing Slug|BLOG_ARTICLES/);
   assert.doesNotMatch(response.body, /BLOG_PAGINATION/);

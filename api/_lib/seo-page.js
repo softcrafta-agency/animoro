@@ -7,7 +7,7 @@ import { isValidArticleSlug } from '../../js/article-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
 import { getAnimeCanonicalUrl, isValidAnimeDetailSlug } from '../../js/anime-url.js';
 import { getUpcomingAnimeCanonicalUrl } from '../../js/upcoming-url.js';
-import { isValidAuthorSlug } from '../../js/author-data.js';
+import { formatAuthorDisplayName, isValidAuthorSlug } from '../../js/author-data.js';
 import { normalizeAnime } from '../../js/anime-api.js';
 import { getTenraiRequestUrl, isValidTenraiPayload } from './tenrai.js';
 import { createAnimeStructuredData } from '../../js/anime-structured-data.js';
@@ -479,6 +479,7 @@ async function renderAuthorWithServices(template, slug, page, getServices) {
   const author = await loadAuthorRecord(firestore, slug);
   if (!author) return null;
   const posts = await loadAuthorArticles(firestore, author);
+  const displayName = formatAuthorDisplayName(author.name);
   const pageCount = Math.max(1, Math.ceil(posts.length / CATEGORY_PAGE_SIZE));
   if (page > pageCount) return null;
   const pagePosts = posts.slice((page - 1) * CATEGORY_PAGE_SIZE, page * CATEGORY_PAGE_SIZE);
@@ -496,12 +497,12 @@ async function renderAuthorWithServices(template, slug, page, getServices) {
   html = setMeta(html, 'property', 'og:image:alt', author.profileImage ? `${author.name} profile` : 'Animoro logo');
   html = setMeta(html, 'name', 'twitter:image', socialImage);
   html = setMeta(html, 'name', 'twitter:image:alt', author.profileImage ? `${author.name} profile` : 'Animoro logo');
-  html = replaceElementContents(html, 'authorBreadcrumbCurrent', escapeHtml(author.name));
-  html = replaceElementContents(html, 'authorArticlesHeading', `Articles by ${escapeHtml(author.name)}`);
+  html = replaceElementContents(html, 'authorBreadcrumbCurrent', escapeHtml(displayName));
+  html = replaceElementContents(html, 'authorArticlesHeading', `Articles by ${escapeHtml(displayName)}`);
   const profileContent = `<div class="author-page-avatar">${author.profileImage
-    ? `<img src="${escapeHtml(author.profileImage)}" alt="${escapeHtml(author.name)}" width="160" height="160" loading="eager" decoding="async" />`
-    : `<span aria-hidden="true">${escapeHtml(author.name.charAt(0).toUpperCase())}</span>`}</div>
-    <div class="author-page-copy"><p class="eyebrow">Animoro Contributor</p><h1>${escapeHtml(author.name)}</h1>
+    ? `<img src="${escapeHtml(author.profileImage)}" alt="${escapeHtml(displayName)}" width="160" height="160" loading="eager" decoding="async" />`
+    : `<span aria-hidden="true">${escapeHtml(displayName.charAt(0).toUpperCase())}</span>`}</div>
+    <div class="author-page-copy"><p class="eyebrow">Animoro Contributor</p><h1>${escapeHtml(displayName)}</h1>
     ${author.role ? `<p class="author-page-role">${escapeHtml(author.role)}</p>` : ''}
     ${author.bio ? `<p>${escapeHtml(author.bio)}</p>` : ''}
     <p class="author-page-count">${posts.length} published article${posts.length === 1 ? '' : 's'}</p>

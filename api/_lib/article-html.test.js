@@ -110,6 +110,21 @@ test('links Animoro article bylines to the Organization entity', () => {
   assert.doesNotMatch(html, /"author":\{"@type":"Person","name":"animoro"\}/);
 });
 
+test('capitalizes visible article author names without changing stored names in structured data', () => {
+  const html = renderArticleDocument(template, {
+    id: 'lowercase-author',
+    title: 'Author Display',
+    slug: 'author-display',
+    authorName: 'softcrafta',
+    authorSlug: 'softcrafta',
+    content: '<p>Article body.</p>',
+  });
+
+  assert.match(html, /class="article-author-name">Softcrafta<\/a>/);
+  assert.match(html, /<h2 id="articleAuthorHeading"><a href="\/author\/softcrafta">Softcrafta<\/a><\/h2>/);
+  assert.match(html, /"author":\{"@type":"Person","name":"softcrafta"/);
+});
+
 test('does not display missing author, category, or publication metadata', () => {
   const html = renderArticleDocument(template, {
     id: 'article-without-display-metadata',
