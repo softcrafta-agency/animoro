@@ -1,12 +1,14 @@
 const RELEASE_STATUSES = new Set(['Scheduled', 'Released', 'Delayed', 'Cancelled']);
-export const EPISODE_LIVE_WINDOW_MS = 5 * 60 * 1000;
 
-export function getEpisodeCountdownState(releaseInstant, releaseStatus, now = Date.now()) {
+export function getEpisodeCountdownState(releaseInstant, releaseStatus, now = Date.now(), durationMinutes = 0) {
   if (releaseStatus === 'Cancelled') return 'cancelled';
   if (releaseStatus === 'Released') return 'released';
   if (!Number.isFinite(releaseInstant)) return 'unknown';
   if (releaseInstant > now) return 'upcoming';
-  return now - releaseInstant < EPISODE_LIVE_WINDOW_MS ? 'releasing' : 'released';
+  const durationMs = Number.isFinite(durationMinutes) && durationMinutes > 0
+    ? durationMinutes * 60 * 1000
+    : 0;
+  return durationMs > 0 && now - releaseInstant < durationMs ? 'releasing' : 'released';
 }
 
 export function getCountdownParts(remainingMs) {
@@ -221,6 +223,26 @@ export function getReleaseInstant(schedule) {
     schedule.episodeReleaseTime,
     schedule.episodeTimezone
   );
+}
+
+export function getNextEpisodeSchedule(schedules, now = Date.now()) {
+  return schedules
+    .map(anime => {
+      if (!isValidReleaseSchedule(anime) ||
+          ['Delayed', 'Cancelled', 'Released'].includes(anime.episodeReleaseStatus)) return null;
+      const releaseInstant = getReleaseInstant(anime);
+      if (releaseInstant === null) return null;
+      const durationMinutes = Number(anime.episodeDurationMinutes) || 0;
+      const state = getEpisodeCountdownState(releaseInstant, anime.episodeReleaseStatus, now, durationMinutes);
+      return state === 'upcoming' || state === 'releasing'
+        ? { anime, releaseInstant, state }
+        : null;
+    })
+    .filter(Boolean)
+    .sort((left, right) =>
+      left.releaseInstant - right.releaseInstant ||
+      String(left.anime.title || '').localeCompare(String(right.anime.title || ''))
+    )[0] || null;
 }
 
 export function formatCalendarDate(date, timeZone, options = {}) {

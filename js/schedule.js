@@ -11,6 +11,7 @@ import {
   getCalendarDateKey,
   getCountdownParts,
   getEpisodeCountdownState,
+  getNextEpisodeSchedule,
   getReleaseInstant,
   isValidReleaseSchedule,
 } from './anime-release-calendar.js';
@@ -24,8 +25,6 @@ let episodeScheduleRecords = [];
 let episodeSchedulesLoaded = false;
 let episodeScheduleError = false;
 let episodeEntries = [];
-let featuredEpisodes = [];
-let featuredIndex = 0;
 let countdownInterval = null;
 let episodeRefreshInterval = null;
 
@@ -108,7 +107,12 @@ function getEpisodeEntries(now = Date.now()) {
   const entries = episodeScheduleRecords.flatMap(anime => {
     if (!isValidReleaseSchedule(anime)) return [];
     const releaseInstant = getReleaseInstant(anime);
-    const state = getEpisodeCountdownState(releaseInstant, anime.episodeReleaseStatus, now);
+    const state = getEpisodeCountdownState(
+      releaseInstant,
+      anime.episodeReleaseStatus,
+      now,
+      Number(anime.episodeDurationMinutes) || 0
+    );
     const today = getCalendarDateKey(new Date(now), anime.episodeTimezone);
     if (anime.episodeReleaseDate < today) return [];
     return [{ anime, releaseInstant, state }];
@@ -165,7 +169,7 @@ function getEpisodeGenres(anime) {
 
 function getEpisodeReleaseLabels(entry) {
   const { anime, releaseInstant } = entry;
-  const viewerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local timezone';
+  const viewerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
 
   if (releaseInstant !== null) {
     const instant = new Date(releaseInstant);
@@ -210,9 +214,9 @@ function createReleaseMetadata(entry) {
 
 function getCountdownStatusText(state) {
   return {
-    upcoming: 'UPCOMING',
-    releasing: 'LIVE · RELEASING NOW',
-    released: 'RELEASED',
+    upcoming: 'NEXT EPISODE IN',
+    releasing: 'AIRING NOW',
+    released: 'AIRED',
     unknown: 'RELEASE TIME UNAVAILABLE',
     cancelled: 'CANCELLED',
   }[state] || 'RELEASE TIME UNAVAILABLE';
@@ -228,13 +232,22 @@ function setCountdownState(countdown, state, now = Date.now()) {
   const parts = getCountdownParts(Number(countdown.dataset.releaseInstant) - now);
   Object.entries(parts).forEach(([unit, value]) => {
     const number = countdown.querySelector(`[data-countdown-unit="${unit}"] .episode-countdown-value`);
-    if (number) number.textContent = String(value).padStart(2, '0');
+    const nextValue = String(value).padStart(2, '0');
+    if (number && number.textContent !== nextValue) {
+      number.textContent = nextValue;
+      if (unit === 'seconds' && countdown.hasAttribute('data-featured-countdown')) {
+        number.classList.remove('is-ticking');
+        void number.offsetWidth;
+        number.classList.add('is-ticking');
+      }
+    }
   });
 }
 
-function createCountdown(entry) {
+function createCountdown(entry, featured = false) {
   const countdown = createTextElement('div', 'episode-countdown');
   countdown.dataset.episodeCountdown = '';
+  if (featured) countdown.dataset.featuredCountdown = '';
   countdown.append(createTextElement('p', 'episode-countdown-status', ''));
 
   const units = createTextElement('div', 'episode-countdown-units');
@@ -255,6 +268,9 @@ function createCountdown(entry) {
   if (entry.releaseInstant !== null) {
     countdown.dataset.releaseInstant = String(entry.releaseInstant);
     countdown.dataset.releaseStatus = entry.anime.episodeReleaseStatus;
+    if (Number.isFinite(Number(entry.anime.episodeDurationMinutes)) && Number(entry.anime.episodeDurationMinutes) > 0) {
+      countdown.dataset.durationMinutes = String(Number(entry.anime.episodeDurationMinutes));
+    }
   }
   setCountdownState(countdown, entry.state);
   return countdown;
@@ -288,6 +304,7 @@ function createEpisodeCard(entry, featured = false) {
   const { anime } = entry;
   const card = createTextElement('article', featured ? 'episode-feature-card' : 'episode-schedule-card');
   const content = createTextElement('div', 'episode-card-content');
+  if (featured) content.append(createTextElement('p', 'episode-next-label', 'NEXT EPISODE'));
   const heading = createTextElement('h3', 'episode-card-title', anime.title || 'Untitled anime');
   const episode = anime.episodeNumber
     ? createTextElement('p', 'episode-card-number', `Episode ${anime.episodeNumber}${anime.episodeTitle ? ` · ${anime.episodeTitle}` : ''}`)
@@ -303,7 +320,7 @@ function createEpisodeCard(entry, featured = false) {
   if (status) content.append(status);
   const genres = getEpisodeGenres(anime);
   if (genres) content.append(genres);
-  content.append(createReleaseMetadata(entry), createCountdown(entry));
+  content.append(createReleaseMetadata(entry), createCountdown(entry, featured));
 
   if (typeof anime.episodeReleaseNotes === 'string' && anime.episodeReleaseNotes.trim()) {
     content.append(createTextElement('p', 'episode-release-notes', anime.episodeReleaseNotes.trim()));
@@ -334,8 +351,15 @@ function updateEpisodeCountdowns(now = Date.now()) {
   let shouldRerender = false;
   document.querySelectorAll('[data-episode-countdown][data-release-instant]').forEach(countdown => {
     const releaseInstant = Number(countdown.dataset.releaseInstant);
-    const state = getEpisodeCountdownState(releaseInstant, countdown.dataset.releaseStatus, now);
-    if (countdown.dataset.state === 'releasing' && state === 'released') shouldRerender = true;
+    const state = getEpisodeCountdownState(
+      releaseInstant,
+      countdown.dataset.releaseStatus,
+      now,
+      Number(countdown.dataset.durationMinutes) || 0
+    );
+    if (countdown.hasAttribute('data-featured-countdown') && countdown.dataset.state !== state) {
+      shouldRerender = true;
+    }
     setCountdownState(countdown, state, now);
   });
   if (shouldRerender) renderEpisodeCountdowns();
@@ -349,30 +373,21 @@ function renderEpisodeCountdowns() {
   }
   const now = Date.now();
   episodeEntries = getEpisodeEntries(now);
-  featuredEpisodes = episodeEntries.filter(({ state }) =>
-    state === 'upcoming' || state === 'unknown' || state === 'releasing'
-  );
-  featuredIndex = featuredEpisodes.length ? featuredIndex % featuredEpisodes.length : 0;
+  const nextEpisode = getNextEpisodeSchedule(episodeScheduleRecords, now);
 
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local timezone';
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
   $('episodeCountdownNote').textContent =
-    `Published Animoro episode dates are shown in ${timezone.replace(/_/g, ' ')} when an exact time is available. Recurring weekly broadcasts are not episode-specific.`;
+    `The next episode uses a published date and time, shown in ${timezone.replace(/_/g, ' ')}. Weekly broadcasts are not episode-specific.`;
 
   const feature = $('featuredEpisode');
-  if (featuredEpisodes.length) {
-    feature.replaceChildren(createEpisodeCard(featuredEpisodes[featuredIndex], true));
+  if (nextEpisode) {
+    feature.replaceChildren(createEpisodeCard(nextEpisode, true));
   } else {
     const message = episodeEntries.length
-      ? 'No upcoming episode schedules are currently available.'
+      ? 'No upcoming episode has a confirmed time. Published schedules remain listed below.'
       : 'No published episode schedules are currently available.';
     feature.replaceChildren(createTextElement('p', 'episode-schedule-message', message));
   }
-
-  const navigation = $('episodeFeatureNavigation');
-  navigation.hidden = featuredEpisodes.length < 2;
-  $('episodeFeaturePosition').textContent = featuredEpisodes.length
-    ? `${featuredIndex + 1} of ${featuredEpisodes.length}`
-    : '';
 
   const grid = $('episodeScheduleGrid');
   grid.replaceChildren(...episodeEntries.map(entry => createEpisodeCard(entry)));
@@ -391,7 +406,6 @@ function renderEpisodeScheduleError() {
   retry.type = 'button';
   retry.addEventListener('click', () => loadEpisodeSchedules(true), { once: true });
   feature.replaceChildren(message, retry);
-  $('episodeFeatureNavigation').hidden = true;
   $('episodeScheduleGrid').replaceChildren();
 }
 
@@ -422,15 +436,7 @@ async function loadEpisodeSchedules(showLoadingState = false) {
   }
 }
 
-function setupEpisodeControls() {
-  $('episodeFeatureNavigation').addEventListener('click', event => {
-    const button = event.target.closest('[data-feature-step]');
-    if (!button || !featuredEpisodes.length) return;
-    const step = Number(button.dataset.featureStep);
-    featuredIndex = (featuredIndex + step + featuredEpisodes.length) % featuredEpisodes.length;
-    renderEpisodeCountdowns();
-  });
-
+function setupEpisodeTimers() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateEpisodeCountdowns();
   });
@@ -509,7 +515,7 @@ async function loadUpcoming() {
 function init() {
   setupMobileNav();
   setupTabs();
-  setupEpisodeControls();
+  setupEpisodeTimers();
   loadEpisodeSchedules();
   loadWeek().then(() => { loadSeason(); loadUpcoming(); });
 }

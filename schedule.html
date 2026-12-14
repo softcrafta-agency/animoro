@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="schedule-page">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="/css/animoro.css" />
 </head>
-<body>
+<body class="schedule-page">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header" data-shell="animoro-2">
     <div class="container header-inner">
@@ -111,18 +111,13 @@
       <section class="episode-countdowns" aria-labelledby="episodeCountdownHeading">
         <div class="section-head">
           <div>
-            <h2 id="episodeCountdownHeading">Upcoming episode countdowns</h2>
-            <p id="episodeCountdownNote">Only published Animoro episode schedules are counted down. Times are shown in your timezone; recurring weekly broadcasts are not episode-specific.</p>
+            <h2 id="episodeCountdownHeading">Next episode countdown</h2>
+            <p id="episodeCountdownNote">The next confirmed episode uses its published date and time. Recurring weekly broadcasts are not episode-specific.</p>
           </div>
         </div>
         <div class="episode-feature" id="featuredEpisode">
           <p class="episode-schedule-message" role="status">Loading published episode schedules...</p>
         </div>
-        <nav class="episode-feature-navigation" id="episodeFeatureNavigation" aria-label="Featured episode schedules" hidden>
-          <button class="btn-outline" type="button" data-feature-step="-1">Previous</button>
-          <span id="episodeFeaturePosition"></span>
-          <button class="btn-outline" type="button" data-feature-step="1">Next</button>
-        </nav>
         <div class="episode-schedule-grid" id="episodeScheduleGrid" aria-label="Published episode schedules"></div>
       </section>
       <section aria-labelledby="weekHeading">

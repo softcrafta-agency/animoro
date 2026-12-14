@@ -4,6 +4,7 @@ import {
   getCalendarDateKey,
   getCountdownParts,
   getEpisodeCountdownState,
+  getNextEpisodeSchedule,
   getUpcomingAnimeForPeriod,
   getUpcomingReleaseDate,
   getCalendarWindow,
@@ -89,11 +90,33 @@ test('countdown state distinguishes unknown, upcoming, releasing, released, and 
 
   assert.equal(getEpisodeCountdownState(null, 'Scheduled', releaseInstant - 1), 'unknown');
   assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant - 1), 'upcoming');
-  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant), 'releasing');
-  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 60_000), 'releasing');
-  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 300_000), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 60_000), 'released');
   assert.equal(getEpisodeCountdownState(releaseInstant, 'Released', releaseInstant - 1), 'released');
   assert.equal(getEpisodeCountdownState(releaseInstant, 'Cancelled', releaseInstant - 1), 'cancelled');
+});
+
+test('marks a scheduled episode as airing only while its explicit duration remains', () => {
+  const releaseInstant = Date.parse('2026-10-22T15:00:00.000Z');
+
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant, 24), 'releasing');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 23 * 60_000, 24), 'releasing');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 24 * 60_000, 24), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 60_000), 'released');
+  assert.equal(getEpisodeCountdownState(releaseInstant, 'Scheduled', releaseInstant + 60_000, 0), 'released');
+});
+
+test('selects the nearest confirmed episode across schedule records and ignores unusable times', () => {
+  const now = Date.parse('2026-10-22T14:00:00.000Z');
+  const records = [
+    { title: 'Later', episodeReleaseDate: '2026-10-23', episodeReleaseTime: '20:30', episodeTimezone: 'Asia/Kolkata', episodeReleaseStatus: 'Scheduled' },
+    { title: 'Nearest', episodeReleaseDate: '2026-10-22', episodeReleaseTime: '20:30', episodeTimezone: 'Asia/Kolkata', episodeReleaseStatus: 'Scheduled' },
+    { title: 'No time', episodeReleaseDate: '2026-10-22', episodeTimezone: 'Asia/Kolkata', episodeReleaseStatus: 'Scheduled' },
+    { title: 'Cancelled', episodeReleaseDate: '2026-10-22', episodeReleaseTime: '20:00', episodeTimezone: 'Asia/Kolkata', episodeReleaseStatus: 'Cancelled' },
+  ];
+
+  assert.equal(getNextEpisodeSchedule(records, now).anime.title, 'Nearest');
+  assert.equal(getNextEpisodeSchedule(records.slice(2), now), null);
 });
 
 test('countdown parts round up remaining seconds and never become negative', () => {

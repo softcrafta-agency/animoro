@@ -823,9 +823,9 @@ fieldset.filter-group { border-left: 0; border-right: 0; border-bottom: 0; margi
   display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-panel);
   background: linear-gradient(140deg, rgba(20, 29, 42, .96), rgba(11, 14, 22, .98));
 }
-.episode-feature-card { grid-template-columns: minmax(210px, .7fr) minmax(0, 1.3fr); gap: clamp(20px, 3vw, 36px); padding: clamp(16px, 3vw, 30px); border-color: rgba(96, 202, 244, .28); }
+.episode-feature-card { grid-template-columns: 120px minmax(0, 1fr); gap: clamp(14px, 2.5vw, 28px); padding: clamp(14px, 2vw, 22px); border-color: rgba(229, 27, 72, .42); }
 .episode-poster { display: grid; min-width: 0; aspect-ratio: 2 / 3; overflow: hidden; place-items: center; border-radius: 14px; background: var(--graphite); color: var(--muted); }
-.episode-poster.is-featured { width: min(100%, 340px); }
+.episode-poster.is-featured { width: min(100%, 120px); align-self: center; }
 .episode-poster img { width: 100%; height: 100%; object-fit: cover; }
 .episode-poster-fallback { padding: 18px; text-align: center; overflow-wrap: anywhere; }
 .episode-card-content { display: grid; min-width: 0; align-content: center; gap: 13px; }
@@ -839,6 +839,9 @@ fieldset.filter-group { border-left: 0; border-right: 0; border-bottom: 0; margi
 .episode-release-metadata p { margin: 0; }
 .episode-countdown { min-width: 0; padding: 14px; border: 1px solid rgba(96, 202, 244, .24); border-radius: 15px; background: rgba(4, 10, 18, .66); box-shadow: 0 0 28px rgba(34, 157, 211, .08); }
 .episode-countdown-status { margin: 0 0 11px; color: #8bdcff; font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+.episode-next-label { margin: 0; color: var(--color-primary-light); font-size: .72rem; font-weight: 800; letter-spacing: .14em; }
+.episode-countdown-value.is-ticking { animation: countdown-tick .25s ease-out; }
+@keyframes countdown-tick { 50% { transform: translateY(-2px); color: #8bdcff; } }
 .episode-countdown[data-state="releasing"] { border-color: rgba(111, 230, 255, .64); box-shadow: 0 0 28px rgba(34, 190, 232, .18); }
 .episode-countdown[data-state="released"] .episode-countdown-status { color: var(--text-2); }
 .episode-countdown[data-state="cancelled"] .episode-countdown-status { color: var(--color-danger, #ff8181); }
@@ -847,8 +850,6 @@ fieldset.filter-group { border-left: 0; border-right: 0; border-bottom: 0; margi
 .episode-countdown-value { color: #e4f8ff; font-family: var(--font-display); font-size: clamp(1.05rem, 2.8vw, 1.8rem); font-weight: 750; line-height: 1; transition: color .18s ease; }
 .episode-countdown-label { color: #91aab8; font-size: clamp(.52rem, 1vw, .65rem); font-weight: 700; letter-spacing: .07em; }
 .episode-card-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.episode-feature-navigation { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; color: var(--muted); font-size: .85rem; }
-.episode-feature-navigation[hidden] { display: none; }
 .episode-schedule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 14px; margin-top: 22px; }
 .episode-schedule-card { grid-template-columns: 102px minmax(0, 1fr); gap: 14px; padding: 12px; }
 .episode-schedule-card .episode-poster { align-self: start; border-radius: 10px; }
@@ -1086,6 +1087,8 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .festival-banner { position: relative; z-index: 61; }
 
 /* 13. Responsive ----------------------------------------------------------- */
+html.schedule-page { overflow-x: hidden; }
+body.schedule-page { overflow-x: hidden; }
 @media (max-width: 1180px) {
   .main-nav a { padding: 8px 9px; font-size: 0.9rem; }
   .header-mylist span { display: none; }
@@ -1107,7 +1110,7 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   .rec-panel { position: static; }
   .detail-body { grid-template-columns: minmax(0, 1fr); }
   .episode-feature-card { grid-template-columns: minmax(0, 1fr); }
-  .episode-poster.is-featured { width: min(100%, 250px); justify-self: center; }
+  .episode-poster.is-featured { width: 88px; justify-self: start; border-radius: 9px; }
   .episode-feature-card .episode-card-title { font-size: var(--step-3); }
   .editorial-split { grid-template-columns: minmax(0, 1fr); }
   .collections { grid-template-columns: repeat(2, 1fr); }
@@ -1152,9 +1155,14 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   .timeline-slot { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .episode-schedule-grid { grid-template-columns: minmax(0, 1fr); }
   .episode-schedule-card { grid-template-columns: 82px minmax(0, 1fr); gap: 10px; padding: 10px; }
-  .episode-countdown { padding: 10px; }
-  .episode-countdown-units { gap: 5px; }
-  .episode-countdown-unit { padding: 8px 2px; }
+  .episode-feature-card { gap: 12px; padding: 12px; }
+  .episode-poster.is-featured { width: 72px; border-radius: 8px; }
+  .episode-card-content { gap: 10px; }
+  .episode-countdown { padding: 9px; }
+  .episode-countdown-units { gap: 4px; }
+  .episode-countdown-unit { padding: 9px 2px; }
+  .episode-countdown-value { font-size: clamp(1.05rem, 5vw, 1.45rem); }
+  .episode-countdown-label { font-size: .55rem; letter-spacing: .035em; }
   .list-row { grid-template-columns: 56px minmax(0, 1fr); }
   .list-row img { width: 56px; height: 80px; }
   .list-controls { grid-column: 1 / -1; justify-content: flex-start; }
