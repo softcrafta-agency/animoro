@@ -7,6 +7,7 @@ import {
   PROFILE_GROUPS, getProfile, getProfilesByGroup, getProfileRecommendations, getSimilarAnime, explainMatch,
 } from './discovery-profiles.js';
 import { escapeHtml } from './html-utils.js';
+import { pickSurpriseAnime } from './surprise-anime.js';
 
 const $ = id => document.getElementById(id);
 let requestId = 0;
@@ -81,6 +82,49 @@ async function showSimilar(query) {
   }
 }
 
+async function surpriseMe() {
+  const result = $('surpriseResult');
+  const button = $('surpriseButton');
+  const filters = {
+    genre: $('surpriseGenre').value,
+    year: $('surpriseYear').value,
+    rating: $('surpriseRating').value,
+    type: $('surpriseType').value,
+    status: $('surpriseStatus').value,
+  };
+  button.disabled = true;
+  button.textContent = 'Shuffling...';
+  showLoading(result, 1);
+  try {
+    const { items } = await getAnimeDirectory({
+      limit: 100,
+      genre: filters.genre,
+      year: filters.year,
+      type: filters.type,
+      status: filters.status,
+      orderBy: 'popularity',
+      sort: 'desc',
+    });
+    const pick = pickSurpriseAnime(items, filters);
+    if (!pick) {
+      showState(result, {
+        title: 'No matching anime found',
+        message: 'Try broadening one or more filters.',
+      });
+      return;
+    }
+    const card = document.createElement('div');
+    card.className = 'surprise-card';
+    result.replaceChildren(card);
+    fillPosters(card, [pick], { limit: 1, eager: true });
+  } catch (error) {
+    showError(result, null, surpriseMe);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Shuffle';
+  }
+}
+
 function init() {
   setupMobileNav();
   const params = new URLSearchParams(window.location.search);
@@ -108,6 +152,7 @@ function init() {
     showSimilar(input.value);
   });
   if (params.get('similar')) { input.value = params.get('similar'); showSimilar(input.value); }
+  $('surpriseButton')?.addEventListener('click', surpriseMe);
 }
 
 init();

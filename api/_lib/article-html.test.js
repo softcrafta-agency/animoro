@@ -39,7 +39,7 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /class="article-footer"[\s\S]*?Back to Articles/);
   assert.match(html, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/blog\/great-anime-story"/);
   assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
-  assert.match(html, /"url":"https:\/\/www\.animoro\.in\/animoro-logo-circle\.webp"/);
+  assert.match(html, /"url":"https:\/\/www\.animoro\.in\/animoro-logo-circle\.png"/);
   assert.match(html, /<meta property="og:title" content="A &lt;Great&gt; Anime Story"/);
   assert.match(html, /"@type":"BlogPosting"/);
   assert.match(html, /"@type":"BreadcrumbList"/);

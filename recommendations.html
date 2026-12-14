@@ -108,6 +108,63 @@
         <h1>What should you watch next?</h1>
         <p>Choose a mood, a kind of story or the type of main character you enjoy. Matches come from catalogue genres, themes and story descriptions, and every result is a real catalogue entry.</p>
       </header>
+      <section class="surprise-panel" id="surprise" aria-labelledby="surpriseHeading">
+        <div class="surprise-heading">
+          <div>
+            <p class="eyebrow">Random anime picker</p>
+            <h2 id="surpriseHeading">Surprise Me</h2>
+            <p>Set optional filters and let Animoro choose from real catalogue records.</p>
+          </div>
+        </div>
+        <div class="surprise-controls" aria-label="Surprise Me filters">
+          <label>Genre
+            <select class="select" id="surpriseGenre">
+              <option value="">Any genre</option>
+              <option value="Action">Action</option>
+              <option value="Adventure">Adventure</option>
+              <option value="Romance">Romance</option>
+              <option value="Fantasy">Fantasy</option>
+              <option value="Isekai">Isekai</option>
+              <option value="Comedy">Comedy</option>
+              <option value="Thriller">Thriller</option>
+              <option value="Drama">Drama</option>
+              <option value="Sci-Fi">Sci-Fi</option>
+              <option value="Slice of Life">Slice of Life</option>
+            </select>
+          </label>
+          <label>Release year
+            <input class="input" id="surpriseYear" type="number" min="1960" max="2100" placeholder="Any year" />
+          </label>
+          <label>Minimum rating
+            <select class="select" id="surpriseRating">
+              <option value="">Any rating</option>
+              <option value="7">7.0+</option>
+              <option value="8">8.0+</option>
+              <option value="8.5">8.5+</option>
+            </select>
+          </label>
+          <label>Type
+            <select class="select" id="surpriseType">
+              <option value="">Any type</option>
+              <option value="TV">TV</option>
+              <option value="Movie">Movie</option>
+              <option value="OVA">OVA</option>
+              <option value="ONA">ONA</option>
+              <option value="Special">Special</option>
+            </select>
+          </label>
+          <label>Status
+            <select class="select" id="surpriseStatus">
+              <option value="">Any status</option>
+              <option value="airing">Airing</option>
+              <option value="completed">Completed</option>
+              <option value="upcoming">Upcoming</option>
+            </select>
+          </label>
+          <button class="btn btn-primary" id="surpriseButton" type="button">Shuffle</button>
+        </div>
+        <div class="surprise-result" id="surpriseResult" aria-live="polite"></div>
+      </section>
       <div class="rec-shell">
         <div class="rec-panel" id="recPanel" aria-label="Recommendation filters"></div>
         <section aria-live="polite" aria-labelledby="recTitle">

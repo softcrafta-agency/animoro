@@ -80,7 +80,7 @@ test('valid anime detail renders unique metadata and an www self-canonical in th
   assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto--20"/);
   assert.match(response.body, /<meta name="twitter:title" content="Naruto \| Animoro"/);
   assert.match(response.body, /<meta name="twitter:description" content="Ninja story"/);
-  assert.match(response.body, /<meta name="twitter:image" content="https:\/\/www\.animoro\.in\/animoro-logo-social\.jpg"/);
+  assert.match(response.body, /<meta name="twitter:image" content="https:\/\/www\.animoro\.in\/animoro-logo-social\.png"/);
   assert.match(response.body, /<h1 id="animePageTitle">Naruto<\/h1>/);
   assert.match(response.body, /Ninja story/);
   assert.match(response.body, /id="animeDetail">/);
