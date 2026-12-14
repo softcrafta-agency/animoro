@@ -817,35 +817,30 @@ fieldset.filter-group { border-left: 0; border-right: 0; border-bottom: 0; margi
 .tz-note { color: var(--muted); font-size: var(--step--1); }
 .schedule-wide-card { min-width: 0; grid-template-columns: 96px minmax(0, 1fr); container-type: inline-size; }
 .wide-card-body { min-width: 0; }
-.schedule-episode-countdown {
+.schedule-broadcast-countdown {
   min-width: 0; margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(229, 27, 72, .28);
 }
-.episode-countdown {
+.broadcast-countdown {
   min-width: 0; padding: 10px; border: 1px solid rgba(96, 202, 244, .22); border-radius: 12px;
   background: rgba(4, 10, 18, .66); box-shadow: 0 0 22px rgba(34, 157, 211, .07);
 }
-.schedule-countdown-status { margin: 0 0 6px; color: #8bdcff; font-size: .68rem; font-weight: 800; letter-spacing: .09em; }
-.schedule-countdown-episode, .schedule-countdown-time { margin: 0 0 7px; color: var(--text-2); font-size: .76rem; }
-.schedule-countdown-time { color: var(--muted); }
-.schedule-countdown-unavailable { margin: 0; color: var(--muted); font-size: .78rem; }
-.episode-countdown[data-state="releasing"] { border-color: rgba(111, 230, 255, .62); }
-.episode-countdown[data-state="released"] .schedule-countdown-status { color: var(--text-2); }
-.episode-countdown[data-state="cancelled"] .schedule-countdown-status { color: var(--color-danger, #ff8181); }
-.episode-countdown-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.episode-countdown-unit {
+.broadcast-countdown-status { margin: 0 0 8px; color: #8bdcff; font-size: .68rem; font-weight: 800; letter-spacing: .09em; }
+.broadcast-countdown-unavailable { margin: 0; color: var(--muted); font-size: .78rem; }
+.broadcast-countdown-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.broadcast-countdown-unit {
   display: grid; min-width: 0; justify-items: center; gap: 4px; padding: 8px 2px;
   border: 1px solid rgba(96, 202, 244, .17); border-radius: 9px; background: rgba(18, 35, 49, .62);
   font-variant-numeric: tabular-nums;
 }
-.episode-countdown-value {
+.broadcast-countdown-value {
   color: #e4f8ff; font-family: var(--font-display); font-size: clamp(.95rem, 2vw, 1.2rem);
   font-weight: 750; line-height: 1; transition: color .18s ease;
 }
-.episode-countdown-value.is-ticking { animation: countdown-tick .25s ease-out; }
-.episode-countdown-label { color: #91aab8; font-size: .5rem; font-weight: 700; letter-spacing: .035em; }
+.broadcast-countdown-value.is-ticking { animation: countdown-tick .25s ease-out; }
+.broadcast-countdown-label { color: #91aab8; font-size: .5rem; font-weight: 700; letter-spacing: .035em; }
 @keyframes countdown-tick { 50% { transform: translateY(-2px); color: #8bdcff; } }
 @container (max-width: 340px) {
-  .schedule-episode-countdown .episode-countdown-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedule-broadcast-countdown .broadcast-countdown-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* My list */
@@ -1134,12 +1129,12 @@ body.schedule-page { overflow-x: hidden; }
   .timeline-slot { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .schedule-wide-card { grid-template-columns: 82px minmax(0, 1fr); gap: 10px; padding: 10px; }
   .schedule-wide-card img { width: 82px; height: 116px; }
-  .schedule-episode-countdown { margin-top: 9px; padding-top: 9px; }
-  .episode-countdown { padding: 8px; }
-  .episode-countdown-units { gap: 4px; }
-  .episode-countdown-unit { padding: 8px 2px; }
-  .episode-countdown-value { font-size: clamp(.9rem, 4vw, 1.1rem); }
-  .episode-countdown-label { font-size: .46rem; letter-spacing: .02em; }
+  .schedule-broadcast-countdown { margin-top: 9px; padding-top: 9px; }
+  .broadcast-countdown { padding: 8px; }
+  .broadcast-countdown-units { gap: 4px; }
+  .broadcast-countdown-unit { padding: 8px 2px; }
+  .broadcast-countdown-value { font-size: clamp(.9rem, 4vw, 1.1rem); }
+  .broadcast-countdown-label { font-size: .46rem; letter-spacing: .02em; }
   .list-row { grid-template-columns: 56px minmax(0, 1fr); }
 
   .list-row img { width: 56px; height: 80px; }

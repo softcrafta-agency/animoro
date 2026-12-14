@@ -3,30 +3,17 @@ import { setupMobileNav, formatDate } from './ui.js';
 import { getAllAnimeSchedules, getCurrentSeasonAnime, getUpcomingAnime } from './anime-api.js';
 import { el, createWideCard, fillPosters, showError, showLoading, showState, safeList } from './components.js';
 import { escapeHtml } from './html-utils.js';
-import { handleFirestoreError } from './firebase-init.js';
-import { getPublishedAnimeSchedules } from './anime-schedule-data.js';
-import {
-  createEpisodeCountdown,
-  findEpisodeScheduleForAnime,
-  updateEpisodeCountdowns,
-} from './episode-countdown.js';
+import { getCurrentBroadcastInstant } from './anime-release-calendar.js';
+import { createBroadcastCountdown, updateBroadcastCountdowns } from './broadcast-countdown.js';
 
 const $ = id => document.getElementById(id);
-const DAYS = ['sundays', 'mondays', 'tuesdays', 'wednesdays', 'thursdays', 'fridays', 'saturdays'];
-const EPISODE_SCHEDULE_REFRESH_MS = 15 * 60 * 1000;
 let schedule = [];
-let episodeScheduleRecords = [];
 let countdownInterval = null;
-let episodeRefreshInterval = null;
 
-/** Convert a JST weekly broadcast slot into the visitor's local Date for the current week. */
+/** Convert this week's broadcast slot from its source timezone into a Date. */
 export function localSlot(broadcast, reference = new Date()) {
-  const match = String(broadcast?.time || '').match(/^(\d{1,2}):(\d{2})/);
-  const day = DAYS.indexOf(String(broadcast?.day || '').toLowerCase());
-  if (!match || day < 0) return null;
-  const jst = new Date(reference.getTime() + 9 * 3600e3);
-  const diff = (day - jst.getUTCDay() + 7) % 7;
-  return new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate() + diff, Number(match[1]) - 9, Number(match[2])));
+  const instant = getCurrentBroadcastInstant(broadcast, reference, 'Asia/Kolkata');
+  return instant === null ? null : new Date(instant);
 }
 
 function weekDates(reference = new Date()) {
@@ -74,10 +61,7 @@ function renderDay(index) {
       });
       card.classList.add('schedule-wide-card');
       card.querySelector('.wide-card-body').append(
-        createEpisodeCountdown(
-          anime,
-          findEpisodeScheduleForAnime(anime, episodeScheduleRecords)
-        )
+        createBroadcastCountdown(anime.broadcast)
       );
       return card;
     }));
@@ -91,7 +75,8 @@ async function loadWeek() {
   timeline.innerHTML = '<div class="home-loading-state"><span class="home-loading-line"></span><span class="home-loading-line"></span><span class="home-loading-line"></span></div>';
   const todayIndex = 0;
   renderTabs(todayIndex);
-  $('tzNote').textContent = `Times in ${Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')}, converted from Japan Standard Time.`;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  $('tzNote').textContent = `Times in ${timezone.replace(/_/g, ' ')}, converted from each anime's listed broadcast timezone.`;
   try {
     const { items, stale } = await getAllAnimeSchedules({ limit: 25, maxPages: 8 });
     schedule = safeList(items).map(anime => ({ anime, at: localSlot(anime.broadcast) })).filter(entry => entry.at);
@@ -103,35 +88,20 @@ async function loadWeek() {
 }
 
 function refreshVisibleCountdowns() {
-  if (!document.hidden) updateEpisodeCountdowns(document.getElementById('dayTimeline'));
+  if (!document.hidden) updateBroadcastCountdowns(document.getElementById('dayTimeline'));
 }
 
-async function loadEpisodeSchedules() {
-  try {
-    episodeScheduleRecords = await getPublishedAnimeSchedules();
-    const selected = $('weekTabs').querySelector('[aria-selected="true"]');
-    renderDay(Number(selected?.dataset.index || 0));
-  } catch (error) {
-    handleFirestoreError(error, 'list', 'anime');
-  }
-}
-
-function setupEpisodeTimers() {
+function setupBroadcastTimer() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshVisibleCountdowns();
   });
   const stopTimers = () => {
     window.clearInterval(countdownInterval);
-    window.clearInterval(episodeRefreshInterval);
     countdownInterval = null;
-    episodeRefreshInterval = null;
   };
   const startTimers = () => {
     stopTimers();
     countdownInterval = window.setInterval(refreshVisibleCountdowns, 1000);
-    episodeRefreshInterval = window.setInterval(() => {
-      if (!document.hidden) loadEpisodeSchedules();
-    }, EPISODE_SCHEDULE_REFRESH_MS);
   };
   window.addEventListener('pagehide', stopTimers);
   window.addEventListener('pageshow', startTimers);
@@ -195,8 +165,7 @@ async function loadUpcoming() {
 function init() {
   setupMobileNav();
   setupTabs();
-  setupEpisodeTimers();
-  loadEpisodeSchedules();
+  setupBroadcastTimer();
   loadWeek().then(() => { loadSeason(); loadUpcoming(); });
 }
 

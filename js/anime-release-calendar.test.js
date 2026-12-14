@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   getCalendarDateKey,
   getCountdownParts,
+  getCurrentBroadcastInstant,
   getEpisodeCountdownState,
+  getNextBroadcastInstant,
   getNextEpisodeSchedule,
   getUpcomingAnimeForPeriod,
   getUpcomingReleaseDate,
@@ -83,6 +85,87 @@ test('converts a scheduled local time to the correct instant', () => {
   });
   assert.equal(new Date(release).toISOString(), '2026-10-22T15:00:00.000Z');
   assert.equal(getCalendarDateKey(new Date(release), 'America/Los_Angeles'), '2026-10-22');
+});
+
+test('calculates the next weekly broadcast in its source timezone and falls back to India time', () => {
+  const now = new Date('2026-12-15T16:30:00.000Z');
+
+  assert.equal(
+    new Date(getNextBroadcastInstant({
+      day: 'Wednesdays',
+      time: '03:35',
+      timezone: 'Asia/Kolkata',
+    }, now)).toISOString(),
+    '2026-12-15T22:05:00.000Z'
+  );
+  assert.equal(
+    new Date(getNextBroadcastInstant({
+      day: 'Wednesdays',
+      time: '03:35',
+      timezone: 'Asia/Tokyo',
+    }, now)).toISOString(),
+    '2026-12-15T18:35:00.000Z'
+  );
+  assert.equal(
+    getNextBroadcastInstant({ day: 'Wednesdays', time: '03:35' }, now),
+    getNextBroadcastInstant({ day: 'Wednesdays', time: '03:35', timezone: 'Asia/Kolkata' }, now)
+  );
+});
+
+test('rolls a passed weekly broadcast forward and handles all weekday names', () => {
+  const now = new Date('2026-12-15T22:30:00.000Z');
+  const expectedNextWednesday = '2026-12-22T22:05:00.000Z';
+
+  assert.equal(
+    new Date(getNextBroadcastInstant({
+      day: 'Wednesday',
+      time: '03:35',
+      timezone: 'Asia/Kolkata',
+    }, now)).toISOString(),
+    expectedNextWednesday
+  );
+
+  for (const [weekday, dayNumber] of [
+    ['Sunday', 0],
+    ['Monday', 1],
+    ['Tuesday', 2],
+    ['Wednesday', 3],
+    ['Thursday', 4],
+    ['Friday', 5],
+    ['Saturday', 6],
+  ]) {
+    const instant = getNextBroadcastInstant({
+      day: weekday,
+      time: '12:00',
+      timezone: 'Asia/Kolkata',
+    }, now);
+    assert.ok(instant > now.getTime());
+    assert.equal(new Date(instant).getUTCDay(), (dayNumber + 0) % 7);
+  }
+});
+
+test('returns no broadcast time for missing or invalid weekly schedule data', () => {
+  const now = new Date('2026-12-15T16:30:00.000Z');
+
+  assert.equal(getNextBroadcastInstant(null, now), null);
+  assert.equal(getNextBroadcastInstant({ day: 'Funday', time: '03:35' }, now), null);
+  assert.equal(getNextBroadcastInstant({ day: 'Wednesday', time: '25:35' }, now), null);
+  assert.equal(getNextBroadcastInstant({
+    day: 'Wednesday',
+    time: '03:35',
+    timezone: 'Not/A_Timezone',
+  }, now), null);
+  assert.equal(getCurrentBroadcastInstant({ day: 'Wednesday', time: '' }, now), null);
+});
+
+test('skips nonexistent local broadcast times during a daylight-saving transition', () => {
+  const next = getNextBroadcastInstant({
+    day: 'Sunday',
+    time: '02:30',
+    timezone: 'America/New_York',
+  }, new Date('2026-03-07T12:00:00.000Z'));
+
+  assert.equal(new Date(next).toISOString(), '2026-03-15T06:30:00.000Z');
 });
 
 test('countdown state distinguishes unknown, upcoming, releasing, released, and cancelled episodes', () => {

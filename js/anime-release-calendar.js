@@ -319,6 +319,53 @@ function getBroadcastTimezone(schedule, fallbackTimezone) {
   }
 }
 
+function getBroadcastOccurrence(broadcast, now, fallbackTimezone) {
+  const day = normalizeBroadcastDay(broadcast?.day);
+  const time = String(broadcast?.time || '').trim();
+  const scheduleTimezone = getBroadcastTimezone({ broadcast }, fallbackTimezone);
+  const nowMs = now instanceof Date ? now.getTime() : Number(now);
+  if (!day || !isValidBroadcastTime(time) || !scheduleTimezone || !Number.isFinite(nowMs)) return null;
+
+  const nowDate = new Date(nowMs);
+  const localDate = dateStringFromParts(getDateParts(nowDate, scheduleTimezone));
+  const [year, month, dayOfMonth] = localDate.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay();
+  const daysAhead = (WEEKDAY_NUMBERS[day] - weekday + 7) % 7;
+
+  return {
+    date: addCalendarDays(localDate, daysAhead),
+    time,
+    timezone: scheduleTimezone,
+    nowMs,
+  };
+}
+
+export function getCurrentBroadcastInstant(
+  broadcast,
+  now = new Date(),
+  fallbackTimezone = 'Asia/Kolkata'
+) {
+  const occurrence = getBroadcastOccurrence(broadcast, now, fallbackTimezone);
+  if (!occurrence) return null;
+  return getZonedDateTimeInstant(occurrence.date, occurrence.time, occurrence.timezone);
+}
+
+export function getNextBroadcastInstant(
+  broadcast,
+  now = Date.now(),
+  fallbackTimezone = 'Asia/Kolkata'
+) {
+  const occurrence = getBroadcastOccurrence(broadcast, now, fallbackTimezone);
+  if (!occurrence) return null;
+
+  for (let week = 0; week < 3; week += 1) {
+    const date = addCalendarDays(occurrence.date, week * 7);
+    const instant = getZonedDateTimeInstant(date, occurrence.time, occurrence.timezone);
+    if (instant !== null && instant > occurrence.nowMs) return instant;
+  }
+  return null;
+}
+
 export function getBroadcastSchedulesForPeriod(schedules, now, timeZone, period) {
   const { start, end, startDate, endDate } = getCalendarWindow(now, timeZone, period);
   const viewerRange = getCalendarDateRange(now, timeZone, period);
