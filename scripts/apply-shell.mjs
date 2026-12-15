@@ -21,7 +21,8 @@ const check = process.argv.includes('--check');
 const FONT_LINKS = `<link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="/css/animoro.css" />`;
+  <link rel="stylesheet" href="/css/animoro.css" />
+  <script type="module" src="/js/loading-screen.js"></script>`;
 
 function replaceBlock(html, startPattern, endPattern, replacement, file, label) {
   const start = html.search(startPattern);
@@ -39,14 +40,15 @@ function applyHead(html) {
     .replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"[^>]*>/g, '')
     .replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com"[^>]*>/g, '')
     .replace(/\s*<link[^>]*href="https:\/\/fonts\.googleapis\.com\/css2[^"]*"[^>]*>/g, '')
-    .replace(/\s*<link rel="stylesheet" href="\/css\/(?:style|responsive|animoro)\.css"\s*\/?>/g, '');
+    .replace(/\s*<link rel="stylesheet" href="\/css\/(?:style|responsive|animoro)\.css"\s*\/?>/g, '')
+    .replace(/\s*<script(?: type="module")? src="\/js\/loading-screen\.js"(?: defer)?><\/script>/g, '');
   next = next.replace(/\s*<\/head>/i, `\n  ${FONT_LINKS}\n</head>`);
   return next.replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/i, '<meta name="theme-color" content="#07070a" />');
 }
 
 function applyBody(html, page, file) {
   const { header, footer } = renderShell(page);
-  let next = html;
+  let next = html.replace(/<div class="page-loader" id="pageLoader"[\s\S]*?<\/div>\s*<\/div>\s*/g, '');
 
   // Header + drawer + backdrop: from the first shell element to the end of the drawer.
   const headerStart = /<header class="site-header"/;

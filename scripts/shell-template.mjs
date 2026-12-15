@@ -71,7 +71,15 @@ function navLinks(active) {
 
 export function renderShell({ active = '' } = {}) {
   const primaryActive = active === 'search' ? 'discover' : active;
-  const header = `<header class="site-header" data-shell="animoro-2">
+  const header = `<div class="page-loader" id="pageLoader" aria-hidden="true" inert>
+    <div class="page-loader-content">
+      <img class="page-loader-logo" src="/animoro-logo.png" alt="" width="180" height="72" />
+      <img class="page-loader-gif" src="/Kei%20%EC%BC%80%EC%9D%B4%20GIF.gif" alt="" width="200" height="200" fetchpriority="low" />
+      <p class="page-loader-message">Preparing your anime experience<span class="page-loader-ellipsis" aria-hidden="true">...</span></p>
+      <span class="page-loader-indicator" aria-hidden="true"></span>
+    </div>
+  </div>
+  <header class="site-header" data-shell="animoro-2">
     <div class="container header-inner">
       <a href="/" class="brand" aria-label="Animoro home">
         <img src="/animoro-logo-circle.png" alt="" width="36" height="36" />

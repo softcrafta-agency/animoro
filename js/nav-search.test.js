@@ -46,6 +46,19 @@ test('every page carries the skip link, one main landmark and the single stylesh
   }
 });
 
+test('every shell page gets one GIF loading screen without hiding its page content', () => {
+  for (const [file, html] of pages) {
+    assert.equal((html.match(/id="pageLoader"/g) || []).length, 1, `${file} should have one loader`);
+    assert.match(html, /src="\/Kei%20%EC%BC%80%EC%9D%B4%20GIF\.gif"/, file);
+    assert.equal((html.match(/<script type="module" src="\/js\/loading-screen\.js"><\/script>/g) || []).length, 1, `${file} should load the loader module once`);
+    assert.doesNotMatch(html, /<script src="\/js\/loading-screen\.js"/, file);
+    assert.match(html, /<main\b[^>]*>/, file);
+  }
+  assert.match(css, /object-fit:\s*contain/);
+  assert.match(css, /@media \(max-width: 480px\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
 test('mobile bottom navigation exposes the five editorial destinations and keeps My List in the drawer', () => {
   const { header } = renderShell({ active: 'home' });
   const nav = header.match(/<nav class="bottom-nav"[\s\S]*?<\/nav>/)?.[0] || '';
