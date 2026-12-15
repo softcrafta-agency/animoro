@@ -19,6 +19,9 @@ function init() {
   const browser = createBrowser({
     root: document.getElementById('discoverRoot'),
     searchInput: input,
+    onInitialLoad() {
+      window.dispatchEvent(new Event('animoro:page-ready'));
+    },
     onState(state) {
       const label = state.q ? `“${state.q}”` : describe(state);
       // Filtered views share one canonical URL so query permutations are not indexed as duplicates.

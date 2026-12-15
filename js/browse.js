@@ -49,6 +49,13 @@ export function createBrowser(config) {
   const genreSlugs = GENRES.map(genre => genre.slug);
   let state = parseState(window.location.search, { genres: genreSlugs, fixed });
   let requestId = 0;
+  let initialLoadPending = true;
+
+  function signalInitialLoad() {
+    if (!initialLoadPending) return;
+    initialLoadPending = false;
+    config.onInitialLoad?.();
+  }
 
   const genreName = slug => getGenre(slug)?.name || slug;
 
@@ -156,12 +163,14 @@ export function createBrowser(config) {
         onPage: page => update({ page }, { resetPage: false }),
       });
       config.onState?.(state, items);
+      signalInitialLoad();
     } catch (error) {
       if (current !== requestId) return;
       console.error('Browse request failed.', error);
       showError(results, 'The anime catalogue did not respond. Your filters are saved in the address bar, so you can retry.', () => load());
       if (count) count.textContent = '';
       pagination?.replaceChildren();
+      signalInitialLoad();
     }
   }
 

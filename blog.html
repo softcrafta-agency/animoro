@@ -15,6 +15,12 @@
       }
     })();
   </script>
+  <script>
+    const articleMatch = window.location.pathname.match(/^\/blog(?:\.html)?\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+    if (articleMatch && articleMatch[1].length <= 200) {
+      document.documentElement.classList.add('is-loading');
+    }
+  </script>
   <!-- ARTICLE_SEO_METADATA -->
   <!-- ARTICLE_STRUCTURED_DATA -->
   <meta name="theme-color" content="#07070a" />

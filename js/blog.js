@@ -1170,4 +1170,8 @@ function renderArticleError(container, message) {
   `;
 }
 
-initBlogPage();
+const notifyArticlePageReady = () => window.dispatchEvent(new Event('animoro:page-ready'));
+void initBlogPage().then(notifyArticlePageReady, error => {
+  console.error('Article page initialization failed.', error);
+  notifyArticlePageReady();
+});
