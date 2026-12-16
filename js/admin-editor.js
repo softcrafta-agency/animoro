@@ -18,6 +18,11 @@ import { db, isConfigured, handleFirestoreError } from './firebase-init.js';
 import { requireAdminAuth, verifyAdminStatus } from './auth.js';
 import { auth } from './auth-init.js';
 import { uploadImageToStorage } from './firebase-storage-upload.js';
+import {
+  loadArticleEditorDraft,
+  removeArticleEditorDraft,
+  saveArticleEditorDraft,
+} from './article-editor-autosave.js';
 import { isValidArticleSlug, normalizeArticleSlug } from './article-url.js';
 import { normalizeAnimeSlug } from './anime-url.js';
 import { ensureLegacyArticleCategories, getRegisteredCategories } from './category-data.js';
@@ -89,6 +94,7 @@ let lastEditorRange = null;
 let editorDialogAction = null;
 let editorDialogImageField = null;
 let editorAutosaveTimer = null;
+let editorAutosavePromise = Promise.resolve();
 let editorIsDirty = false;
 let editorInitialSnapshot = '';
 let editorSaveInProgress = false;
@@ -213,11 +219,11 @@ function getEditorAutosaveKey() {
   return `animoro_article_editor_${editingPostId || duplicateDraftKey || 'new'}`;
 }
 
-function saveEditorLocally() {
+async function saveEditorLocally() {
   if (!editorIsDirty) return;
   setEditorSaveStatus('Saving draft on this device…', 'saving');
   try {
-    localStorage.setItem(getEditorAutosaveKey(), JSON.stringify({
+    await saveArticleEditorDraft(getEditorAutosaveKey(), {
       savedAt: Date.now(),
       values: Array.from(document.querySelectorAll('#postEditorForm input[id], #postEditorForm textarea[id], #postEditorForm select[id]'))
         .filter(field => field.type !== 'file' && field.id !== 'postCategorySearch')
@@ -225,26 +231,31 @@ function saveEditorLocally() {
       categories: selectedArticleCategories,
       tags: postTags,
       content: sanitizeArticleEditorHtml(getRichEditor()?.innerHTML || '', { allowLegacyDataImages: true }),
-    }));
+    });
     const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date());
     setEditorSaveStatus(`Draft auto-saved locally at ${time}.`, 'saved');
   } catch (error) {
     console.error('Article editor local autosave failed:', error);
-    setEditorSaveStatus('Autosave failed. Use Save as Draft to keep your changes.', 'error');
+    setEditorSaveStatus(
+      'Local autosave could not store this recovery copy. Your editor content is still here; use Save as Draft to save it to Firestore.',
+      'error'
+    );
   }
 }
 
 function scheduleEditorAutosave() {
   clearTimeout(editorAutosaveTimer);
-  editorAutosaveTimer = setTimeout(saveEditorLocally, 900);
+  editorAutosaveTimer = setTimeout(() => {
+    editorAutosavePromise = saveEditorLocally();
+  }, 900);
 }
 
-function restoreEditorAutosave() {
+async function restoreEditorAutosave() {
   const key = getEditorAutosaveKey();
   try {
-    const saved = JSON.parse(localStorage.getItem(key) || 'null');
+    const saved = await loadArticleEditorDraft(key);
     if (!saved || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > 7 * 24 * 60 * 60 * 1000) {
-      localStorage.removeItem(key);
+      if (saved) await removeArticleEditorDraft(key);
       return;
     }
     const currentSnapshot = JSON.parse(getEditorSnapshot());
@@ -1075,7 +1086,7 @@ export async function initAdminEditor() {
       await loadPostForEditing(duplicateId, { duplicate: true });
     } else {
       editorInitialSnapshot = getEditorSnapshot();
-      restoreEditorAutosave();
+      await restoreEditorAutosave();
     }
     updateSeoReadinessChecklist();
     updateEditorStatistics();
@@ -3146,7 +3157,7 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
       renderTagChips();
     }
     editorInitialSnapshot = getEditorSnapshot();
-    restoreEditorAutosave();
+    await restoreEditorAutosave();
     updateArticleStructure();
     updateCurrentEditorBlock();
     updateSeoReadinessChecklist();
@@ -3163,13 +3174,36 @@ async function handlePostSubmit(e) {
   articleSubmissionPending = true;
   const submitBtn = document.getElementById('publishSubmitBtn');
   const saveDraftBtn = document.getElementById('saveDraftBtn');
+  const originalSubmitButtonText = submitBtn?.textContent;
   if (submitBtn) submitBtn.disabled = true;
   if (saveDraftBtn) saveDraftBtn.disabled = true;
+  if (submitBtn) {
+    const status = document.getElementById('postStatus')?.value;
+    submitBtn.textContent = editingPostId
+      ? 'Saving changes…'
+      : status === 'draft' ? 'Saving draft…' : 'Publishing article…';
+  }
   try {
+    clearTimeout(editorAutosaveTimer);
+    await editorAutosavePromise;
+    await saveEditorLocally();
     await submitArticle(e);
+  } catch (error) {
+    console.error('Article submission failed before the database write:', {
+      code: error?.code || 'unknown',
+      message: error?.message || String(error),
+    });
+    showFeedback(
+      document.getElementById('editorFeedback'),
+      `Could not complete the article save${error?.code ? ` [${error.code}]` : ''}: ${error?.message || 'Unexpected error.'}`,
+      'error'
+    );
   } finally {
     articleSubmissionPending = false;
-    if (submitBtn) submitBtn.disabled = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalSubmitButtonText;
+    }
     if (saveDraftBtn) saveDraftBtn.disabled = false;
   }
 }
@@ -3186,9 +3220,6 @@ async function submitArticle(e) {
     showFeedback(feedbackEl, "Authentication required: You must be signed in with an administrator account to publish or edit articles.", "error");
     submitBtn.disabled = false;
     submitBtn.textContent = editingPostId ? "Save Changes" : "Publish Article";
-    setTimeout(() => {
-      window.location.href = 'admin-login.html';
-    }, 2000);
     return;
   }
 
@@ -3273,6 +3304,10 @@ async function submitArticle(e) {
     originalPostCategories
   )) {
     showFeedback(feedbackEl, "Choose at least one registered article category.", "error");
+    return;
+  }
+  if (!isValidArticleSlug(normalizeArticleSlug(requestedSlug))) {
+    showFeedback(feedbackEl, "Enter a valid article URL slug.", "error");
     return;
   }
   if ((!selectedAuthor && !preservingLegacyAuthor) || (authorLoadError && !preservingLegacyAuthor)) {
@@ -3671,8 +3706,8 @@ async function submitArticle(e) {
     editorIsDirty = false;
     editorInitialSnapshot = getEditorSnapshot();
     try {
-      localStorage.removeItem(autosaveKeyBeforeSave);
-      if (editingPostId) localStorage.removeItem(getEditorAutosaveKey());
+      await removeArticleEditorDraft(autosaveKeyBeforeSave);
+      if (editingPostId) await removeArticleEditorDraft(getEditorAutosaveKey());
       setEditorSaveStatus('Saved to Firestore.', 'saved');
     } catch (error) {
       console.warn('The local recovery copy could not be cleared after saving:', error);
@@ -3684,101 +3719,20 @@ async function submitArticle(e) {
 
   } catch (error) {
     editorSaveInProgress = false;
-    console.error("Publishing error details:", error);
+    console.error('Article database write failed:', {
+      code: error?.code || 'unknown',
+      message: error?.message || String(error),
+      operation: editingPostId ? 'update' : 'create',
+    });
     handleFirestoreError(error, editingPostId ? 'update' : 'create', 'posts');
-    const isPerm = error?.message?.includes('permission') || error?.code === 'permission-denied';
+    const isPerm = error?.message?.toLowerCase().includes('permission') || error?.code === 'permission-denied';
     if (isPerm) {
-      feedbackEl.className = 'form-feedback error';
-      feedbackEl.style.display = 'block';
-      feedbackEl.innerHTML = `
-        <div style="text-align: left; padding: 4px 0;">
-          <strong style="font-size: 0.95rem; display: block; margin-bottom: 6px;">⚠️ Firestore Permission Error</strong>
-          <span>Cloud Firestore rejected this write request because the required security rules are not yet active on your Firebase project.</span>
-          <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <button type="button" id="copyEditorRulesBtn" style="padding: 6px 14px; background: #e11d48; color: #fff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer;">
-              📋 Copy Firestore Rules
-            </button>
-            <a href="admin.html#settings" style="color: #60a5fa; text-decoration: underline; font-size: 0.85rem;">
-              Open Admin Settings &rarr;
-            </a>
-          </div>
-          <span id="editorCopyNotice" style="display: none; font-size: 0.8rem; color: #34d399; margin-top: 6px;">✓ Rules copied! Paste in Firebase Console &gt; Firestore Database &gt; Rules and click Publish.</span>
-        </div>
-      `;
-      const copyBtn = document.getElementById('copyEditorRulesBtn');
-      const copyNotice = document.getElementById('editorCopyNotice');
-      if (copyBtn) {
-        copyBtn.addEventListener('click', async () => {
-          const rulesText = `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isSignedIn() { return request.auth != null; }
-    function isAdmin() {
-      return isSignedIn() && (
-        request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email == 'softcrafta@gmail.com' ||
-          request.auth.token.email == 'Softcrafta@gmail.com' ||
-          request.auth.token.email.lower() == 'softcrafta@gmail.com'
-        ))
+      const errorCode = error?.code ? ` [${error.code}]` : '';
+      showFeedback(
+        feedbackEl,
+        `Firestore denied the article save${errorCode}: ${error.message || 'Check the signed-in admin account and the deployed Firestore rules.'} Your editor content has been kept.`,
+        'error'
       );
-    }
-    function isSuperOrDocAdmin() {
-      return isAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
-    }
-    match /posts/{postId} {
-      allow get: if (resource.data.status == 'published') || isSuperOrDocAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
-      allow list: if (resource.data.status == 'published') || isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
-      allow create: if isSuperOrDocAdmin() || (isSignedIn() && incoming().authorId == request.auth.uid);
-      allow update: if (
-        ((isSuperOrDocAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid)) &&
-          !incoming().diff(resource.data).affectedKeys().hasAny(['views', 'lastViewedAt'])) ||
-        (!isSuperOrDocAdmin() && resource.data.status == 'published' &&
-          incoming().diff(resource.data).affectedKeys().hasOnly(['views', 'lastViewedAt']) &&
-          incoming().views is number && incoming().views >= 0 &&
-          incoming().views == resource.data.views + 1 && incoming().lastViewedAt is timestamp)
-      );
-      allow delete: if isSuperOrDocAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
-    }
-    match /posts/{postId}/viewers/{visitorId} {
-      allow get: if true;
-      allow create: if !isSuperOrDocAdmin() && visitorId.matches('^animoro_visitor_[a-f0-9]{32}$') && get(/databases/$(database)/documents/posts/$(postId)).data.status == 'published' && request.resource.data.keys().hasOnly(['viewedAt']) && request.resource.data.keys().hasAll(['viewedAt']) && request.resource.data.viewedAt == request.time;
-      allow update: if !isSuperOrDocAdmin() && visitorId.matches('^animoro_visitor_[a-f0-9]{32}$') && get(/databases/$(database)/documents/posts/$(postId)).data.status == 'published' && resource.data.viewedAt is timestamp && request.time > resource.data.viewedAt + duration.value(1, 'd') && request.resource.data.keys().hasOnly(['viewedAt']) && request.resource.data.viewedAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedAt']);
-      allow delete: if isSuperOrDocAdmin();
-    }
-    match /anime/{animeId} {
-      allow get, list: if resource.data.visibility == 'published' || isSuperOrDocAdmin();
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-    match /categories/{categoryId} { allow get, list: if true; allow create, update, delete: if isSuperOrDocAdmin(); }
-    match /contacts/{contactId} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
-        request.resource.data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
-        request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
-        request.resource.data.email is string && request.resource.data.email.size() > 0 && request.resource.data.email.size() <= 200 &&
-        request.resource.data.subject in ['Editorial Tip', 'Review Request', 'Correction', 'Press / Business', 'Other'] &&
-        request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000 &&
-        request.resource.data.createdAt == request.time;
-      allow get, list, update, delete: if isSuperOrDocAdmin();
-    }
-    match /admins/{adminUid} {
-      allow get: if isSignedIn() && (request.auth.uid == adminUid || isSuperOrDocAdmin());
-      allow list: if isSuperOrDocAdmin();
-      allow create, update: if isSignedIn() && (request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' || request.auth.uid == adminUid || isSuperOrDocAdmin());
-      allow delete: if isSuperOrDocAdmin();
-    }
-  }
-}`;
-          try {
-            await navigator.clipboard.writeText(rulesText);
-            if (copyNotice) copyNotice.style.display = 'block';
-            copyBtn.textContent = '✓ Copied!';
-          } catch (e) {
-            alert("Please copy rules from Admin Panel -> Settings tab.");
-          }
-        });
-      }
-      feedbackEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
       const errorCode = error?.code ? ` [${error.code}]` : '';
       showFeedback(feedbackEl, `Publishing failed${errorCode}: ${error.message}`, "error");
