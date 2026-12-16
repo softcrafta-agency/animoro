@@ -28,6 +28,10 @@
         "destination": "/manhwa.html"
       },
       {
+        "source": "/category.html",
+        "destination": "/category-template.html"
+      },
+      {
         "source": "/manhwa/**",
         "destination": "/manhwa.html"
       },

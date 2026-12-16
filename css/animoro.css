@@ -384,7 +384,9 @@ ul, ol { margin: 0; padding: 0; }
 .footer-col ul { list-style: none; display: grid; gap: 10px; }
 .footer-col a { color: var(--muted); font-size: 0.95rem; }
 .footer-col a:hover { color: var(--text); }
-.footer-social { display: flex; gap: 8px; margin-top: 18px; }
+.footer-social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.footer-social a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.8rem; text-decoration: none; }
+.footer-social a:hover, .footer-social a:focus-visible { border-color: var(--color-primary-border); color: var(--text); }
 .footer-bottom {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
   padding-block: 20px 28px; border-top: 1px solid var(--line); color: var(--faint); font-size: var(--step--1);

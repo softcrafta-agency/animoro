@@ -34,7 +34,7 @@
     },
     {
       "source": "/manhwa/:slug*",
-      "destination": "/manhwa.html"
+      "destination": "/api/seo-page?type=manhwa&slug=:slug"
     },
     {
       "source": "/anime/:slug*",
@@ -115,6 +115,16 @@
       "statusCode": 301
     },
     {
+      "source": "/manhwa/the-world-after-the-fall",
+      "destination": "/manhwa/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5",
+      "statusCode": 301
+    },
+    {
+      "source": "/manhwa/the-world-after-the-fall/",
+      "destination": "/manhwa/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5",
+      "statusCode": 301
+    },
+    {
       "source": "/blog.html/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
       "destination": "/blog/black-clover-spade-kingdom-arc",
       "statusCode": 301
@@ -136,7 +146,7 @@
     },
     {
       "source": "/index.html",
-      "destination": "/",
+      "destination": "https://www.animoro.in/",
       "statusCode": 308
     },
     {

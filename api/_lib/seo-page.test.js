@@ -18,18 +18,20 @@ function createResponse() {
   };
 }
 
-function createFirestore(records = {}) {
+function createFirestore(records = {}, onQuery = () => {}) {
   return {
     collection(name) {
       const filters = [];
+      let orderByCalls = 0;
       return {
         where(field, operator, value) {
           filters.push({ field, operator, value });
           return this;
         },
-        orderBy() { return this; },
+        orderBy() { orderByCalls += 1; return this; },
         limit() { return this; },
         async get() {
+          onQuery({ name, filters: [...filters], orderByCalls });
           const matches = (records[name] || []).filter(record =>
             filters.every(({ field, value }) => field === 'categories'
               ? record.categories?.includes(value) || record.category === value
@@ -54,7 +56,8 @@ function request(type, params = {}) {
 const templates = {
   anime: '<head><title>directory</title><meta name="description" content="directory"><meta property="og:title" content="directory"><meta property="og:description" content="directory"><meta property="og:url" content="directory"><link rel="canonical" href="directory"></head><h1 id="animePageTitle">Directory</h1><p id="animePageDescription">Directory</p><div id="animeDetail" hidden></div><section id="animeDirectorySection"></section>',
   upcoming: '<head><title>directory</title><meta name="description" content="directory"><meta property="og:title" content="directory"><meta property="og:description" content="directory"><meta property="og:url" content="directory"><link rel="canonical" href="directory"></head><div id="upcomingPageHeader"><h1>Upcoming Anime</h1></div><div id="upcomingDetail"></div><div id="upcomingFilters"></div><section id="verifiedUpcomingSection"></section><section><h2 id="upcomingDatabaseHeading">Directory</h2></section>',
-  category: '<head><title>Anime Category — Animoro</title><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><link rel="canonical" href="generic"></head><h1 id="categoryTitle">Anime News</h1><p id="categoryDescription">Loading</p><div id="categoryArticlesContainer"></div><!-- CATEGORY_PAGINATION -->',
+  category: '<head><title>Anime Category — Animoro</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><link rel="canonical" href="generic"></head><h1 id="categoryTitle">Anime News</h1><p id="categoryDescription">Loading</p><div id="categoryArticlesContainer"><div class="old-loading"><span>old loading state</span></div></div><!-- CATEGORY_PAGINATION -->',
+  manhwa: '<head><title>Discover Comics</title><meta name="robots" content="index, follow"><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><link rel="canonical" href="generic"><script id="manhwaJsonLd" type="application/ld+json">{"@type":"CollectionPage"}</script></head><div id="manhwaLanding"><h1>Discover Comics</h1></div><section id="manhwaDetailPage" hidden><span id="manhwaBreadcrumbCurrentDetail">Details</span><div id="manhwaDetailContainer"></div></section><section id="manhwaRecommendationsSection" hidden><h2>Similar Recommendations</h2><div id="manhwaRecommendations"></div></section>',
   author: '<head><title>Author — Animoro</title><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><meta name="twitter:title" content="generic"><meta name="twitter:description" content="generic"><meta name="twitter:image" content="generic"><link rel="canonical" href="generic"></head><nav id="authorBreadcrumbCurrent">Author</nav><section id="authorProfile"></section><h2 id="authorArticlesHeading">Latest Articles</h2><div id="authorArticlesContainer"></div><!-- AUTHOR_PAGINATION -->',
 };
 
@@ -177,6 +180,7 @@ test('Tenrai outages are not reported as missing anime records', async () => {
 });
 
 test('category metadata and H1 are rendered before client JavaScript runs', async () => {
+  const queries = [];
   const handler = createSeoPageHandler({
     getServices: () => ({
       firestore: createFirestore({
@@ -188,7 +192,7 @@ test('category metadata and H1 are rendered before client JavaScript runs', asyn
           categories: ['Reviews'],
           publishedAt: '2026-11-15T12:00:00.000Z',
         }],
-      }),
+      }, query => queries.push(query)),
     }),
     loadTemplate: async type => templates[type],
     logger: { error() { assert.fail('A published category must render.'); } },
@@ -198,14 +202,150 @@ test('category metadata and H1 are rendered before client JavaScript runs', asyn
   await handler(request('category', { category: 'Reviews' }), response);
 
   assert.equal(response.statusCode, 200);
+  assert.deepEqual(queries, [{
+    name: 'posts',
+    filters: [{ field: 'status', operator: '==', value: 'published' }],
+    orderByCalls: 0,
+  }]);
   assert.match(response.body, /<title>Reviews — Animoro<\/title>/);
   assert.match(response.body, /<h1 id="categoryTitle">Reviews<\/h1>/);
+  assert.match(response.body, /name="robots" content="index, follow"/);
+  assert.equal((response.body.match(/name="robots"/g) || []).length, 1);
+  assert.equal((response.body.match(/rel="canonical"/g) || []).length, 1);
+  assert.doesNotMatch(response.body, /old loading state/);
   assert.match(response.body, /category\.html\?category=Reviews/);
   assert.match(response.body, /Critical analyses/);
   assert.match(response.body, /href="\/blog\/review"/);
   const breadcrumb = response.body.match(/<script id="categoryBreadcrumbJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
   assert.deepEqual(JSON.parse(breadcrumb).itemListElement.map(item => item.name), ['Home', 'Articles', 'Reviews']);
   assert.match(response.body, /<meta name="twitter:title" content="Reviews — Animoro"/);
+});
+
+test('manhwa details are server-rendered with a matching canonical and one detail schema', async () => {
+  const manhwa = {
+    id: 0,
+    provider: 'mangadex',
+    providerId: '14b81959-13ed-46eb-a277-da66f672acb5',
+    title: 'Myeolmang Ihu ui Segye',
+    alternativeTitles: ['The World After the Fall'],
+    originalTitle: '멸망 이후의 세계',
+    contentType: 'Manhwa',
+    countryName: 'South Korea',
+    originalLanguage: 'ko',
+    originalLanguageName: 'Korean',
+    synopsis: 'The World After the Fall.',
+    genres: ['Action'],
+    tags: ['Fantasy'],
+    authors: ['Author Name'],
+    artists: ['Artist Name'],
+    status: 'Ongoing',
+    releaseYear: 2022,
+    rating: null,
+    coverImage: 'https://images.example.test/cover.webp',
+    siteUrl: '',
+    recommendations: [],
+  };
+  const canonicalSlug = 'myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5';
+  const handler = createSeoPageHandler({
+    getManhwaDetails: async slug => {
+      assert.equal(slug, canonicalSlug);
+      return {
+        item: manhwa,
+        recommendations: [{
+          id: 140407,
+          title: 'The Greatest Estate Developer',
+          contentType: 'Manhwa',
+          countryName: 'South Korea',
+          originalLanguageName: 'Korean',
+          coverImage: '',
+          synopsis: '',
+          genres: [],
+          status: 'Completed',
+        }],
+      };
+    },
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('A valid manhwa detail must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('manhwa', { slug: canonicalSlug }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<title>Myeolmang Ihu ui Segye — Manhwa Details \| Animoro<\/title>/);
+  assert.match(response.body, new RegExp(`<link rel="canonical" href="https://www\\.animoro\\.in/manhwa/${canonicalSlug}"`));
+  assert.match(response.body, /<meta name="robots" content="index, follow"/);
+  assert.equal((response.body.match(/name="robots"/g) || []).length, 1);
+  assert.equal((response.body.match(/rel="canonical"/g) || []).length, 1);
+  assert.match(response.body, /<h1 class="manhwa-detail-title" id="manhwaDetailTitle">Myeolmang Ihu ui Segye<\/h1>/);
+  assert.match(response.body, /The World After the Fall\./);
+  assert.match(response.body, /data-manhwa-my-list/);
+  assert.match(response.body, /<section id="manhwaDetailPage"[^>]*>/);
+  assert.doesNotMatch(response.body, /<section id="manhwaDetailPage"[^>]*hidden/);
+  assert.match(response.body, /href="\/manhwa\/the-greatest-estate-developer"/);
+
+  const schemas = [...response.body.matchAll(/<script id="manhwaJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(schemas.length, 1);
+  const schema = JSON.parse(schemas[0][1]);
+  assert.equal(schema['@graph'][0].url, `https://www.animoro.in/manhwa/${canonicalSlug}`);
+  const data = JSON.parse(response.body.match(/<script id="manhwaDetailData" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(data.slug, canonicalSlug);
+  assert.doesNotMatch(response.body, /"@type":"CollectionPage"/);
+});
+
+test('manhwa alternative-title URLs permanently redirect to the resolved canonical slug', async () => {
+  const handler = createSeoPageHandler({
+    getManhwaDetails: async () => ({
+      item: {
+        id: 0,
+        provider: 'mangadex',
+        providerId: '14b81959-13ed-46eb-a277-da66f672acb5',
+        title: 'Myeolmang Ihu ui Segye',
+        contentType: 'Manhwa',
+      },
+      recommendations: [],
+    }),
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('A verified title alias must redirect.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('manhwa', { slug: 'the-world-after-the-fall' }), response);
+
+  assert.equal(response.statusCode, 301);
+  assert.equal(response.headers.location,
+    '/manhwa/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5');
+});
+
+test('missing manhwa records return 404 while metadata-provider failures remain 503', async () => {
+  const handler = createSeoPageHandler({
+    getManhwaDetails: async () => {
+      const error = new Error('No matching title.');
+      error.status = 404;
+      error.notFound = true;
+      throw error;
+    },
+    loadTemplate: async type => templates[type],
+    logger: { error() { assert.fail('A confirmed missing comic is a 404.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('manhwa', { slug: 'missing-comic' }), response);
+
+  assert.equal(response.statusCode, 404);
+  assert.match(response.body, /noindex, nofollow/);
+
+  const providerFailure = createSeoPageHandler({
+    getManhwaDetails: async () => {
+      throw new Error('Provider unavailable.');
+    },
+    loadTemplate: async type => templates[type],
+    logger: { error() {} },
+  });
+  const unavailable = createResponse();
+  await providerFailure(request('manhwa', { slug: 'manga-md-14b81959-13ed-46eb-a277-da66f672acb5' }), unavailable);
+  assert.equal(unavailable.statusCode, 503);
+  assert.match(unavailable.body, /noindex, nofollow/);
 });
 
 test('category pages render crawlable article links, pagination and a page-specific canonical', async () => {

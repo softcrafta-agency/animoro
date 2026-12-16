@@ -1,4 +1,5 @@
 import { 
+  and,
   collection, 
   query, 
   where, 
@@ -148,10 +149,12 @@ async function loadCategoryArticles(cursor = null) {
       let orderedDocs;
       try {
         const constraints = [
-          where('status', '==', 'published'),
-          or(
-            where('categories', 'array-contains', categoryName),
-            where('category', '==', categoryName)
+          and(
+            where('status', '==', 'published'),
+            or(
+              where('categories', 'array-contains', categoryName),
+              where('category', '==', categoryName)
+            )
           ),
           orderBy('publishedAt', 'desc')
         ];

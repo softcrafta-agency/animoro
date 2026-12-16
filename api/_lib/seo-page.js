@@ -12,13 +12,17 @@ import { normalizeAnime } from '../../js/anime-api.js';
 import { getTenraiRequestUrl, isValidTenraiPayload } from './tenrai.js';
 import { createAnimeStructuredData } from '../../js/anime-structured-data.js';
 import { getGenre, getGenreSeo, getGenrePath, getRelatedGenres } from '../../js/genre-data.js';
+import { getManhwaDetailsBySlug, getManhwaPath, getManhwaSlug } from '../../js/manhwa-service.js';
+import { createManhwaDetailStructuredData } from '../../js/manhwa-seo.js';
+import { renderManhwaCardHtml, renderManhwaDetailsHtml } from '../../js/manhwa-detail-html.js';
 
 const TEMPLATES = {
   anime: resolve(process.cwd(), 'dist', 'anime.html'),
   upcoming: resolve(process.cwd(), 'dist', 'upcoming-anime.html'),
-  category: resolve(process.cwd(), 'dist', 'category.html'),
+  category: resolve(process.cwd(), 'dist', 'category-template.html'),
   author: resolve(process.cwd(), 'dist', 'author.html'),
   genre: resolve(process.cwd(), 'dist', 'genre.html'),
+  manhwa: resolve(process.cwd(), 'dist', 'manhwa.html'),
 };
 const ANIME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*--([1-9]\d*)$/i;
 const TENRAI_TIMEOUT_MS = 10000;
@@ -113,11 +117,31 @@ function setSeoMetadata(template, { title, description, canonical }) {
 }
 
 function replaceElementContents(html, id, content, { reveal = false } = {}) {
-  const expression = new RegExp(`(<[^>]*\\bid="${id}"[^>]*)(>)[\\s\\S]*?(<\\/[^>]+>)`, 'i');
-  return html.replace(expression, (element, opening, close, ending) => {
-    const visibleOpening = reveal ? opening.replace(/\s+hidden(?:=(["']).*?\1)?/i, '') : opening;
-    return `${visibleOpening}${close}${content}${ending}`;
-  });
+  const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const openingExpression = new RegExp(`<([a-z][a-z0-9:-]*)\\b(?=[^>]*\\bid="${escapedId}")[^>]*>`, 'i');
+  const opening = openingExpression.exec(html);
+  if (!opening) return html;
+
+  const tagName = opening[1];
+  const openingTag = reveal
+    ? opening[0].replace(/\s+hidden(?:=(["']).*?\1)?/i, '')
+    : opening[0];
+  const contentStart = opening.index + opening[0].length;
+  const tagExpression = new RegExp(`<\\/?${tagName}\\b[^>]*>`, 'gi');
+  tagExpression.lastIndex = contentStart;
+  let depth = 1;
+  let match;
+  while ((match = tagExpression.exec(html))) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+    } else if (!/\/>$/.test(match[0])) {
+      depth += 1;
+    }
+    if (depth === 0) {
+      return `${html.slice(0, opening.index)}${openingTag}${content}${html.slice(match.index)}`;
+    }
+  }
+  return html;
 }
 
 function hideElement(html, id) {
@@ -217,23 +241,11 @@ async function loadUpcomingBySlug(firestore, slug) {
 
 async function loadPublishedCategoryPage(firestore, category, page) {
   const start = (page - 1) * CATEGORY_PAGE_SIZE;
-  const queryLimit = start + CATEGORY_PAGE_SIZE + 1;
-  const [arraySnapshot, legacySnapshot] = await Promise.all([
-    firestore.collection('posts')
-      .where('status', '==', 'published')
-      .where('categories', 'array-contains', category)
-      .orderBy('publishedAt', 'desc')
-      .limit(queryLimit)
-      .get(),
-    firestore.collection('posts')
-      .where('status', '==', 'published')
-      .where('category', '==', category)
-      .orderBy('publishedAt', 'desc')
-      .limit(queryLimit)
-      .get(),
-  ]);
-  const postsById = new Map();
-  for (const document of [...arraySnapshot.docs, ...legacySnapshot.docs]) {
+  const snapshot = await firestore.collection('posts')
+    .where('status', '==', 'published')
+    .get();
+  const orderedPosts = [];
+  for (const document of snapshot.docs) {
     const post = document.data();
     if (post.status !== 'published' ||
         post.deleted === true ||
@@ -245,9 +257,9 @@ async function loadPublishedCategoryPage(firestore, category, page) {
         post.public === false ||
         !isValidArticleSlug(post.slug) ||
         !getArticleCategories(post).includes(category)) continue;
-    postsById.set(document.id, { id: document.id, ...post });
+    orderedPosts.push({ id: document.id, ...post });
   }
-  const orderedPosts = [...postsById.values()].sort((left, right) =>
+  orderedPosts.sort((left, right) =>
     new Date(right.publishedAt?.toDate?.() || right.publishedAt || 0) -
     new Date(left.publishedAt?.toDate?.() || left.publishedAt || 0)
   );
@@ -286,6 +298,7 @@ export function createSeoPageHandler({
   getServices = getAdminServices,
   loadTemplate = type => readFile(TEMPLATES[type], 'utf8'),
   fetchImpl = fetch,
+  getManhwaDetails = getManhwaDetailsBySlug,
   logger = console,
 } = {}) {
   return async function seoPageHandler(request, response) {
@@ -364,6 +377,43 @@ export function createSeoPageHandler({
           const databaseSection = html.match(/<section\b[^>]*>[\s\S]*?id="upcomingDatabaseHeading"[\s\S]*?<\/section>/i)?.[0];
           if (databaseSection) html = html.replace(databaseSection, databaseSection.replace(/^<section\b([^>]*)>/i, '<section$1 hidden>'));
         }
+      } else if (type === 'manhwa') {
+        const slug = getQueryValue(request, 'slug');
+        const result = await getManhwaDetails(slug);
+        const item = result?.item;
+        if (!item) return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
+        const canonicalItem = { ...item, slug: getManhwaSlug(item) };
+        const canonicalPath = getManhwaPath(canonicalItem);
+        if (slug !== canonicalItem.slug) {
+          response.setHeader('Location', canonicalPath);
+          return sendHtml(response, 301, '');
+        }
+
+        const title = `${item.title} — ${item.contentType} Details | Animoro`;
+        const origin = item.countryName ? ` Country of origin: ${item.countryName}.` : '';
+        const description = item.synopsis ||
+          `Discover ${item.title}, a ${item.contentType.toLowerCase()} recommendation.${origin} Explore its genres, creators, publication status, and official platform.`;
+        const canonical = `https://www.animoro.in${canonicalPath}`;
+        html = setSeoMetadata(template, { title, description, canonical });
+        const image = getSeoImageUrl(item.coverImage);
+        const shareImage = image || DEFAULT_SOCIAL_IMAGE;
+        html = setMeta(html, 'property', 'og:type', 'website');
+        html = setMeta(html, 'property', 'og:image', shareImage);
+        html = setMeta(html, 'property', 'og:image:alt', image ? `${title} cover art` : 'Animoro');
+        html = setMeta(html, 'name', 'twitter:image', shareImage);
+        html = setMeta(html, 'name', 'twitter:image:alt', image ? `${title} cover art` : 'Animoro');
+        html = hideElement(html, 'manhwaLanding');
+        html = revealElement(html, 'manhwaDetailPage');
+        html = replaceElementContents(html, 'manhwaBreadcrumbCurrentDetail', escapeHtml(item.title));
+        const detailJson = JSON.stringify(canonicalItem).replace(/</g, '\\u003c');
+        const detailMarkup = `${renderManhwaDetailsHtml(canonicalItem)}<script id="manhwaDetailData" type="application/json">${detailJson}</script>`;
+        html = replaceElementContents(html, 'manhwaDetailContainer', detailMarkup);
+        const recommendationMarkup = result.recommendations.length
+          ? result.recommendations.slice(0, 8).map(renderManhwaCardHtml).join('')
+          : '<p class="manhwa-empty-inline">Related-comic recommendations are not available from this metadata provider yet.</p>';
+        html = replaceElementContents(html, 'manhwaRecommendations', recommendationMarkup);
+        html = revealElement(html, 'manhwaRecommendationsSection');
+        html = setStructuredData(html, 'manhwaJsonLd', createManhwaDetailStructuredData(canonicalItem));
       } else {
         return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
       }
@@ -375,6 +425,9 @@ export function createSeoPageHandler({
         'public, max-age=0, s-maxage=60, must-revalidate'
       );
     } catch (error) {
+      if (Number(error?.status) === 404 || error?.notFound === true) {
+        return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
+      }
       if (Number(error?.status) === 400) {
         return sendHtml(response, 400, request.method === 'HEAD' ? '' : errorDocument(400));
       }
@@ -382,6 +435,19 @@ export function createSeoPageHandler({
       return sendHtml(response, 503, request.method === 'HEAD' ? '' : errorDocument(503));
     }
   };
+}
+
+function revealElement(html, id) {
+  return html.replace(new RegExp(`(<[^>]*\\bid="${id}"[^>]*)(>)`, 'i'), (element, opening, close) =>
+    `${opening.replace(/\s+hidden(?:=(["']).*?\1)?/i, '')}${close}`
+  );
+}
+
+function setStructuredData(html, id, value) {
+  const json = JSON.stringify(value).replace(/</g, '\\u003c');
+  const script = `<script id="${id}" type="application/ld+json">${json}</script>`;
+  const expression = new RegExp(`<script\\s+id=["']${id}["']\\s+type=["']application/ld\\+json["']>[\\s\\S]*?<\\/script>`, 'i');
+  return expression.test(html) ? html.replace(expression, script) : html.replace(/<\/head>/i, `${script}\n</head>`);
 }
 
 /** Server-render a /genre/:slug page: title, meta, canonical, H1, original intro copy and schema. */
@@ -541,6 +607,7 @@ async function renderCategoryWithServices(template, category, page, getServices)
   const metadata = getCategoryMetadata(category);
   const canonical = `https://www.animoro.in${categoryPageUrl(category, page)}`;
   let html = setSeoMetadata(template, { ...metadata, canonical });
+  html = setMeta(html, 'name', 'robots', 'index, follow');
   html = setMeta(html, 'property', 'og:image', DEFAULT_SOCIAL_IMAGE);
   html = setMeta(html, 'property', 'og:image:alt', 'Animoro logo');
   html = setMeta(html, 'name', 'twitter:image', DEFAULT_SOCIAL_IMAGE);

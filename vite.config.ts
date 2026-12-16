@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {rename} from 'node:fs/promises';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -30,6 +31,16 @@ export default defineConfig(() => {
               ],
             };
           },
+        },
+      },
+      {
+        name: 'rename-seo-category-template',
+        async writeBundle(options) {
+          const outputDirectory = path.resolve(__dirname, options.dir || 'dist');
+          await rename(
+            path.join(outputDirectory, 'category.html'),
+            path.join(outputDirectory, 'category-template.html'),
+          );
         },
       },
     ],

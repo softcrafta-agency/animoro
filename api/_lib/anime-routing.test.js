@@ -14,6 +14,8 @@ const uiClient = await readFile(new URL('js/ui.js', root), 'utf8');
 const sitemap = await readFile(new URL('api/_lib/sitemap.js', root), 'utf8');
 const robots = await readFile(new URL('public/robots.txt', root), 'utf8');
 const animeUrl = await readFile(new URL('js/anime-url.js', root), 'utf8');
+const categoryHtml = await readFile(new URL('category.html', root), 'utf8');
+const categoryClient = await readFile(new URL('js/category.js', root), 'utf8');
 
 test('Vercel rewrites the anime directory and detail paths and permanently redirects the old page URL', () => {
   assert.deepEqual(vercel.rewrites.find(item => item.source === '/anime-list'), {
@@ -90,6 +92,14 @@ test('Vercel uses a permanent apex-to-www redirect and server-rendered detail ro
     source: '/category.html',
     destination: '/api/seo-page?type=category',
   });
+  assert.match(vite, /name: 'rename-seo-category-template'/);
+  assert.match(vite, /rename\([\s\S]*'category\.html'[\s\S]*'category-template\.html'/);
+  assert.equal(vercel.rewrites.some(item => item.destination === '/category.html'), false);
+  assert.match(categoryHtml, /name="robots" content="noindex, nofollow"/);
+  assert.match(categoryClient, /and\(\s*where\('status', '==', 'published'\),\s*or\(/);
+  assert.ok(firebase.hosting.rewrites.some(item =>
+    item.source === '/category.html' && item.destination === '/category-template.html'
+  ));
   assert.equal(vercel.functions['api/seo-page.js'].includeFiles,
     'dist/*.html');
 });

@@ -40,6 +40,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime-list<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/manhwa<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/manhwa\/the-greatest-estate-developer<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/manhwa\/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5<\/loc>/);
   assert.doesNotMatch(xml, /<loc>https:\/\/www\.animoro\.in\/anime\.html<\/loc>/);
   assert.doesNotMatch(xml, /https:\/\/www\.animoro\.in\/upcoming-anime\.html/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/about\.html/);
@@ -56,7 +57,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /<lastmod>2026-10-01<\/lastmod>/);
   assert.match(xml, /<lastmod>2026-09-30<\/lastmod>/);
   assert.doesNotMatch(xml, /draft-1|not-public|category=Private/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 40);
+  assert.equal((xml.match(/<loc>/g) || []).length, 41);
 });
 
 test('escapes XML characters in public URLs and omits invalid lastmod values', () => {
@@ -77,7 +78,7 @@ test('escapes XML characters in public URLs and omits invalid lastmod values', (
   assert.match(xml, /category=Drama%20%26%20%3CReviews%3E/);
   assert.doesNotMatch(xml, /<lastmod>/);
   assert.doesNotMatch(xml, /<loc>[^<]*&(?!amp;|lt;|gt;|quot;|apos;)/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 38);
+  assert.equal((xml.match(/<loc>/g) || []).length, 39);
 });
 
 test('deduplicates category and URL entries', () => {

@@ -13,6 +13,7 @@ import {
   renderLoading,
   renderManhwaCards,
   renderManhwaDetails,
+  hydrateManhwaDetails,
   renderMessage,
 } from './manhwa-renderer.js';
 
@@ -319,6 +320,12 @@ async function initManhwaPage() {
     }
     if (!slug || slug.includes('/') || slug.includes('\\')) {
       window.location.replace('/404.html');
+      return;
+    }
+    const serverRenderedData = byId('manhwaDetailData');
+    if (serverRenderedData) {
+      const manhwa = JSON.parse(serverRenderedData.textContent || '');
+      hydrateManhwaDetails(byId('manhwaDetailContainer'), manhwa);
       return;
     }
     await loadDetails(slug);

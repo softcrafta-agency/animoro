@@ -370,8 +370,9 @@ export function getManhwaPath(media) {
 }
 
 function getLegacyManhwaSlug(media) {
-  const title = String(media?.title || '').normalize('NFKD').toLowerCase();
-  return title.replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const titles = [media?.title, ...(Array.isArray(media?.alternativeTitles) ? media.alternativeTitles : [])];
+  return titles.map(title => String(title || '').normalize('NFKD').toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 }
 
 function normalizeResults(values) {
@@ -756,7 +757,7 @@ export async function getManhwaDetailsBySlug(slug) {
   if (!aniListId) {
     const result = await searchManhwa({ query: safeSlug.replace(/-/g, ' '), perPage: 50 });
     const match = result.items.find(candidate =>
-      getLegacyManhwaSlug(candidate) === safeSlug.toLowerCase()
+      getLegacyManhwaSlug(candidate).includes(safeSlug.toLowerCase())
     );
     if (!match) {
       if (result.sourceErrors.length) {

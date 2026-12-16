@@ -343,6 +343,53 @@ test('resolves existing title-only URLs to the matching AniList record ID', asyn
   }
 });
 
+test('resolves an exact MangaDex alternate title slug to the MangaDex canonical record', async () => {
+  storage.clear();
+  const originalSetTimeout = globalThis.setTimeout;
+  const id = '14b81959-13ed-46eb-a277-da66f672acb5';
+  const record = {
+    id,
+    type: 'manga',
+    attributes: {
+      title: { en: 'Myeolmang Ihu ui Segye' },
+      altTitles: [{ en: 'The World After the Fall' }],
+      description: { en: 'A story after the fall.' },
+      originalLanguage: 'ko',
+      status: 'ongoing',
+      tags: [{ attributes: { name: { en: 'Long Strip' }, group: 'format' } }],
+      contentRating: 'safe',
+    },
+    relationships: [],
+  };
+  globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://api.mangadex.org')) {
+      if (new URL(url).pathname === '/manga') {
+        return response({ result: 'ok', data: [record], total: 1 });
+      }
+      return response({ result: 'ok', data: record });
+    }
+    return response({
+      data: {
+        Page: {
+          pageInfo: { currentPage: 1, hasNextPage: false, total: 0 },
+          media: [],
+        },
+      },
+    });
+  };
+
+  try {
+    const result = await getManhwaDetailsBySlug('the-world-after-the-fall');
+    assert.equal(result.item.provider, 'mangadex');
+    assert.equal(result.item.providerId, id);
+    assert.equal(result.item.title, 'Myeolmang Ihu ui Segye');
+    assert.ok(result.item.alternativeTitles.includes('The World After the Fall'));
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
 test('filters by genres, countries, content types, and unknown origin', () => {
   const entries = [
     normalizeManhwa(manhwaRecord()),

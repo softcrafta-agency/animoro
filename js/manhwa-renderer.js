@@ -5,6 +5,7 @@ import {
   OFFICIAL_FEATURED_URL,
 } from './manhwa-service.js';
 import { attachMyListToggle } from './my-list.js';
+import { renderManhwaDetailsHtml } from './manhwa-detail-html.js';
 
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
@@ -146,85 +147,18 @@ export function renderFeaturedManhwa(container, manhwa, { linkToDetails = true, 
 }
 
 export function renderManhwaDetails(container, manhwa) {
-  container.replaceChildren();
-  const layout = element('article', 'manhwa-detail-layout');
-  const cover = element('div', 'manhwa-detail-cover-wrap');
-  addCover(cover, manhwa, 'manhwa-detail-cover', 'eager');
-  layout.appendChild(cover);
+  container.innerHTML = renderManhwaDetailsHtml(manhwa);
+  hydrateManhwaDetails(container, manhwa);
+}
 
-  const content = element('div', 'manhwa-detail-content');
-  const classification = manhwa.countryName
-    ? `${manhwa.contentType} · Country of origin: ${manhwa.countryName}`
-    : `${manhwa.contentType} · Unknown origin`;
-  content.appendChild(element('p', 'manhwa-featured-label', classification));
-  const title = element('h1', 'manhwa-detail-title', manhwa.title);
-  title.id = 'manhwaDetailTitle';
-  content.appendChild(title);
-  if (!manhwa.synopsis) {
-    const synopsis = element('section', 'manhwa-detail-copy');
-    synopsis.append(element('h2', '', 'Synopsis'), element('p', '', 'Synopsis is not available from the metadata provider.'));
-    content.appendChild(synopsis);
-  }
-  if (manhwa.synopsis) {
-    const synopsis = element('section', 'manhwa-detail-copy');
-    synopsis.append(element('h2', '', 'Synopsis'), element('p', '', manhwa.synopsis));
-    content.appendChild(synopsis);
-  }
-  if (manhwa.genres.length) {
-    const genres = element('section', 'manhwa-detail-copy');
-    genres.appendChild(element('h2', '', 'Genres'));
-    genres.appendChild(createTagList(manhwa.genres));
-    content.appendChild(genres);
-  } else {
-    const genres = element('section', 'manhwa-detail-copy');
-    genres.append(element('h2', '', 'Genres'), element('p', '', 'Genre information is not available.'));
-    content.appendChild(genres);
-  }
-
-  const credits = element('dl', 'manhwa-detail-facts');
-  const facts = [
-    ['English title', manhwa.title],
-    ['Original title', manhwa.originalTitle || 'Not available'],
-    ['Content type', manhwa.contentType],
-    ['Country of origin', manhwa.countryName || 'Unknown'],
-    ['Original language', manhwa.originalLanguageName],
-    ['Author', manhwa.authors.join(', ') || 'Not available'],
-    ['Artist', manhwa.artists.join(', ') || 'Not available'],
-    ['Release year', manhwa.releaseYear || 'Not available'],
-    ['Publication status', manhwa.status || 'Not available'],
-    ['AniList rating', manhwa.rating ? `${(manhwa.rating / 10).toFixed(1)} / 10` : ''],
-  ].filter(([, value]) => value);
-  facts.forEach(([label, value]) => {
-    credits.append(element('dt', '', label), element('dd', '', value));
-  });
-  if (facts.length) content.appendChild(credits);
-
-  const tags = element('section', 'manhwa-detail-copy');
-  if (manhwa.tags.length) {
-    tags.appendChild(element('h2', '', 'Tags'));
-    tags.appendChild(createTagList(manhwa.tags));
-  } else {
-    tags.append(element('h2', '', 'Tags'), element('p', '', 'Tag information is not available.'));
-  }
-  content.appendChild(tags);
-
-  const actions = element('div', 'manhwa-actions');
-  const save = element('button', 'btn-outline', 'Add to My List');
-  save.setAttribute('aria-label', `Add ${manhwa.title} to My List`);
+export function hydrateManhwaDetails(container, manhwa) {
+  const save = container.querySelector('[data-manhwa-my-list]');
   attachMyListToggle(save, {
     ...manhwa,
     slug: getManhwaSlug(manhwa),
     kind: 'comic',
     releaseYear: manhwa.releaseYear,
   });
-  actions.appendChild(save);
-  if (Number(manhwa.id) === FEATURED_MANHWA_ID) addExternalPlatformButton(actions);
-  const back = element('a', 'btn-outline', 'Back to Comics & Webcomics');
-  back.href = '/manhwa';
-  actions.appendChild(back);
-  content.appendChild(actions);
-  layout.appendChild(content);
-  container.appendChild(layout);
 }
 
 export function renderLoading(container, label) {

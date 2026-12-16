@@ -20,6 +20,7 @@ const STATIC_PATHS = [
   '/anime-list',
   '/manhwa',
   '/manhwa/the-greatest-estate-developer',
+  '/manhwa/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5',
   '/upcoming-anime',
   '/anime-calendar.html',
   '/about.html',
