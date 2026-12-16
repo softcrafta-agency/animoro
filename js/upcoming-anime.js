@@ -250,6 +250,7 @@ async function loadUpcomingDetail(slug, preview = false) {
 
   if (!isConfigured || !db) {
     renderMessage(detail, 'This editor-managed announcement is unavailable right now.');
+    window.dispatchEvent(new Event('animoro:page-ready'));
     return;
   }
   try {
@@ -269,9 +270,11 @@ async function loadUpcomingDetail(slug, preview = false) {
       return;
     }
     renderUpcomingDetail({ id: snapshot.docs[0].id, dataSource: 'manual', ...snapshot.docs[0].data() });
+    window.dispatchEvent(new Event('animoro:page-ready'));
   } catch (error) {
     handleFirestoreError(error, 'fetch', `upcomingAnime/${slug}`);
     renderMessage(detail, 'Unable to load this upcoming anime page. Please try again later.');
+    window.dispatchEvent(new Event('animoro:page-ready'));
   }
 }
 

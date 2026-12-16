@@ -10,7 +10,6 @@ export const PRIMARY_NAV = [
   { key: 'genres', href: '/genres', label: 'Genres' },
   { key: 'recommendations', href: '/recommendations', label: 'Recommendations' },
   { key: 'schedule', href: '/schedule', label: 'Schedule' },
-  { key: 'news', href: '/news', label: 'News' },
   { key: 'articles', href: '/blogs.html', label: 'Articles' },
 ];
 

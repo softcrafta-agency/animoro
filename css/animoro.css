@@ -248,10 +248,13 @@ ul, ol { margin: 0; padding: 0; }
 .chip-scroll::-webkit-scrollbar { display: none; }
 
 .score {
-  display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+  border: 1px solid var(--color-primary-border); border-radius: 8px;
+  background: rgba(7, 7, 10, .88); color: #fff;
+  font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .28);
 }
-.score svg { width: 14px; height: 14px; fill: currentColor; }
+.score svg { width: 14px; height: 14px; flex: none; fill: var(--color-primary-light); }
 .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: var(--step--1); color: var(--text-2); }
 .status-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .status-dot[data-status="airing"]::before { background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-wash); }
@@ -404,11 +407,17 @@ ul, ol { margin: 0; padding: 0; }
 }
 .poster-badges { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; justify-content: space-between; gap: 6px; pointer-events: none; }
 .poster-badge {
-  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 8px; border-radius: 8px;
   background: rgba(10, 12, 18, .78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   font-size: 0.75rem; font-weight: 700;
 }
-.poster-badge.score svg { width: 12px; height: 12px; }
+.poster-badge.score {
+  flex: none; gap: 4px; height: 26px; padding: 0 8px;
+  border: 1px solid var(--color-primary-border); border-radius: 8px;
+  background: rgba(7, 7, 10, .9); color: #fff;
+}
+.poster-badge.score svg { width: 12px; height: 12px; fill: var(--color-primary-light); }
+.poster-badge:not(.score) { max-width: calc(100% - 58px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poster-rank {
   position: absolute; left: -2px; bottom: -6px; font-family: var(--font-display); font-weight: 800;
   font-size: 4.2rem; line-height: 1; color: var(--void); -webkit-text-stroke: 1.5px rgba(248, 250, 252, .85);
@@ -425,6 +434,9 @@ ul, ol { margin: 0; padding: 0; }
 .poster-save[aria-pressed="true"] { background: var(--color-primary); }
 .poster-save[aria-pressed="true"] svg { fill: currentColor; }
 .poster-save:hover { background: var(--color-primary); }
+@media (hover: none) {
+  .poster-save { opacity: 1; transform: none; }
+}
 .poster-title { font-family: var(--font-body); font-size: 0.95rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
 .poster-title a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .poster-title a:hover { color: var(--color-primary-light); }

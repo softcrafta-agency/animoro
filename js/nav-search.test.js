@@ -19,22 +19,25 @@ test('every shell page has one header search link to /search.html with an access
   }
 });
 
-test('primary navigation lists the eight required links once each, in order', () => {
+test('primary navigation lists the seven required links once each, in order', () => {
   assert.deepEqual(PRIMARY_NAV.map(item => item.label),
-    ['Home', 'Discover', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'News', 'Articles']);
+    ['Home', 'Discover', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'Articles']);
   for (const [file, html] of pages) {
     const nav = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
     const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+    const drawer = html.match(/<nav class="drawer-nav" aria-label="Mobile navigation">[\s\S]*?<\/nav>/)?.[0] || '';
     assert.equal(new Set(hrefs).size, hrefs.length, `${file} has duplicate nav links`);
-    assert.equal(hrefs.length, 8, `${file} should have 8 primary links`);
+    assert.equal(hrefs.length, 7, `${file} should have 7 primary links`);
+    assert.doesNotMatch(nav, /data-nav="news"|href="\/news"/, `${file} should not link to News in the primary navigation`);
+    assert.doesNotMatch(drawer, /data-nav="news"|href="\/news"/, `${file} should not link to News in the mobile drawer`);
   }
 });
 
-test('News and Articles pages highlight their matching navigation links', () => {
-  const news = pages.find(([file]) => file === 'news.html')[1];
+test('Articles retains its active navigation state and News content remains in the footer', () => {
   const articles = pages.find(([file]) => file === 'blogs.html')[1];
-  assert.match(news, /href="\/news" data-nav="news" aria-current="page">News<\/a>/);
   assert.match(articles, /href="\/blogs\.html" data-nav="articles" aria-current="page">Articles<\/a>/);
+  const { footer } = renderShell({ active: '' });
+  assert.match(footer, /<li><a href="\/news">News<\/a><\/li>/);
 });
 
 test('every page carries the skip link, one main landmark and the single stylesheet', () => {

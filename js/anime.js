@@ -200,6 +200,7 @@ function renderDetail(anime) {
 
   app.hidden = false;
   $('animeCatalogue').hidden = true;
+  window.dispatchEvent(new Event('animoro:page-ready'));
 
   // Metadata (server already rendered these for crawlers; keep the client in sync).
   const summary = synopsis || `Details for ${anime.title || 'this anime'} on Animoro.`;
