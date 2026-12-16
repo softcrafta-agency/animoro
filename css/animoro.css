@@ -412,12 +412,14 @@ ul, ol { margin: 0; padding: 0; }
   font-size: 0.75rem; font-weight: 700;
 }
 .poster-badge.score {
-  flex: none; gap: 4px; height: 26px; padding: 0 8px;
-  border: 1px solid var(--color-primary-border); border-radius: 8px;
-  background: rgba(7, 7, 10, .9); color: #fff;
+  flex: none; gap: 5px; height: 26px; padding: 0 9px;
+  border: 1px solid var(--color-primary-border); border-radius: var(--radius-control);
+  background: rgba(7, 7, 10, .9); color: var(--color-text);
+  font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .32);
 }
-.poster-badge.score svg { width: 12px; height: 12px; fill: var(--color-primary-light); }
-.poster-badge:not(.score) { max-width: calc(100% - 58px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poster-badge.score svg { width: 12px; height: 12px; flex: none; fill: var(--color-primary-light); }
+.poster-badge:not(.score) { max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poster-rank {
   position: absolute; left: -2px; bottom: -6px; font-family: var(--font-display); font-weight: 800;
   font-size: 4.2rem; line-height: 1; color: var(--void); -webkit-text-stroke: 1.5px rgba(248, 250, 252, .85);
