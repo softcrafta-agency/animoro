@@ -8,7 +8,7 @@ import {
 } from './article-url.js';
 import { getAnimePath, isValidAnimeSlug } from './anime-url.js';
 import { sanitizeArticleEditorHtml } from './article-content.js';
-import { getArticleSeo } from './article-seo.js';
+import { getArticleSeo, getArticleSeoMetadata } from './article-seo.js';
 import { shouldSkipPublicArticleView } from './article-view-policy.js';
 import { trackArticlePageView } from './visitor-analytics.js';
 import { getArticleCategories } from './article-editor-fields.js';
@@ -395,22 +395,30 @@ async function recordCooldownArticleView(articleId) {
  */
 function updateSeoTags(post, canonicalUrl) {
   const { title, description } = getArticleSeo(post);
-  document.title = `${title} — Animoro`;
+  const seoMetadata = getArticleSeoMetadata(post, canonicalUrl);
+  const finalTitle = seoMetadata.metaTitle || title;
+  const finalDescription = seoMetadata.metaDescription || description;
+  document.title = `${finalTitle} — Animoro`;
 
   const metaDesc = document.querySelector('meta[name="description"]');
-  if (metaDesc) metaDesc.setAttribute('content', description);
+  if (metaDesc) metaDesc.setAttribute('content', finalDescription);
+
+  setSingleMetaTag('name', 'robots', seoMetadata.robots);
+  setSingleMetaTag('property', 'og:site_name', 'Animoro');
 
   setSingleMetaTag('property', 'og:type', 'article');
-  setSingleMetaTag('property', 'og:title', title);
-  setSingleMetaTag('property', 'og:description', description);
+  setSingleMetaTag('property', 'og:title', seoMetadata.ogTitle || finalTitle);
+  setSingleMetaTag('property', 'og:description', seoMetadata.ogDescription || finalDescription);
   setSingleMetaTag('property', 'og:url', canonicalUrl);
-  if (post.coverImage) {
-    setSingleMetaTag('property', 'og:image', post.coverImage);
-    setSingleMetaTag('name', 'twitter:image', post.coverImage);
+  const socialImage = seoMetadata.ogImage || post.coverImage;
+  if (socialImage) {
+    setSingleMetaTag('property', 'og:image', socialImage);
   }
   setSingleMetaTag('name', 'twitter:card', post.coverImage ? 'summary_large_image' : 'summary');
-  setSingleMetaTag('name', 'twitter:title', title);
-  setSingleMetaTag('name', 'twitter:description', description);
+  setSingleMetaTag('name', 'twitter:title', seoMetadata.twitterTitle || finalTitle);
+  setSingleMetaTag('name', 'twitter:description', seoMetadata.twitterDescription || finalDescription);
+  const twitterImage = seoMetadata.twitterImage || socialImage;
+  if (twitterImage) setSingleMetaTag('name', 'twitter:image', twitterImage);
 
   const canonicalLinks = [...document.querySelectorAll('link[rel~="canonical"]')];
   const canonicalLink = canonicalLinks.shift() || document.createElement('link');

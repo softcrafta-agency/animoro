@@ -156,6 +156,17 @@ test('excludes invalid stored slugs instead of emitting synthetic sitemap URLs',
   assert.doesNotMatch(xml, /\/blog\/article-without-a-valid-slug|\/anime\/anime-without-a-slug/);
 });
 
+test('excludes noindex posts and mismatched canonical URLs', () => {
+  const xml = buildSitemap([
+    { slug: 'noindex-post', status: 'published', seo: { robots: 'noindex,follow' } },
+    { slug: 'wrong-canonical', status: 'published', canonicalUrl: 'https://www.animoro.in/blog/other-url' },
+    { slug: 'public-post', status: 'published', seo: { canonicalUrl: 'https://www.animoro.in/blog/public-post', robots: 'index,follow' } },
+  ], []);
+
+  assert.match(xml, /\/blog\/public-post/);
+  assert.doesNotMatch(xml, /noindex-post|wrong-canonical/);
+});
+
 test('normalizes article titles into URL-safe slugs', () => {
   assert.equal(
     normalizeArticleSlug('Kagurabachi Anime: Release Date, Story, Characters, Powers & Everything You Need to Know'),

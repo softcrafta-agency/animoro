@@ -5,6 +5,7 @@ import { getAnimePath, isValidAnimeSlug } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
 import { normalizeArticleSchema } from '../../js/article-schema.js';
 import { formatAuthorDisplayName } from '../../js/author-data.js';
+import { getArticleSeoMetadata } from '../../js/article-seo.js';
 
 export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
 
@@ -120,7 +121,15 @@ function getModifiedDate(post, publishedDate) {
 
 function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
   const { title, description } = getArticleSeo(post);
-  const image = getSafeImageUrl(post.coverImage);
+  const seoMetadata = getArticleSeoMetadata(post, canonicalUrl);
+  const image = getSafeImageUrl(seoMetadata.ogImage) || getSafeImageUrl(post.coverImage);
+  const twitterImage = getSafeImageUrl(seoMetadata.twitterImage) || image;
+  const finalTitle = seoMetadata.metaTitle || title;
+  const finalDescription = seoMetadata.metaDescription || description;
+  const robots = seoMetadata.robots === 'noindex,follow' ||
+    seoMetadata.robots === 'noindex,nofollow'
+    ? seoMetadata.robots
+    : seoMetadata.robots;
   const datePublished = toIsoDateTime(getPublishedDate(post));
   const dateModified = getModifiedDate(post, getPublishedDate(post));
   const authorName = typeof post.authorName === 'string' && post.authorName.trim()
@@ -195,20 +204,20 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
   breadcrumbs.push({ name: String(post.title || title), item: canonicalUrl });
 
   return {
-    title,
-    description,
+    title: finalTitle,
+    description: finalDescription,
     image,
     datePublished,
     dateModified,
     authorName,
     metadataHtml: [
-      `<title>${escapeHtml(title)} — Animoro</title>`,
-      `<meta name="description" content="${escapeHtml(description)}" />`,
-      '<meta name="robots" content="index, follow" />',
+      `<title>${escapeHtml(finalTitle)} — Animoro</title>`,
+      `<meta name="description" content="${escapeHtml(finalDescription)}" />`,
+      `<meta name="robots" content="${escapeHtml(robots)}" />`,
       '<meta property="og:site_name" content="Animoro" />',
       '<meta property="og:type" content="article" />',
-      `<meta property="og:title" content="${escapeHtml(title)}" />`,
-      `<meta property="og:description" content="${escapeHtml(description)}" />`,
+      `<meta property="og:title" content="${escapeHtml(seoMetadata.ogTitle || finalTitle)}" />`,
+      `<meta property="og:description" content="${escapeHtml(seoMetadata.ogDescription || finalDescription)}" />`,
       `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
       ...(datePublished ? [`<meta property="article:published_time" content="${escapeHtml(datePublished)}" />`] : []),
       ...(dateModified ? [`<meta property="article:modified_time" content="${escapeHtml(dateModified)}" />`] : []),
@@ -217,10 +226,10 @@ function getArticleMetadata(post, canonicalUrl, publisherLogoUrl) {
         `<meta property="og:image:alt" content="${escapeHtml(post.coverImageAlt && post.coverImageAlt.trim() ? post.coverImageAlt.trim() : `${post.title || title} article cover`)}" />`,
       ] : []),
       `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}" />`,
-      `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
-      `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
-      ...(image ? [
-        `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+      `<meta name="twitter:title" content="${escapeHtml(seoMetadata.twitterTitle || finalTitle)}" />`,
+      `<meta name="twitter:description" content="${escapeHtml(seoMetadata.twitterDescription || finalDescription)}" />`,
+      ...(twitterImage ? [
+        `<meta name="twitter:image" content="${escapeHtml(twitterImage)}" />`,
         `<meta name="twitter:image:alt" content="${escapeHtml(post.coverImageAlt && post.coverImageAlt.trim() ? post.coverImageAlt.trim() : `${post.title || title} article cover`)}" />`,
       ] : []),
       `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,

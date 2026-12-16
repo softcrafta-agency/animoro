@@ -1,5 +1,50 @@
 # Animoro SEO implementation report
 
+## SEO 2.0 compatibility update (2026-12-16)
+
+### Implemented
+
+- Added backward-compatible support for a nested `seo` object in `js/article-seo.js`, while preserving existing flat fields such as `seoTitle`, `seoDescription`, `primaryKeyword`, and `focusKeyword`.
+- Added reusable article SEO metadata and validation helpers for title, description, focus and secondary keywords, canonical URL, robots, Open Graph, Twitter, and schema type.
+- Added nested SEO metadata support to server-rendered articles and the browser article hydrator.
+- Extended `admin-post-editor.html` and `js/admin-editor.js` with focus keyword, secondary keywords, canonical URL, robots, OG, and Twitter controls.
+- Article saves now persist both the existing flat fields and the unified nested `seo` object. Legacy records remain readable.
+- Publish-time validation blocks mismatched canonical URLs and invalid robots/image values; draft saves preserve warnings without blocking.
+- Sitemap generation now excludes `noindex` posts and records whose canonical URL does not match their existing route. Existing published, deletion, slug, and collection filtering remains intact.
+- Added `isValidPostSeo` validation to Firestore rules for the nested SEO object.
+- Removed the remaining `<<<<<<< HEAD` Firestore rules conflict marker.
+- Added nested SEO and noindex/canonical sitemap regression tests.
+
+### Files changed
+
+- `admin-post-editor.html`
+- `api/_lib/article-html.js`
+- `api/_lib/article-seo.test.js`
+- `api/_lib/sitemap.js`
+- `api/_lib/sitemap.test.js`
+- `firestore.rules`
+- `js/admin-editor.js`
+- `js/article-schema.js`
+- `js/article-seo.js`
+- `js/blog.js`
+
+### Verification
+
+- Full Node test suite: **347 passed, 0 failed**
+- `npm run lint`: **passed**
+- `npm run build`: **passed**
+- `git diff --check`: **passed**
+- Build still reports the existing ~890 kB authenticated JavaScript chunk as a size advisory.
+
+### Remaining deployment requirements
+
+- Deploy the Vercel build and Firestore rules.
+- Exercise the article editor on one draft and one published test article.
+- Verify the live sitemap excludes noindex/mismatched-canonical records.
+- Submit or re-submit `https://www.animoro.in/sitemap.xml` in Google Search Console and inspect representative article/category/anime pages.
+- Confirm live robots.txt and canonical hosts after deployment.
+- Run external JSON-LD, Rich Results, Lighthouse/PageSpeed, and field Core Web Vitals checks after deployment.
+
 ## Homepage and Anime List follow-up (source review 2026-11-03)
 
 This follow-up implements the provided Rankify recommendations in the existing website. The original Rankify report exports were not available, so the scores below are the user-provided baseline, not a new measurement. No production deployment or post-deployment Rankify recheck was performed.

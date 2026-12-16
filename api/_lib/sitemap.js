@@ -38,6 +38,13 @@ const STATIC_PATHS = [
 const MAX_SITEMAP_URLS = 50000;
 
 function isPublicRecord(record) {
+  const seo = record?.seo && typeof record.seo === 'object' ? record.seo : {};
+  const robots = typeof seo.robots === 'string'
+    ? seo.robots.toLowerCase().replace(/\s+/g, '')
+    : typeof record?.robots === 'string'
+      ? record.robots.toLowerCase().replace(/\s+/g, '')
+      : '';
+  if (robots.includes('noindex')) return false;
   return record.deleted !== true &&
     record.isDeleted !== true &&
     record.isPrivate !== true &&
@@ -163,13 +170,32 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
   }
 
   const publicPosts = posts.filter(post =>
-    post.status === 'published' && isPublicRecord(post) && isValidArticleSlug(post.slug)
+    post.status === 'published' &&
+    isPublicRecord(post) &&
+    isValidArticleSlug(post.slug) &&
+    (() => {
+      const seo = post?.seo && typeof post.seo === 'object' ? post.seo : {};
+      const canonical = typeof seo.canonicalUrl === 'string'
+        ? seo.canonicalUrl
+        : typeof post?.canonicalUrl === 'string'
+          ? post.canonicalUrl
+          : '';
+      return !canonical || canonical === articleUrl(post.slug);
+    })()
   );
   const publicAnime = animeEntries.filter(anime =>
-    anime.visibility === 'published' && isPublicRecord(anime) && isValidAnimeSlug(anime.slug)
+    anime.visibility === 'published' &&
+    isPublicRecord(anime) &&
+    isValidAnimeSlug(anime.slug) &&
+    (!((anime?.seo?.canonicalUrl || anime?.canonicalUrl) &&
+      (anime?.seo?.canonicalUrl || anime?.canonicalUrl) !== animeUrl(anime.slug)))
   );
   const publicUpcoming = upcomingEntries.filter(anime =>
-    anime.status === 'published' && isPublicRecord(anime) && isValidAnimeSlug(anime.slug)
+    anime.status === 'published' &&
+    isPublicRecord(anime) &&
+    isValidAnimeSlug(anime.slug) &&
+    (!((anime?.seo?.canonicalUrl || anime?.canonicalUrl) &&
+      (anime?.seo?.canonicalUrl || anime?.canonicalUrl) !== upcomingAnimeUrl(anime.slug)))
   );
   const publicAuthors = authors.filter(author =>
     typeof author.name === 'string' &&

@@ -32,7 +32,11 @@ import {
   normalizeArticleKeywords,
   normalizeArticleTags,
 } from './article-editor-fields.js';
-import { getArticleSeo } from './article-seo.js';
+import {
+  getArticleSeo,
+  getArticleSeoMetadata,
+  validateArticleSeoMetadata,
+} from './article-seo.js';
 import { setupEditorSeoCopilot } from './article-editor-seo-copilot.js';
 import { linkDraftRecommendations } from './seo-copilot-client.js';
 import { getAuthors, getDefaultAuthorId } from './admin-authors.js';
@@ -3048,6 +3052,37 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
     animeSlugWasManuallyEdited = Boolean(post.animeSlug && !lastAutoAnimeSlug);
     document.getElementById('postSeoTitle').value = post.seoTitle || '';
     document.getElementById('postSeoDescription').value = post.seoDescription || '';
+    const savedSeo = post.seo && typeof post.seo === 'object' ? post.seo : {};
+    const legacySecondaryKeywords = Array.isArray(post.secondaryKeywords)
+      ? post.secondaryKeywords
+      : (Array.isArray(post.keywords) ? post.keywords : []);
+    document.getElementById('postSeoTitle').value =
+      savedSeo.metaTitle || post.seoTitle || '';
+    document.getElementById('postSeoDescription').value =
+      savedSeo.metaDescription || post.seoDescription || '';
+    document.getElementById('postFocusKeyword').value =
+      savedSeo.focusKeyword || post.primaryKeyword || post.focusKeyword || '';
+    document.getElementById('postSecondaryKeywords').value =
+      (Array.isArray(savedSeo.secondaryKeywords) && savedSeo.secondaryKeywords.length
+        ? savedSeo.secondaryKeywords
+        : legacySecondaryKeywords
+      ).join(', ');
+    document.getElementById('postCanonicalUrl').value =
+      savedSeo.canonicalUrl || post.canonicalUrl || '';
+    document.getElementById('postRobots').value =
+      savedSeo.robots || post.robots || 'index,follow';
+    document.getElementById('postOgTitle').value =
+      savedSeo.ogTitle || post.ogTitle || '';
+    document.getElementById('postOgDescription').value =
+      savedSeo.ogDescription || post.ogDescription || '';
+    document.getElementById('postOgImage').value =
+      savedSeo.ogImage || post.ogImage || post.coverImage || '';
+    document.getElementById('postTwitterTitle').value =
+      savedSeo.twitterTitle || post.twitterTitle || '';
+    document.getElementById('postTwitterDescription').value =
+      savedSeo.twitterDescription || post.twitterDescription || '';
+    document.getElementById('postTwitterImage').value =
+      savedSeo.twitterImage || post.twitterImage || post.coverImage || '';
     document.getElementById('postSearchIntent').value =
       isValidSearchIntent(post.searchIntent) ? post.searchIntent : 'informational';
     originalAuthorName = typeof post.authorName === 'string' ? post.authorName : '';
@@ -3296,6 +3331,34 @@ async function submitArticle(e) {
     title,
     seoTitle,
     seoDescription,
+    primaryKeyword: focusKeyword,
+    focusKeyword,
+    secondaryKeywords: seoSecondaryKeywords,
+    keywords: normalizeArticleKeywords([focusKeyword, ...seoSecondaryKeywords]),
+    relatedKeywords: seoSecondaryKeywords,
+    canonicalUrl,
+    robots: seoMetadata.robots,
+    ogTitle: seoMetadata.ogTitle,
+    ogDescription: seoMetadata.ogDescription,
+    ogImage: seoMetadata.ogImage,
+    twitterTitle: seoMetadata.twitterTitle,
+    twitterDescription: seoMetadata.twitterDescription,
+    twitterImage: seoMetadata.twitterImage,
+    seo: {
+      metaTitle: seoMetadata.metaTitle,
+      metaDescription: seoMetadata.metaDescription,
+      focusKeyword,
+      secondaryKeywords: seoSecondaryKeywords,
+      canonicalUrl,
+      robots: seoMetadata.robots,
+      ogTitle: seoMetadata.ogTitle,
+      ogDescription: seoMetadata.ogDescription,
+      ogImage: seoMetadata.ogImage,
+      twitterTitle: seoMetadata.twitterTitle,
+      twitterDescription: seoMetadata.twitterDescription,
+      twitterImage: seoMetadata.twitterImage,
+      schemaType: seoMetadata.schemaType,
+    },
     excerpt,
     content,
   });
@@ -3395,6 +3458,50 @@ async function submitArticle(e) {
 
   const coverImageToSave = selectedCover.coverImage || '';
   const canonicalUrl = `https://www.animoro.in/blog/${encodeURIComponent(slug)}`;
+  const seoSecondaryKeywords = normalizeArticleKeywords(
+    document.getElementById('postSecondaryKeywords')?.value || ''
+  );
+  const focusKeyword = document.getElementById('postFocusKeyword')?.value.trim() || '';
+  const seoCanonicalUrl = document.getElementById('postCanonicalUrl')?.value.trim() || canonicalUrl;
+  const seoMetadata = getArticleSeoMetadata({
+    title,
+    excerpt,
+    content,
+    coverImage: coverImageToSave,
+    seoTitle,
+    seoDescription,
+    primaryKeyword: focusKeyword,
+    focusKeyword,
+    secondaryKeywords: seoSecondaryKeywords,
+    seo: {
+      metaTitle: document.getElementById('postSeoTitle')?.value.trim() || '',
+      metaDescription: document.getElementById('postSeoDescription')?.value.trim() || '',
+      focusKeyword,
+      secondaryKeywords: seoSecondaryKeywords,
+      canonicalUrl: seoCanonicalUrl,
+      robots: document.getElementById('postRobots')?.value || 'index,follow',
+      ogTitle: document.getElementById('postOgTitle')?.value.trim() || '',
+      ogDescription: document.getElementById('postOgDescription')?.value.trim() || '',
+      ogImage: document.getElementById('postOgImage')?.value.trim() || coverImageToSave,
+      twitterTitle: document.getElementById('postTwitterTitle')?.value.trim() || '',
+      twitterDescription: document.getElementById('postTwitterDescription')?.value.trim() || '',
+      twitterImage: document.getElementById('postTwitterImage')?.value.trim() || coverImageToSave,
+      schemaType: document.getElementById('schemaType')?.value || 'BlogPosting',
+    },
+  }, canonicalUrl);
+  const seoWarnings = validateArticleSeoMetadata(seoMetadata);
+  if (seoMetadata.canonicalUrl !== canonicalUrl) {
+    seoWarnings.push('Canonical URL must match the article route');
+  }
+  if (status === 'published' && seoWarnings.length) {
+    showFeedback(feedbackEl, `Publish blocked by SEO validation: ${seoWarnings.join('; ')}.`, 'error');
+    submitBtn.disabled = false;
+    submitBtn.textContent = editingPostId ? 'Save Changes' : 'Publish Article';
+    return;
+  }
+  if (status === 'draft' && seoWarnings.length) {
+    showFeedback(feedbackEl, `Draft saved with SEO warnings: ${seoWarnings.join('; ')}.`, 'error');
+  }
   const schemaDatePublishedInput = document.getElementById('schemaDatePublished')?.value || '';
   let schemaDatePublished = schemaDatePublishedInput
     ? new Date(schemaDatePublishedInput).toISOString()

@@ -7,6 +7,7 @@ export function normalizeArticleSchema(post = {}, canonicalUrl = '') {
   const configured = post.articleSchema && typeof post.articleSchema === 'object'
     ? post.articleSchema
     : {};
+  const seoMetadata = post.seo && typeof post.seo === 'object' ? post.seo : {};
   const seo = getArticleSeo(post);
   const authorName = typeof configured.authorName === 'string' && configured.authorName.trim()
     ? configured.authorName.trim()
@@ -20,8 +21,8 @@ export function normalizeArticleSchema(post = {}, canonicalUrl = '') {
   const imageUrl = typeof configured.imageUrl === 'string' && configured.imageUrl.trim()
     ? configured.imageUrl.trim()
     : (typeof post.coverImage === 'string' ? post.coverImage.trim() : '');
-  const type = ARTICLE_SCHEMA_TYPES.includes(configured.schemaType)
-    ? configured.schemaType
+  const type = ARTICLE_SCHEMA_TYPES.includes(configured.schemaType || seoMetadata.schemaType)
+    ? (configured.schemaType || seoMetadata.schemaType)
     : 'BlogPosting';
 
   return {
