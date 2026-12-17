@@ -385,7 +385,11 @@ ul, ol { margin: 0; padding: 0; }
 .footer-col a { color: var(--muted); font-size: 0.95rem; }
 .footer-col a:hover { color: var(--text); }
 .footer-social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.footer-social a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.8rem; text-decoration: none; }
+.footer-social a { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); text-decoration: none; }
+.footer-social a svg { width: 18px; height: 18px; fill: none; }
+.footer-social a[href*="x.com"] svg,
+.footer-social a[href*="whatsapp.com"] svg,
+.footer-social a[href*="substack.com"] svg { fill: currentColor; }
 .footer-social a:hover, .footer-social a:focus-visible { border-color: var(--color-primary-border); color: var(--text); }
 .footer-bottom {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
