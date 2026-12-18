@@ -228,21 +228,55 @@ function renderSchedule(payload) {
 }
 
 async function loadAnimeData() {
-  try {
-    const [schedule, now, upcoming] = await Promise.all([fetchLiveData('schedule'), fetchLiveData('now'), fetchLiveData('upcoming')]);
-    renderSchedule(schedule);
-    $('#upcomingAnimeGrid').innerHTML = (upcoming.items || []).length ? upcoming.items.slice(0, 12).map(renderAnimeCard).join('') : empty('No upcoming anime listed.');
-    const todayWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(new Date());
-    const tomorrow = new Date(kolkataToday());
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const tomorrowWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(tomorrow);
-    const todayItems = (now.items || []).filter(anime => !sourceWeekday(anime.weekday) || sourceWeekday(anime.weekday) === todayWeekday).slice(0, 12);
-    const tomorrowItems = (schedule.items || []).filter(anime => sourceWeekday(anime.weekday) === tomorrowWeekday).slice(0, 12);
-    $('#todayAnimeGrid').innerHTML = todayItems.length ? todayItems.map(renderAnimeCard).join('') : empty('No verified anime for today.');
-    $('#tomorrowAnimeGrid').innerHTML = tomorrowItems.length ? tomorrowItems.map(renderAnimeCard).join('') : empty('No verified anime for tomorrow.');
-  } catch (error) {
-    console.error('External live anime data failed.', error);
+  const results = await Promise.allSettled([
+    fetchLiveData('schedule'),
+    fetchLiveData('now'),
+    fetchLiveData('upcoming'),
+  ]);
+  const [scheduleResult, nowResult, upcomingResult] = results;
+
+  if (scheduleResult.status === 'fulfilled') {
+    renderSchedule(scheduleResult.value);
+  } else {
+    console.error('Live schedule data failed.', scheduleResult.reason);
     $('#scheduleGrid').innerHTML = empty('Schedule data is temporarily unavailable.');
+  }
+
+  if (upcomingResult.status === 'fulfilled') {
+    $('#upcomingAnimeGrid').innerHTML = (upcomingResult.value.items || []).length
+      ? upcomingResult.value.items.slice(0, 12).map(renderAnimeCard).join('')
+      : empty('No upcoming anime listed.');
+  } else {
+    console.error('Upcoming anime data failed.', upcomingResult.reason);
+    $('#upcomingAnimeGrid').innerHTML = empty('Upcoming anime data is temporarily unavailable.');
+  }
+
+  const todayWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(new Date());
+  const tomorrow = new Date(kolkataToday());
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const tomorrowWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(tomorrow);
+
+  if (nowResult.status === 'fulfilled') {
+    const nowItems = (nowResult.value.items || []).filter(anime =>
+      !sourceWeekday(anime.weekday) || sourceWeekday(anime.weekday) === todayWeekday
+    ).slice(0, 12);
+    $('#todayAnimeGrid').innerHTML = nowItems.length
+      ? nowItems.map(renderAnimeCard).join('')
+      : empty('No verified anime for today.');
+  } else {
+    console.error('Current anime data failed.', nowResult.reason);
+    $('#todayAnimeGrid').innerHTML = empty('Today anime data is temporarily unavailable.');
+  }
+
+  if (scheduleResult.status === 'fulfilled') {
+    const tomorrowItems = (scheduleResult.value.items || [])
+      .filter(anime => sourceWeekday(anime.weekday) === tomorrowWeekday)
+      .slice(0, 12);
+    $('#tomorrowAnimeGrid').innerHTML = tomorrowItems.length
+      ? tomorrowItems.map(renderAnimeCard).join('')
+      : empty('No verified anime for tomorrow.');
+  } else {
+    $('#tomorrowAnimeGrid').innerHTML = empty('Tomorrow anime data is temporarily unavailable.');
   }
 }
 
