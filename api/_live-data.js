@@ -122,8 +122,15 @@ async function kitsu(resource) {
 
 async function tenrai(resource) {
   if (resource !== 'schedule') throw new Error('Tenrai fallback is only configured for schedules.');
-  const payload = await requestWithRetry(`${TENRAI}/schedules?limit=25&sfw=true`);
-  return (payload.data || []).map(normalizeJikan).map(scheduleEntry);
+  const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const responses = await Promise.all(weekdays.map(day =>
+    requestWithRetry(`${TENRAI}/schedules?filter=${day}&limit=25&sfw=true`)
+  ));
+  const unique = new Map();
+  responses.forEach(payload => (payload.data || []).forEach(item => {
+    if (item?.mal_id) unique.set(item.mal_id, item);
+  }));
+  return [...unique.values()].map(normalizeJikan).map(scheduleEntry);
 }
 
 async function withProviders(resource) {
