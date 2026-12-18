@@ -55,6 +55,29 @@
         <div class="section-heading"><h2 id="upcomingHeading">Upcoming events</h2></div>
         <div class="event-grid" id="upcomingGrid"></div>
       </section>
+      <section class="live-section weekly-schedule" aria-labelledby="weeklyScheduleHeading">
+        <div class="section-heading schedule-heading">
+          <div><h2 id="weeklyScheduleHeading">Weekly anime schedule</h2><p id="scheduleMeta">Asia/Kolkata · Japan release times are not invented when unavailable</p></div>
+          <div class="week-nav" aria-label="Schedule week navigation">
+            <button type="button" id="previousWeek" aria-label="Previous week">←</button>
+            <button type="button" id="nextWeek" aria-label="Next week">→</button>
+          </div>
+        </div>
+        <div class="schedule-days" id="scheduleDays" role="tablist" aria-label="Schedule days"></div>
+        <div class="schedule-grid" id="scheduleGrid" role="tabpanel"></div>
+      </section>
+      <section class="live-section" aria-labelledby="upcomingAnimeHeading">
+        <div class="section-heading"><h2 id="upcomingAnimeHeading">Upcoming anime</h2></div>
+        <div class="anime-grid" id="upcomingAnimeGrid"></div>
+      </section>
+      <section class="live-section" aria-labelledby="todayAnimeHeading">
+        <div class="section-heading"><h2 id="todayAnimeHeading">Today's anime</h2></div>
+        <div class="anime-grid" id="todayAnimeGrid"></div>
+      </section>
+      <section class="live-section" aria-labelledby="tomorrowAnimeHeading">
+        <div class="section-heading"><h2 id="tomorrowAnimeHeading">Tomorrow's anime</h2></div>
+        <div class="anime-grid" id="tomorrowAnimeGrid"></div>
+      </section>
       <section class="live-section" aria-labelledby="premieresHeading">
         <div class="section-heading"><h2 id="premieresHeading">Trailer premieres</h2></div>
         <div class="video-grid" id="premiereGrid"></div>

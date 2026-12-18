@@ -1,4 +1,5 @@
 import { createJikanError, getJikanRequestUrl, isValidJikanPayload } from './_lib/jikan.js';
+import { handleLiveData } from './_live-data.js';
 
 const UPSTREAM_TIMEOUT_MS = 9000;
 const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
@@ -14,6 +15,7 @@ function sendJson(response, statusCode, payload, cacheControl = 'no-store') {
 
 export function createJikanHandler({ fetchImpl = fetch, logger = console, timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
   return async function jikanHandler(request, response) {
+    if (request.query?.liveResource) return handleLiveData(request, response);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.setHeader('Allow', 'GET, HEAD');
       return sendJson(response, 405, { error: 'Method Not Allowed' });
