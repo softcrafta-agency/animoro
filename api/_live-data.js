@@ -1,5 +1,6 @@
 const JIKAN = 'https://api.jikan.moe/v4';
 const KITSU = 'https://kitsu.io/api/edge';
+const TENRAI = 'https://api.tenrai.org/v1';
 const YOUTUBE = 'https://www.googleapis.com/youtube/v3';
 const memoryCache = new Map();
 
@@ -119,13 +120,22 @@ async function kitsu(resource) {
   return (payload.data || []).map(normalizeKitsu);
 }
 
+async function tenrai(resource) {
+  if (resource !== 'schedule') throw new Error('Tenrai fallback is only configured for schedules.');
+  const payload = await requestWithRetry(`${TENRAI}/schedules?limit=25&sfw=true`);
+  return (payload.data || []).map(normalizeJikan).map(scheduleEntry);
+}
+
 async function withProviders(resource) {
-  for (const provider of [jikan, kitsu]) {
+  const providers = resource === 'schedule' ? [jikan, tenrai, kitsu] : [jikan, kitsu];
+  for (const provider of providers) {
     try {
       const value = await provider(resource);
-      if (Array.isArray(value)) return { items: value, provider: provider === jikan ? 'jikan' : 'kitsu', stale: false };
+      const providerName = provider === jikan ? 'jikan' : provider === tenrai ? 'tenrai' : 'kitsu';
+      if (Array.isArray(value)) return { items: value, provider: providerName, stale: false };
     } catch (error) {
-      console.error(`Live provider ${provider === jikan ? 'jikan' : 'kitsu'} failed for ${resource}`, error?.message || error);
+      const providerName = provider === jikan ? 'jikan' : provider === tenrai ? 'tenrai' : 'kitsu';
+      console.error(`Live provider ${providerName} failed for ${resource}`, error?.message || error);
     }
   }
   return null;
