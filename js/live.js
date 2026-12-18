@@ -13,7 +13,7 @@ function timestampValue(value) {
   if (!value) return null;
   if (typeof value.toDate === 'function') return value.toDate();
   const date = new Date(value);
-  return Number.isNaNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function youtubeId(url = '') {
@@ -149,7 +149,7 @@ function renderDetail(event, events, videos, announcements) {
 function updateCountdowns() {
   document.querySelectorAll('[data-countdown]').forEach(el => {
     const date = new Date(el.dataset.countdown);
-    if (!Number.isNaNaN(date.getTime())) el.textContent = countdown(date);
+    if (!Number.isNaN(date.getTime())) el.textContent = countdown(date);
   });
 }
 
