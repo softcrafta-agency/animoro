@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {rename} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -78,11 +79,13 @@ export default defineConfig(() => {
           genre: path.resolve(__dirname, 'genre.html'),
           recommendations: path.resolve(__dirname, 'recommendations.html'),
           schedule: path.resolve(__dirname, 'schedule.html'),
-          live: path.resolve(__dirname, 'live.html'),
           news: path.resolve(__dirname, 'news.html'),
           'admin-login': path.resolve(__dirname, 'admin-login.html'),
           admin: path.resolve(__dirname, 'admin.html'),
           'admin-post-editor': path.resolve(__dirname, 'admin-post-editor.html'),
+          ...(existsSync(path.resolve(__dirname, 'live.html'))
+            ? { live: path.resolve(__dirname, 'live.html') }
+            : {}),
         },
       },
     },
