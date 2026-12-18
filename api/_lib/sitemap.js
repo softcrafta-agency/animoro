@@ -33,6 +33,7 @@ const STATIC_PATHS = [
   '/genres',
   '/recommendations',
   '/schedule',
+  '/live',
   '/news',
   ...GENRES.map(getGenrePath),
 ];

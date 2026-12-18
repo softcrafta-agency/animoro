@@ -76,6 +76,14 @@
         "destination": "/news.html"
       },
       {
+        "source": "/live",
+        "destination": "/live.html"
+      },
+      {
+        "source": "/live/**",
+        "destination": "/live.html"
+      },
+      {
         "source": "/terms",
         "destination": "/terms.html"
       }

@@ -76,6 +76,9 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M12 2v20M2 12h20"></path></svg>
         Upcoming Anime
       </div>
+      <div class="admin-nav-item" data-tab="live">
+        LIVE Management
+      </div>
       <div class="admin-nav-item" data-tab="anime" data-open-anime-lists="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"></path></svg>
         Anime Lists
@@ -933,6 +936,51 @@
                 <!-- Loaded from Firestore contacts collection -->
               </tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-live" style="display: none;">
+        <div class="editor-card">
+          <h3>Live Management</h3>
+          <p id="liveAdminStatus" style="color: var(--text-muted);">Ready</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+            <form id="liveEventForm" class="editor-card">
+              <h4>Create event</h4>
+              <input name="title" placeholder="Event title" required />
+              <input name="slug" placeholder="seo-event-slug" required />
+              <textarea name="description" placeholder="Description"></textarea>
+              <input name="bannerUrl" type="url" placeholder="Banner URL (R2/HTTPS)" />
+              <input name="startAt" type="datetime-local" />
+              <select name="status"><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="completed">Completed</option></select>
+              <label><input name="featured" type="checkbox" /> Featured</label>
+              <button class="action-btn-sm" type="submit">Create event</button>
+            </form>
+            <form id="liveVideoForm" class="editor-card">
+              <h4>Add video</h4>
+              <input name="title" placeholder="Video title" required />
+              <input name="url" type="url" placeholder="Authorized YouTube URL" required />
+              <select name="type"><option value="trailer">Official trailer</option><option value="premiere">Premiere</option><option value="archive">Archive</option></select>
+              <input name="eventSlug" placeholder="Event slug (optional)" />
+              <input name="premiereAt" type="datetime-local" />
+              <select name="status"><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="ended">Ended</option></select>
+              <label><input name="primary" type="checkbox" /> Primary event video</label>
+              <button class="action-btn-sm" type="submit">Save video</button>
+            </form>
+            <form id="liveAnnouncementForm" class="editor-card">
+              <h4>Publish announcement</h4>
+              <textarea name="text" placeholder="Announcement" required></textarea>
+              <input name="eventSlug" placeholder="Event slug (optional)" />
+              <input name="linkUrl" type="url" placeholder="External link" />
+              <input name="imageUrl" type="url" placeholder="Image URL" />
+              <label><input name="pinned" type="checkbox" /> Pinned</label>
+              <button class="action-btn-sm" type="submit">Publish</button>
+            </form>
+          </div>
+          <div id="liveAdminLists" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:24px;">
+            <section><h4>Events</h4><ul id="liveEventList"></ul></section>
+            <section><h4>Videos</h4><ul id="liveVideoList"></ul></section>
+            <section><h4>Announcements</h4><ul id="liveAnnouncementList"></ul></section>
           </div>
         </div>
       </section>

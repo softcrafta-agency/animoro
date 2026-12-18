@@ -85,6 +85,14 @@
       "destination": "/schedule.html"
     },
     {
+      "source": "/live",
+      "destination": "/live.html"
+    },
+    {
+      "source": "/live/:slug*",
+      "destination": "/live.html"
+    },
+    {
       "source": "/news",
       "destination": "/api/blogs?news=1"
     },

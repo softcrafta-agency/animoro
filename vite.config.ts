@@ -78,6 +78,7 @@ export default defineConfig(() => {
           genre: path.resolve(__dirname, 'genre.html'),
           recommendations: path.resolve(__dirname, 'recommendations.html'),
           schedule: path.resolve(__dirname, 'schedule.html'),
+          live: path.resolve(__dirname, 'live.html'),
           news: path.resolve(__dirname, 'news.html'),
           'admin-login': path.resolve(__dirname, 'admin-login.html'),
           admin: path.resolve(__dirname, 'admin.html'),

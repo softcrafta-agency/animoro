@@ -32,15 +32,15 @@ body.schedule-page {
 }
 
 .schedule-page .header-inner { gap: clamp(12px, 2vw, 28px); }
-.schedule-page .site-header .brand { width: 154px; gap: 7px; }
+.schedule-page .site-header .brand { width: auto; gap: 0; }
 .schedule-page .site-header .brand img {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border-radius: 6px;
   object-fit: contain;
 }
 .schedule-page .site-header .brand-word {
-  display: block;
+  display: none;
   color: #fff;
   font-size: 1.18rem;
   font-style: italic;
@@ -228,7 +228,8 @@ body.schedule-page {
   max-width: none;
   color: #fff;
   font-size: clamp(2.45rem, 5vw, 3.65rem);
-  font-style: italic;
+  font-family: var(--font-display);
+  font-style: normal;
   font-weight: 800;
   letter-spacing: -.04em;
   line-height: 1;

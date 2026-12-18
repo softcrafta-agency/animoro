@@ -273,6 +273,21 @@ service cloud.firestore {
       allow create, update, delete: if isSuperOrDocAdmin();
     }
 
+    match /liveEvents/{eventId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /liveVideos/{videoId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /liveAnnouncements/{announcementId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
     match /contacts/{contactId} {
       allow create: if incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
                        incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
