@@ -17,7 +17,10 @@ async function fetchJson(url, timeoutMs = 9000) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const upstream = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    const accept = String(url).startsWith(KITSU)
+      ? 'application/vnd.api+json'
+      : 'application/json';
+    const upstream = await fetch(url, { headers: { Accept: accept }, signal: controller.signal });
     if (!upstream.ok) {
       const error = new Error(`Upstream returned ${upstream.status}`);
       error.status = upstream.status;
