@@ -5,7 +5,7 @@ import {
   normalizeArticleSlug
 } from '../../js/article-url.js';
 import {
-  isValidAnimeSlug,
+  isValidAnimeDetailSlug,
   normalizeAnimeSlug
 } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
@@ -130,11 +130,11 @@ export function assignPostSlugs(posts) {
 
 export function assignAnimeSlugs(entries) {
   const reservedSlugs = new Set(
-    entries.map(entry => entry.slug).filter(isValidAnimeSlug)
+    entries.map(entry => entry.slug).filter(isValidAnimeDetailSlug)
   );
 
   return entries.map(entry => {
-    if (isValidAnimeSlug(entry.slug)) return entry;
+    if (isValidAnimeDetailSlug(entry.slug)) return entry;
     const slug = createUniqueArticleSlug(normalizeAnimeSlug(entry.title), reservedSlugs);
     reservedSlugs.add(slug);
     return { ...entry, slug };
@@ -154,7 +154,7 @@ function appendUrl(urls, location, lastModified = null) {
   );
 }
 
-export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = []) {
+export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = [], discoveryPaths = []) {
   const urls = [];
   const seenLocations = new Set();
 
@@ -169,6 +169,11 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
 
   for (const path of STATIC_PATHS) {
     add(new URL(path, `${SITE_ORIGIN}/`).toString());
+  }
+  for (const path of discoveryPaths) {
+    if (typeof path === 'string' && /^\/anime\/(?:genre|year|season|type)\/|^\/anime\/(?:top-rated|most-popular|hidden-gems)$/.test(path)) {
+      add(new URL(path, `${SITE_ORIGIN}/`).toString());
+    }
   }
 
   const publicPosts = posts.filter(post =>
@@ -188,14 +193,14 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
   const publicAnime = animeEntries.filter(anime =>
     anime.visibility === 'published' &&
     isPublicRecord(anime) &&
-    isValidAnimeSlug(anime.slug) &&
+    isValidAnimeDetailSlug(anime.slug) &&
     (!((anime?.seo?.canonicalUrl || anime?.canonicalUrl) &&
       (anime?.seo?.canonicalUrl || anime?.canonicalUrl) !== animeUrl(anime.slug)))
   );
   const publicUpcoming = upcomingEntries.filter(anime =>
     anime.status === 'published' &&
     isPublicRecord(anime) &&
-    isValidAnimeSlug(anime.slug) &&
+    isValidAnimeDetailSlug(anime.slug) &&
     (!((anime?.seo?.canonicalUrl || anime?.canonicalUrl) &&
       (anime?.seo?.canonicalUrl || anime?.canonicalUrl) !== upcomingAnimeUrl(anime.slug)))
   );

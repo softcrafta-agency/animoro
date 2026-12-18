@@ -17,6 +17,7 @@ export function createAnimeStructuredData(anime) {
   if (anime?.releaseYear) work[isMovie ? 'dateCreated' : 'startDate'] = String(anime.releaseYear);
   if (!isMovie && Number(anime?.episodes) > 0) work.numberOfEpisodes = Number(anime.episodes);
   if (anime?.studio) work.productionCompany = String(anime.studio).split(',').map(name => ({ '@type': 'Organization', name: name.trim() })).filter(org => org.name);
+  if (anime?.producers) work.producer = String(anime.producers).split(',').map(name => ({ '@type': 'Organization', name: name.trim() })).filter(org => org.name);
   // Scores come from MyAnimeList, not Animoro users, so no aggregateRating is declared.
   return {
     '@context': 'https://schema.org',

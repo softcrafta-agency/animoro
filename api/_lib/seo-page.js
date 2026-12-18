@@ -169,7 +169,7 @@ function renderAnimeDetails(anime) {
     content: `${cover}<div class="anime-detail-information"><h2>${escapeHtml(title)}</h2>${anime.synopsis ? `<section class="anime-detail-copy"><h3>Synopsis</h3><p>${escapeHtml(anime.synopsis)}</p></section>` : ''}${renderFacts([
       ['Type', anime.type], ['Status', anime.status], ['Season', anime.season], ['Release year', anime.releaseYear],
       ['Episodes', anime.episodes], ['Score', anime.rating ? `${anime.rating}${anime.scoredBy ? ` (${anime.scoredBy.toLocaleString()} ratings)` : ''}` : ''],
-      ['Studio', anime.studio], ['Source material', anime.sourceMaterial || anime.source], ['Age rating', anime.ageRating],
+      ['Studio', anime.studio], ['Producers', anime.producers], ['Source material', anime.sourceMaterial || anime.source], ['Age rating', anime.ageRating],
     ])}</div>`,
   };
 }

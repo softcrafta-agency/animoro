@@ -37,6 +37,34 @@
       "destination": "/api/seo-page?type=manhwa&slug=:slug"
     },
     {
+      "source": "/anime/genre/:slug",
+      "destination": "/api/seo-page?kind=genre&slug=:slug"
+    },
+    {
+      "source": "/anime/year/:year",
+      "destination": "/api/seo-page?kind=year&slug=:year"
+    },
+    {
+      "source": "/anime/season/:slug",
+      "destination": "/api/seo-page?kind=season&slug=:slug"
+    },
+    {
+      "source": "/anime/type/:slug",
+      "destination": "/api/seo-page?kind=type&slug=:slug"
+    },
+    {
+      "source": "/anime/top-rated",
+      "destination": "/api/seo-page?kind=curated&slug=top-rated"
+    },
+    {
+      "source": "/anime/most-popular",
+      "destination": "/api/seo-page?kind=curated&slug=most-popular"
+    },
+    {
+      "source": "/anime/hidden-gems",
+      "destination": "/api/seo-page?kind=curated&slug=hidden-gems"
+    },
+    {
       "source": "/anime/:slug*",
       "destination": "/api/seo-page?type=anime&slug=:slug"
     },

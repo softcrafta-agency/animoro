@@ -270,6 +270,7 @@ export function normalizeAnime(item, kind = 'anime') {
     scoredBy: Number.isFinite(Number(item?.scored_by)) ? Number(item.scored_by) : 0,
     episodes: item?.episodes ?? '',
     studio: namesFrom(item?.studios).join(', '),
+    producers: namesFrom(item?.producers).join(', '),
     sourceMaterial: item?.source || '',
     ageRating: item?.rating || '',
     trailerUrl: item?.trailer?.url || '',

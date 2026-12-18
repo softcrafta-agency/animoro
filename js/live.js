@@ -226,9 +226,37 @@ async function loadCollection(names) {
   return [...results.values()];
 }
 
+async function loadDiscoveryCache() {
+  try {
+    const response = await fetch('/live-discovery.json', { cache: 'no-store' });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (error) {
+    console.warn('Automatic Live discovery cache is unavailable.', error);
+    return null;
+  }
+}
+
+function renderDiscoveryCache(cache) {
+  const grid = $('#discoveryGrid');
+  if (!grid) return;
+  const announcements = Array.isArray(cache?.announcements) ? cache.announcements : [];
+  grid.innerHTML = announcements.length ? announcements.slice(0, 12).map(item => `
+    <article class="event-card">
+      <div class="event-card-body">
+        <span class="status">PENDING VERIFICATION</span>
+        <h3>${escapeHtml(item.headline || 'Discovered announcement')}</h3>
+        ${item.summary ? `<p>${escapeHtml(item.summary)}</p>` : ''}
+        ${item.sourceUrl ? `<a class="live-button compact" href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source: ${escapeHtml(item.sourceName || 'Publisher')}</a>` : ''}
+      </div>
+    </article>`).join('') : empty('No verified discovery cache is available yet.');
+}
+
 async function start() {
+  const discovery = await loadDiscoveryCache();
+  renderDiscoveryCache(discovery);
   if (!isConfigured || !db) {
-    $('#liveDashboard').innerHTML = empty('Live data is unavailable because Firebase is not configured.');
+    renderDashboard([], []);
     return;
   }
   const [events, videos, announcements, days, stages, programmes, streams] = await Promise.all([
@@ -240,9 +268,10 @@ async function start() {
     loadCollection(['live_event_programmes','liveEventProgrammes']),
     loadCollection(['live_event_streams','liveEventStreams']),
   ]);
+  if (!events.length) renderDashboard([], []);
+  else if (!eventSlug) renderDashboard(events, [...videos, ...streams]);
   const published = announcements.filter(a => a.status ? a.status === 'published' : true).sort((a,b) => (timestampValue(b.publishedAt)?.getTime() || 0)-(timestampValue(a.publishedAt)?.getTime() || 0));
   if (eventSlug) renderDetail(events.find(item => item.slug === eventSlug), events, videos, published, days, stages, programmes, streams);
-  else renderDashboard(events, [...videos, ...streams]);
 
   if (eventSlug) {
     let initialSnapshots = 0;

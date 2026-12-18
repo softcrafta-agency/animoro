@@ -22,6 +22,20 @@ test('Vercel rewrites the anime directory and detail paths and permanently redir
     source: '/anime-list',
     destination: '/anime.html',
   });
+  const discoverySources = [
+    '/anime/genre/:slug',
+    '/anime/year/:year',
+    '/anime/season/:slug',
+    '/anime/type/:slug',
+    '/anime/top-rated',
+    '/anime/most-popular',
+    '/anime/hidden-gems',
+  ];
+  const detailRewriteIndex = vercel.rewrites.findIndex(item => item.source === '/anime/:slug*');
+  for (const source of discoverySources) {
+    assert.ok(vercel.rewrites.some(item => item.source === source));
+    assert.ok(vercel.rewrites.findIndex(item => item.source === source) < detailRewriteIndex);
+  }
   assert.deepEqual(vercel.rewrites.find(item => item.source === '/anime/:slug*'), {
     source: '/anime/:slug*',
     destination: '/api/seo-page?type=anime&slug=:slug',

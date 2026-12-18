@@ -57,7 +57,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /<lastmod>2026-10-01<\/lastmod>/);
   assert.match(xml, /<lastmod>2026-09-30<\/lastmod>/);
   assert.doesNotMatch(xml, /draft-1|not-public|category=Private/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 41);
+  assert.equal((xml.match(/<loc>/g) || []).length, 42);
 });
 
 test('escapes XML characters in public URLs and omits invalid lastmod values', () => {
@@ -78,7 +78,22 @@ test('escapes XML characters in public URLs and omits invalid lastmod values', (
   assert.match(xml, /category=Drama%20%26%20%3CReviews%3E/);
   assert.doesNotMatch(xml, /<lastmod>/);
   assert.doesNotMatch(xml, /<loc>[^<]*&(?!amp;|lt;|gt;|quot;|apos;)/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 39);
+  assert.equal((xml.match(/<loc>/g) || []).length, 40);
+});
+
+test('includes eligible discovery paths and de-duplicates sitemap URLs', () => {
+  const discoveryPaths = [
+    '/anime/genre/action',
+    '/anime/year/2026',
+    '/anime/top-rated',
+    '/anime/genre/action',
+  ];
+  const xml = buildSitemap([], [], [], [], [], discoveryPaths);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/genre\/action<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/year\/2026<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/top-rated<\/loc>/);
+  assert.equal((xml.match(/\/anime\/genre\/action/g) || []).length, 1);
+  assert.equal((xml.match(/<loc>/g) || []).length, 41);
 });
 
 test('deduplicates category and URL entries', () => {
@@ -200,6 +215,7 @@ test('includes published upcoming records and excludes private or deleted public
     [],
     [
       { slug: 'public-anime', visibility: 'published' },
+      { slug: 'naruto--20', visibility: 'published' },
       { slug: 'deleted-anime', visibility: 'published', deletedAt: new Date() },
       { slug: 'private-anime', visibility: 'private' },
     ],
@@ -212,6 +228,7 @@ test('includes published upcoming records and excludes private or deleted public
 
   assert.match(xml, /https:\/\/www\.animoro\.in\/blog\/public-story/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/anime\/public-anime/);
+  assert.match(xml, /https:\/\/www\.animoro\.in\/anime\/naruto--20/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/upcoming-anime\/public-upcoming/);
   assert.match(xml, /<lastmod>2026-11-15<\/lastmod>/);
   assert.doesNotMatch(xml, /deleted-story|private-story|archived-story|deleted-anime|private-anime|deleted-upcoming|draft-upcoming/);
