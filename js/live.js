@@ -170,11 +170,11 @@ function kolkataToday() {
 
 function scheduleDates(offset = 0) {
   const today = kolkataToday();
-  const monday = new Date(today);
-  monday.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7) + (offset * 7));
+  const start = new Date(today);
+  start.setUTCDate(today.getUTCDate() + (offset * 7));
   return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setUTCDate(monday.getUTCDate() + index);
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index);
     return date;
   });
 }
@@ -232,8 +232,14 @@ async function loadAnimeData() {
     const [schedule, now, upcoming] = await Promise.all([fetchLiveData('schedule'), fetchLiveData('now'), fetchLiveData('upcoming')]);
     renderSchedule(schedule);
     $('#upcomingAnimeGrid').innerHTML = (upcoming.items || []).length ? upcoming.items.slice(0, 12).map(renderAnimeCard).join('') : empty('No upcoming anime listed.');
-    $('#todayAnimeGrid').innerHTML = (now.items || []).length ? now.items.slice(0, 12).map(renderAnimeCard).join('') : empty('No current-season anime listed.');
-    $('#tomorrowAnimeGrid').innerHTML = (schedule.items || []).length ? schedule.items.slice(0, 12).map(renderAnimeCard).join('') : empty('No verified tomorrow schedule.');
+    const todayWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(new Date());
+    const tomorrow = new Date(kolkataToday());
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tomorrowWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(tomorrow);
+    const todayItems = (now.items || []).filter(anime => !sourceWeekday(anime.weekday) || sourceWeekday(anime.weekday) === todayWeekday).slice(0, 12);
+    const tomorrowItems = (schedule.items || []).filter(anime => sourceWeekday(anime.weekday) === tomorrowWeekday).slice(0, 12);
+    $('#todayAnimeGrid').innerHTML = todayItems.length ? todayItems.map(renderAnimeCard).join('') : empty('No verified anime for today.');
+    $('#tomorrowAnimeGrid').innerHTML = tomorrowItems.length ? tomorrowItems.map(renderAnimeCard).join('') : empty('No verified anime for tomorrow.');
   } catch (error) {
     console.error('External live anime data failed.', error);
     $('#scheduleGrid').innerHTML = empty('Schedule data is temporarily unavailable.');

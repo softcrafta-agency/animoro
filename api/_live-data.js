@@ -44,8 +44,10 @@ async function requestWithRetry(url, attempts = 3) {
 function cacheGet(key, maxAgeMs) {
   const entry = memoryCache.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.updatedAt <= maxAgeMs) return entry.value;
-  return entry;
+  const age = Date.now() - entry.updatedAt;
+  if (age <= maxAgeMs) return { payload: entry.value, stale: false };
+  if (age <= 24 * 60 * 60 * 1000) return { payload: { ...entry.value, stale: true, cached: true }, stale: true };
+  return null;
 }
 
 function cacheSet(key, value) {
@@ -59,12 +61,23 @@ function poster(item) {
 }
 
 function normalizeJikan(item) {
+  let broadcast = item.broadcast;
+  if (typeof broadcast === 'string') {
+    const dayMatch = broadcast.match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/i);
+    const timeMatch = broadcast.match(/(\d{1,2}:\d{2})/);
+    broadcast = {
+      day: dayMatch ? `${dayMatch[1][0].toUpperCase()}${dayMatch[1].slice(1).toLowerCase()}` : null,
+      time: timeMatch ? timeMatch[1] : null,
+      timezone: 'Asia/Tokyo',
+      string: broadcast,
+    };
+  }
   return {
     id: item.mal_id, malId: item.mal_id,
     title: item.title_english || item.title || item.title_japanese || 'Untitled',
     japaneseTitle: item.title_japanese || '', description: item.synopsis || '',
     poster: poster(item), status: item.status || '', episodes: item.episodes,
-    broadcast: item.broadcast || null, url: item.url || '', source: 'jikan',
+    broadcast: broadcast || null, url: item.url || '', source: 'jikan',
   };
 }
 
@@ -96,8 +109,10 @@ async function jikan(resource) {
 }
 
 async function kitsu(resource) {
-  if (resource === 'schedule') return [];
-  const payload = await requestWithRetry(`${KITSU}/anime?page[limit]=25&sort=-averageRating`);
+  if (resource === 'schedule') throw new Error('Kitsu does not provide a reliable weekly schedule.');
+  const status = resource === 'now' ? 'current' : resource === 'upcoming' ? 'upcoming' : '';
+  const filter = status ? `&filter[status]=${status}` : '';
+  const payload = await requestWithRetry(`${KITSU}/anime?page[limit]=20${filter}`);
   return (payload.data || []).map(normalizeKitsu);
 }
 
@@ -106,7 +121,9 @@ async function withProviders(resource) {
     try {
       const value = await provider(resource);
       if (Array.isArray(value)) return { items: value, provider: provider === jikan ? 'jikan' : 'kitsu', stale: false };
-    } catch {}
+    } catch (error) {
+      console.error(`Live provider ${provider === jikan ? 'jikan' : 'kitsu'} failed for ${resource}`, error?.message || error);
+    }
   }
   return null;
 }
@@ -133,7 +150,7 @@ export async function handleLiveData(request, response) {
   if (!['schedule', 'now', 'upcoming', 'videos'].includes(resource)) return sendJson(response, 400, { error: 'Unsupported live data resource.' });
   const cacheKey = `live:${resource}`;
   const cached = cacheGet(cacheKey, 15 * 60 * 1000);
-  if (cached) return sendJson(response, 200, { ...cached, cached: true }, 'public, s-maxage=300, stale-while-revalidate=900');
+  if (cached) return sendJson(response, 200, cached.payload, 'public, s-maxage=300, stale-while-revalidate=900');
   try {
     let result = resource === 'videos'
       ? { items: await youtubeVideos(), provider: 'youtube', stale: false }
