@@ -944,43 +944,85 @@
         <div class="editor-card">
           <h3>Live Management</h3>
           <p id="liveAdminStatus" style="color: var(--text-muted);">Ready</p>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+          <div class="live-admin-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
             <form id="liveEventForm" class="editor-card">
               <h4>Create event</h4>
               <input name="title" placeholder="Event title" required />
               <input name="slug" placeholder="seo-event-slug" required />
               <textarea name="description" placeholder="Description"></textarea>
               <input name="bannerUrl" type="url" placeholder="Banner URL (R2/HTTPS)" />
-              <input name="startAt" type="datetime-local" />
+              <input name="location" placeholder="Location" />
+              <input name="timezone" placeholder="Event timezone" value="Asia/Kolkata" />
+              <input name="officialWebsite" type="url" placeholder="Official event website" />
+              <input name="startAt" type="datetime-local" /><input name="endAt" type="datetime-local" />
               <select name="status"><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="completed">Completed</option></select>
               <label><input name="featured" type="checkbox" /> Featured</label>
               <button class="action-btn-sm" type="submit">Create event</button>
             </form>
-            <form id="liveVideoForm" class="editor-card">
-              <h4>Add video</h4>
-              <input name="title" placeholder="Video title" required />
-              <input name="url" type="url" placeholder="Authorized YouTube URL" required />
-              <select name="type"><option value="trailer">Official trailer</option><option value="premiere">Premiere</option><option value="archive">Archive</option></select>
-              <input name="eventSlug" placeholder="Event slug (optional)" />
-              <input name="premiereAt" type="datetime-local" />
-              <select name="status"><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="ended">Ended</option></select>
-              <label><input name="primary" type="checkbox" /> Primary event video</label>
-              <button class="action-btn-sm" type="submit">Save video</button>
+            <form id="liveDayForm" class="editor-card">
+              <h4>Add event day</h4>
+              <input name="eventId" placeholder="Event document ID" />
+              <input name="eventSlug" placeholder="Event slug" />
+              <input name="title" placeholder="Day title" required />
+              <input name="date" type="date" />
+              <input name="order" type="number" min="0" value="0" />
+              <button class="action-btn-sm" type="submit">Add day</button>
+            </form>
+            <form id="liveStageForm" class="editor-card">
+              <h4>Add stage</h4>
+              <input name="eventId" placeholder="Event document ID" />
+              <input name="eventSlug" placeholder="Event slug" />
+              <input name="dayId" placeholder="Day document ID" required />
+              <input name="name" placeholder="Stage name" required />
+              <input name="order" type="number" min="0" value="0" />
+              <button class="action-btn-sm" type="submit">Add stage</button>
+            </form>
+            <form id="liveProgrammeForm" class="editor-card">
+              <h4>Add programme</h4>
+              <input name="eventId" placeholder="Event document ID" />
+              <input name="dayId" placeholder="Day document ID" required />
+              <input name="stageId" placeholder="Stage document ID" required />
+              <input name="animeTitle" placeholder="Anime title" />
+              <input name="title" placeholder="Programme title" required />
+              <textarea name="description" placeholder="Programme description"></textarea>
+              <input name="posterUrl" type="url" placeholder="Poster URL" />
+              <input name="timezone" placeholder="Programme timezone" value="Asia/Tokyo" />
+              <input name="startLocal" type="datetime-local" required />
+              <input name="endLocal" type="datetime-local" />
+              <button class="action-btn-sm" type="submit">Add programme</button>
             </form>
             <form id="liveAnnouncementForm" class="editor-card">
-              <h4>Publish announcement</h4>
-              <textarea name="text" placeholder="Announcement" required></textarea>
-              <input name="eventSlug" placeholder="Event slug (optional)" />
-              <input name="linkUrl" type="url" placeholder="External link" />
+              <h4>Create announcement</h4>
+              <input name="eventId" placeholder="Event document ID" />
+              <input name="eventSlug" placeholder="Event slug" />
+              <input name="headline" placeholder="Headline" required />
+              <textarea name="content" placeholder="Full article content" required></textarea>
+              <input name="category" placeholder="Announcement category" />
               <input name="imageUrl" type="url" placeholder="Image URL" />
+              <input name="youtubeUrl" type="url" placeholder="YouTube trailer URL" />
+              <input name="sourceUrl" type="url" placeholder="Official source URL" />
+              <select name="publication"><option value="draft">Draft</option><option value="published">Published</option></select>
               <label><input name="pinned" type="checkbox" /> Pinned</label>
-              <button class="action-btn-sm" type="submit">Publish</button>
+              <button class="action-btn-sm" type="submit">Save announcement</button>
+            </form>
+            <form id="liveStreamForm" class="editor-card">
+              <h4>Add official livestream / replay</h4>
+              <input name="eventId" placeholder="Event document ID" />
+              <input name="eventSlug" placeholder="Event slug" />
+              <input name="title" placeholder="Stream title" required />
+              <input name="url" type="url" placeholder="Authorized official YouTube URL" required />
+              <select name="type"><option value="livestream">Livestream</option><option value="replay">Replay</option><option value="premiere">Trailer premiere</option></select>
+              <label><input name="primary" type="checkbox" /> Primary player</label>
+              <button class="action-btn-sm" type="submit">Add stream</button>
             </form>
           </div>
           <div id="liveAdminLists" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:24px;">
             <section><h4>Events</h4><ul id="liveEventList"></ul></section>
-            <section><h4>Videos</h4><ul id="liveVideoList"></ul></section>
+            <section><h4>Days</h4><ul id="liveDayList"></ul></section>
+            <section><h4>Stages</h4><ul id="liveStageList"></ul></section>
+            <section><h4>Programmes</h4><ul id="liveProgrammeList"></ul></section>
             <section><h4>Announcements</h4><ul id="liveAnnouncementList"></ul></section>
+            <section><h4>Streams</h4><ul id="liveStreamList"></ul></section>
           </div>
         </div>
       </section>

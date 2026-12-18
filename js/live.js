@@ -1,4 +1,4 @@
-import { collection, getDocs, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, where, query } from 'firebase/firestore';
 import { db, isConfigured } from './firebase-init.js';
 import { initShell } from './shell.js';
 import { escapeHtml } from './html-utils.js';
@@ -53,16 +53,31 @@ function empty(message) {
   return `<div class="live-empty">${escapeHtml(message)}</div>`;
 }
 
+function eventStatus(event) {
+  const start = timestampValue(event.startAt);
+  const end = timestampValue(event.endAt);
+  const now = Date.now();
+  if (end && end.getTime() < now) return 'COMPLETED';
+  if (start && start.getTime() <= now && (!end || end.getTime() >= now)) return 'LIVE NOW';
+  if (start && start.getTime() - now <= 24 * 60 * 60 * 1000) return 'STARTING SOON';
+  if (start && start.getTime() > now) return 'UPCOMING';
+  if (event.status === 'completed') return 'COMPLETED';
+  if (event.status === 'live') return 'LIVE NOW';
+  return 'UPCOMING';
+}
+
 function eventCard(event) {
   const date = timestampValue(event.startAt);
-  const status = event.status || 'scheduled';
+  const status = eventStatus(event);
   return `<article class="event-card">
     ${event.bannerUrl ? `<img src="${escapeHtml(event.bannerUrl)}" alt="" loading="lazy" />` : ''}
     <div class="event-card-body">
-      <span class="status status-${escapeHtml(status)}">${status === 'live' ? '● LIVE NOW' : escapeHtml(status)}</span>
+      <span class="status ${status === 'LIVE NOW' ? 'status-live' : ''}">${status}</span>
       <h3><a href="/live/${encodeURIComponent(event.slug)}">${escapeHtml(event.title || 'Untitled event')}</a></h3>
       ${date ? `<time datetime="${date.toISOString()}">${date.toLocaleString()}</time>` : ''}
-      ${status === 'scheduled' ? `<strong class="countdown" data-countdown="${date?.toISOString() || ''}">${countdown(date)}</strong>` : ''}
+      ${event.location ? `<p class="event-location">${escapeHtml(event.location)}</p>` : ''}
+      ${status !== 'COMPLETED' ? `<strong class="countdown" data-countdown="${date?.toISOString() || ''}">${countdown(date)}</strong>` : ''}
+      <a class="live-button compact" href="/live/${encodeURIComponent(event.slug)}">View Live Coverage</a>
     </div>
   </article>`;
 }
@@ -76,16 +91,15 @@ function videoCard(video) {
 }
 
 function renderDashboard(events, videos) {
-  const now = Date.now();
-  const live = events.filter(e => e.status === 'live');
-  const upcoming = events.filter(e => e.status === 'scheduled' || (!e.status && timestampValue(e.startAt)?.getTime() > now));
-  const completed = events.filter(e => e.status === 'completed');
+  const live = events.filter(e => ['LIVE NOW', 'STARTING SOON'].includes(eventStatus(e)));
+  const upcoming = events.filter(e => eventStatus(e) === 'UPCOMING');
+  const completed = events.filter(e => eventStatus(e) === 'COMPLETED');
   const premieres = videos.filter(v => v.type === 'premiere');
   const trailers = videos.filter(v => v.type === 'trailer');
   const archive = videos.filter(v => v.type === 'archive' || v.status === 'ended');
   const featured = events.find(e => e.featured) || live[0] || upcoming[0];
 
-  $('#liveNowCount').textContent = live.length;
+  $('#liveNowCount').textContent = events.filter(e => eventStatus(e) === 'LIVE NOW').length;
   $('#liveNowGrid').innerHTML = live.length ? live.map(eventCard).join('') : empty('No live events right now.');
   $('#upcomingGrid').innerHTML = upcoming.length ? upcoming.map(eventCard).join('') : empty('No upcoming events announced.');
   $('#premiereGrid').innerHTML = premieres.length ? premieres.map(videoCard).join('') : empty('No trailer premieres announced.');
@@ -95,14 +109,43 @@ function renderDashboard(events, videos) {
 
   $('#featuredEvent').innerHTML = featured ? `
     ${featured.bannerUrl ? `<img class="featured-banner" src="${escapeHtml(featured.bannerUrl)}" alt="" />` : ''}
-    <div class="featured-copy"><span class="status status-${escapeHtml(featured.status || 'scheduled')}">${featured.status === 'live' ? '● LIVE NOW' : 'FEATURED EVENT'}</span>
+    <div class="featured-copy"><span class="status ${eventStatus(featured) === 'LIVE NOW' ? 'status-live' : ''}">${escapeHtml(eventStatus(featured))}</span>
       <h2>${escapeHtml(featured.title || 'Featured event')}</h2><p>${escapeHtml(featured.description || '')}</p>
-      <a class="live-button" href="/live/${encodeURIComponent(featured.slug)}">View event</a>
+      <a class="live-button" href="/live/${encodeURIComponent(featured.slug)}">View Live Coverage</a>
     </div>` : '';
   bindLazyPlayers();
 }
 
-function renderDetail(event, events, videos, announcements) {
+function wallTimeToDate(value, timeZone) {
+  if (!value) return null;
+  const normalized = String(value).includes('T') ? String(value) : `${value}T00:00`;
+  const local = new Date(normalized);
+  if (Number.isNaN(local.getTime())) return null;
+  if (/Z$|[+-]\d\d:\d\d$/.test(normalized)) return local;
+  if (!timeZone) return local;
+  const utcGuess = Date.UTC(local.getFullYear(), local.getMonth(), local.getDate(), local.getHours(), local.getMinutes());
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date(utcGuess));
+  const get = (type) => parts.find(p => p.type === type)?.value;
+  const represented = Date.UTC(+get('year'), +get('month') - 1, +get('day'), +get('hour'), +get('minute'));
+  return new Date(utcGuess + (utcGuess - represented));
+}
+
+function programmeStatus(programme, eventTimezone) {
+  const start = timestampValue(programme.startAt) || wallTimeToDate(programme.startLocal, programme.timezone || eventTimezone);
+  const end = timestampValue(programme.endAt) || wallTimeToDate(programme.endLocal, programme.timezone || eventTimezone);
+  const now = Date.now();
+  if (programme.status === 'completed' || (end && end.getTime() < now)) return 'COMPLETED';
+  if (start && start.getTime() <= now && (!end || end.getTime() >= now)) return 'IN PROGRESS';
+  return 'UPCOMING';
+}
+
+function formatInZone(date, timeZone) {
+  if (!date || !timeZone) return '';
+  try { return new Intl.DateTimeFormat('en-IN', { dateStyle:'medium', timeStyle:'short', timeZone }).format(date); }
+  catch { return date.toLocaleString(); }
+}
+
+function renderDetail(event, events, videos, announcements, days, stages, programmes, streams, activeDayId, timezoneMode = 'event') {
   if (!event) {
     $('#liveDashboard').innerHTML = `<section class="live-detail"><h1>Event not found</h1><p>This live event may no longer be available.</p><a href="/live">Back to LIVE</a></section>`;
     return;
@@ -114,207 +157,120 @@ function renderDetail(event, events, videos, announcements) {
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${event.title} — Animoro LIVE`);
   if (event.bannerUrl) document.querySelector('meta[property="og:image"]')?.setAttribute('content', event.bannerUrl);
   const start = timestampValue(event.startAt);
-  const structured = {
-    '@context': 'https://schema.org',
-    '@type': 'Event',
-    name: event.title,
-    description: event.description || '',
-    startDate: start?.toISOString(),
-    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
-    eventStatus: event.status === 'completed' ? 'https://schema.org/EventScheduled' : 'https://schema.org/EventScheduled',
-    location: { '@type': 'VirtualLocation', url: canonical },
-    ...(event.bannerUrl ? { image: [event.bannerUrl] } : {}),
-  };
   const script = document.createElement('script');
   script.type = 'application/ld+json';
-  script.textContent = JSON.stringify(structured);
+  script.textContent = JSON.stringify({ '@context':'https://schema.org', '@type':'Event', name:event.title, description:event.description || '', startDate:start?.toISOString(), eventAttendanceMode:'https://schema.org/OnlineEventAttendanceMode', eventStatus:'https://schema.org/EventScheduled', location:{ '@type':'VirtualLocation', url: canonical }, ...(event.bannerUrl ? { image:[event.bannerUrl] } : {}) });
   document.head.append(script);
+
   $('#livePageTitle').textContent = event.title || 'Animoro LIVE';
   $('#livePageIntro').textContent = event.description || '';
+  const eventStreams = streams.filter(v => v.eventId === event.id || v.eventSlug === event.slug);
   const eventVideos = videos.filter(v => v.eventId === event.id || v.eventSlug === event.slug);
+  const primary = eventStreams.find(v => v.primary) || eventStreams[0] || eventVideos.find(v => v.primary) || eventVideos[0];
   const eventAnnouncements = announcements.filter(a => a.eventId === event.id || a.eventSlug === event.slug);
-  const primary = eventVideos.find(v => v.primary) || eventVideos[0];
+  const sortedDays = [...days].filter(d => d.eventId === event.id || d.eventSlug === event.slug).sort((a,b) => (a.order || 0)-(b.order || 0));
+  const activeDay = sortedDays.find(d => d.id === activeDayId) || sortedDays[0];
+  const dayStages = stages.filter(s => s.eventId === event.id || s.eventSlug === event.slug).filter(s => !activeDay || s.dayId === activeDay.id);
   $('#liveDashboard').innerHTML = `<section class="live-detail">
     ${event.bannerUrl ? `<img class="detail-banner" src="${escapeHtml(event.bannerUrl)}" alt="" />` : ''}
-    <div class="detail-meta"><span class="status status-${escapeHtml(event.status || 'scheduled')}">${escapeHtml(event.status || 'scheduled')}</span><h2>${escapeHtml(event.description || '')}</h2></div>
-    ${primary ? videoEmbed(primary) : empty('No live or replay video has been authorized yet.')}
-    <div class="detail-columns">
-      <section><h2>Latest announcements</h2><div class="announcement-list">${eventAnnouncements.length ? eventAnnouncements.map(a => `<article>${a.pinned ? '<strong>PINNED</strong>' : ''}<p>${escapeHtml(a.text || '')}</p>${a.linkUrl ? `<a href="${escapeHtml(a.linkUrl)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}<time>${timestampValue(a.publishedAt)?.toLocaleString() || ''}</time></article>`).join('') : empty('No announcements published.')}</div></section>
-      <section><h2>Videos</h2><div class="video-grid">${eventVideos.length ? eventVideos.map(videoCard).join('') : empty('No videos listed.')}</div></section>
+    <div class="detail-meta"><span class="status ${eventStatus(event) === 'LIVE NOW' ? 'status-live' : ''}">${escapeHtml(eventStatus(event))}</span>
+      ${start ? `<time datetime="${start.toISOString()}">${formatInZone(start, event.timezone || 'Asia/Kolkata')}</time>` : ''}
+      ${event.location ? `<p>${escapeHtml(event.location)}</p>` : ''}
+      ${event.officialWebsite ? `<a href="${escapeHtml(event.officialWebsite)}" target="_blank" rel="noopener noreferrer">Official event website</a>` : ''}
+    </div>
+    ${primary ? videoEmbed(primary) : empty('No official livestream or replay has been configured.')}
+    <div class="livestream-links">${eventStreams.filter(v => v.url).map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.title || 'Official livestream')}</a>`).join('')}</div>
+    ${sortedDays.length ? `<div class="coverage-tabs" role="tablist">${sortedDays.map((d,i) => `<button type="button" data-detail-day="${escapeHtml(d.id)}" class="${d.id === activeDay?.id?'active':''}">${escapeHtml(d.title || `Day ${i+1}`)}</button>`).join('')}</div>` : ''}
+    ${dayStages.length ? `<div class="stage-tabs" aria-label="Stages">${dayStages.map(s => `<button type="button" data-stage-target="${escapeHtml(s.id)}">${escapeHtml(s.name || 'Stage')}</button>`).join('')}</div>` : ''}
+    <div class="timezone-switch" aria-label="Programme timezone">
+      <button type="button" data-timezone-mode="event" class="${timezoneMode === 'event' ? 'active' : ''}">Event timezone</button>
+      <button type="button" data-timezone-mode="india" class="${timezoneMode === 'india' ? 'active' : ''}">Asia/Kolkata</button>
+    </div>
+    <div class="detail-columns schedule-columns">
+      <section><h2>Programme & stages</h2>${dayStages.length ? dayStages.map(stage => {
+        const stagePrograms = programmes.filter(p => p.stageId === stage.id).sort((a,b) => (timestampValue(a.startAt)?.getTime() || 0)-(timestampValue(b.startAt)?.getTime() || 0));
+        return `<article class="stage-block" data-stage-block="${escapeHtml(stage.id)}"><h3>${escapeHtml(stage.name || 'Stage')}</h3>${stagePrograms.length ? stagePrograms.map(p => {
+          const ps = programmeStatus(p, event.timezone);
+          const startDate = timestampValue(p.startAt) || wallTimeToDate(p.startLocal, p.timezone || event.timezone);
+          const endDate = timestampValue(p.endAt) || wallTimeToDate(p.endLocal, p.timezone || event.timezone);
+          return `<div class="programme"><strong>${escapeHtml(p.animeTitle || p.title || 'Programme')}</strong><span>${escapeHtml(ps)}</span><p>${escapeHtml(p.description || '')}</p>
+            ${timezoneMode === 'india'
+              ? `<time>India: ${formatInZone(startDate, 'Asia/Kolkata')} — ${formatInZone(endDate, 'Asia/Kolkata')}</time>`
+              : `<time>${formatInZone(startDate, p.timezone || event.timezone)} — ${formatInZone(endDate, p.timezone || event.timezone)} (${escapeHtml(p.timezone || event.timezone || 'Timezone not provided')})</time>`}
+          </div>`;
+        }).join('') : empty('No programmes listed for this stage.')}</article>`;
+      }).join('') : empty('No stages listed for this day.')}</section>
+      <section><h2>Live announcements</h2><div class="announcement-list">${eventAnnouncements.length ? eventAnnouncements.map(a => `<article>${a.pinned ? '<strong class="pinned-label">PINNED</strong>' : ''}${a.category ? `<span>${escapeHtml(a.category)}</span>`:''}<h3>${escapeHtml(a.headline || a.title || '')}</h3>${a.content ? `<p>${escapeHtml(a.content)}</p>` : ''}${a.text ? `<p>${escapeHtml(a.text)}</p>` : ''}${a.imageUrl ? `<img src="${escapeHtml(a.imageUrl)}" alt="" />` : ''}${a.youtubeUrl ? videoEmbed({url:a.youtubeUrl}) : ''}${a.linkUrl || a.sourceUrl ? `<a href="${escapeHtml(a.linkUrl || a.sourceUrl)}" target="_blank" rel="noopener noreferrer">Official source</a>` : ''}<time>${timestampValue(a.publishedAt)?.toLocaleString() || ''}</time></article>`).join('') : empty('No announcements published.')}</div></section>
     </div>
   </section>`;
   bindLazyPlayers($('#liveDashboard'));
+  document.querySelectorAll('[data-detail-day]').forEach(button => button.addEventListener('click', () => {
+    renderDetail(event, events, videos, announcements, days, stages, programmes, streams, button.dataset.detailDay, timezoneMode);
+  }));
+  document.querySelectorAll('[data-timezone-mode]').forEach(button => button.addEventListener('click', () => {
+    renderDetail(event, events, videos, announcements, days, stages, programmes, streams, activeDay?.id, button.dataset.timezoneMode);
+  }));
+  document.querySelectorAll('[data-stage-target]').forEach(button => button.addEventListener('click', () => {
+    document.querySelector(`[data-stage-block="${CSS.escape(button.dataset.stageTarget)}"]`)?.scrollIntoView({ behavior:'smooth', block:'start' });
+  }));
 }
 
-function updateCountdowns() {
-  document.querySelectorAll('[data-countdown]').forEach(el => {
-    const date = new Date(el.dataset.countdown);
-    if (!Number.isNaN(date.getTime())) el.textContent = countdown(date);
-  });
-}
-
-async function fetchLiveData(resource) {
-  const response = await fetch(`/api/live-data/${encodeURIComponent(resource)}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Live data request failed (${response.status}).`);
-  const payload = await response.json();
-  if (!payload || !Array.isArray(payload.items)) throw new Error('Live data returned an invalid response.');
-  return payload;
-}
-
-function kolkataToday() {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
-  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
-}
-
-function scheduleDates(offset = 0) {
-  const today = kolkataToday();
-  const start = new Date(today);
-  start.setUTCDate(today.getUTCDate() + (offset * 7));
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(start);
-    date.setUTCDate(start.getUTCDate() + index);
-    return date;
-  });
-}
-
-function sourceWeekday(value) {
-  const match = String(value || '').match(/(monday|tuesday|wednesday|thursday|friday|saturday|sunday)/i);
-  return match ? `${match[1][0].toUpperCase()}${match[1].slice(1).toLowerCase()}` : '';
-}
-
-function renderAnimeCard(anime) {
-  return `<article class="anime-card">${anime.poster ? `<img src="${escapeHtml(anime.poster)}" alt="" loading="lazy" />` : ''}<div><h3>${escapeHtml(anime.title)}</h3>${anime.episodes ? `<small>${escapeHtml(String(anime.episodes))} episodes</small>` : ''}${anime.url ? `<a href="${escapeHtml(anime.url)}" target="_blank" rel="noopener noreferrer">Anime information</a>` : ''}</div></article>`;
-}
-
-let scheduleItems = [];
-let scheduleWeekOffset = 0;
-
-function renderScheduleDay(index) {
-  const date = scheduleDates(scheduleWeekOffset)[index];
-  document.querySelectorAll('#scheduleDays [role="tab"]').forEach((tab, tabIndex) => tab.setAttribute('aria-selected', String(tabIndex === index)));
-  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(date);
-  const entries = scheduleItems.filter(anime => sourceWeekday(anime.weekday) === weekday).sort((a, b) => String(a.japanTime || '').localeCompare(String(b.japanTime || '')));
-  if (!entries.length) {
-    $('#scheduleGrid').innerHTML = empty(`No verified schedule is available for ${weekday}.`);
-    return;
+async function loadCollection(names) {
+  const results = new Map();
+  for (const name of names) {
+    try {
+      const snap = await getDocs(collection(db, name));
+      snap.docs.forEach(d => results.set(d.id, { id:d.id, ...d.data() }));
+    } catch (error) { console.warn(`Could not read ${name}`, error); }
   }
-  $('#scheduleGrid').innerHTML = entries.map(anime => {
-    let instant = null;
-    if (anime.japanTime && /^\d{1,2}:\d{2}$/.test(anime.japanTime)) {
-      const [hour, minute] = anime.japanTime.split(':').map(Number);
-      instant = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour - 9, minute));
-    }
-    const japan = anime.japanTime ? `${anime.japanTime} JST` : 'Japan time not announced';
-    const india = instant ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(instant) : 'India time not announced';
-    return `<article class="schedule-card">${anime.poster ? `<img src="${escapeHtml(anime.poster)}" alt="" loading="lazy" />` : ''}<div><h3>${escapeHtml(anime.title)}</h3><p>${escapeHtml(japan)} · ${escapeHtml(india)} IST</p>${instant ? `<strong class="countdown" data-countdown="${instant.toISOString()}">${escapeHtml(countdown(instant))}</strong>` : ''}${anime.url ? `<a href="${escapeHtml(anime.url)}" target="_blank" rel="noopener noreferrer">Anime information</a>` : ''}</div></article>`;
-  }).join('');
-  updateCountdowns();
-}
-
-function renderSchedule(payload) {
-  scheduleItems = payload.items || [];
-  const today = kolkataToday();
-  const labels = ['Today', 'Tomorrow', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'];
-  $('#scheduleDays').innerHTML = scheduleDates(scheduleWeekOffset).map((date, index) => {
-    const relative = Math.round((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86400000);
-    const label = scheduleWeekOffset === 0 && relative >= 0 && relative < 7 ? labels[relative] : date.toLocaleDateString('en-IN', { weekday: 'short' });
-    return `<button type="button" role="tab" aria-selected="${scheduleWeekOffset === 0 && index === 0}" data-index="${index}"><small>${escapeHtml(label)}</small><strong>${date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</strong></button>`;
-  }).join('');
-  document.querySelectorAll('#scheduleDays [role="tab"]').forEach(tab => tab.addEventListener('click', () => renderScheduleDay(Number(tab.dataset.index))));
-  renderScheduleDay(0);
-  $('#scheduleMeta').textContent = `Asia/Kolkata · Source: ${payload.provider || 'unknown'}${payload.updatedAt ? ` · Updated ${new Date(payload.updatedAt).toLocaleString('en-IN')}` : ''}`;
-}
-
-async function loadAnimeData() {
-  const results = await Promise.allSettled([
-    fetchLiveData('schedule'),
-    fetchLiveData('now'),
-    fetchLiveData('upcoming'),
-  ]);
-  const [scheduleResult, nowResult, upcomingResult] = results;
-
-  if (scheduleResult.status === 'fulfilled') {
-    renderSchedule(scheduleResult.value);
-  } else {
-    console.error('Live schedule data failed.', scheduleResult.reason);
-    $('#scheduleGrid').innerHTML = empty('Schedule data is temporarily unavailable.');
-  }
-
-  if (upcomingResult.status === 'fulfilled') {
-    $('#upcomingAnimeGrid').innerHTML = (upcomingResult.value.items || []).length
-      ? upcomingResult.value.items.slice(0, 12).map(renderAnimeCard).join('')
-      : empty('No upcoming anime listed.');
-  } else {
-    console.error('Upcoming anime data failed.', upcomingResult.reason);
-    $('#upcomingAnimeGrid').innerHTML = empty('Upcoming anime data is temporarily unavailable.');
-  }
-
-  const todayWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(new Date());
-  const tomorrow = new Date(kolkataToday());
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const tomorrowWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(tomorrow);
-
-  if (nowResult.status === 'fulfilled') {
-    const nowItems = (nowResult.value.items || []).filter(anime =>
-      !sourceWeekday(anime.weekday) || sourceWeekday(anime.weekday) === todayWeekday
-    ).slice(0, 12);
-    $('#todayAnimeGrid').innerHTML = nowItems.length
-      ? nowItems.map(renderAnimeCard).join('')
-      : empty('No verified anime for today.');
-  } else {
-    console.error('Current anime data failed.', nowResult.reason);
-    $('#todayAnimeGrid').innerHTML = empty('Today anime data is temporarily unavailable.');
-  }
-
-  if (scheduleResult.status === 'fulfilled') {
-    const tomorrowItems = (scheduleResult.value.items || [])
-      .filter(anime => sourceWeekday(anime.weekday) === tomorrowWeekday)
-      .slice(0, 12);
-    $('#tomorrowAnimeGrid').innerHTML = tomorrowItems.length
-      ? tomorrowItems.map(renderAnimeCard).join('')
-      : empty('No verified anime for tomorrow.');
-  } else {
-    $('#tomorrowAnimeGrid').innerHTML = empty('Tomorrow anime data is temporarily unavailable.');
-  }
+  return [...results.values()];
 }
 
 async function start() {
-  if (!eventSlug) loadAnimeData();
-  const refreshScheduleWeek = () => fetchLiveData('schedule').then(renderSchedule).catch(error => console.error(error));
-  if (!eventSlug) {
-    $('#previousWeek').onclick = () => { scheduleWeekOffset -= 1; refreshScheduleWeek(); };
-    $('#nextWeek').onclick = () => { scheduleWeekOffset += 1; refreshScheduleWeek(); };
-  }
   if (!isConfigured || !db) {
-    if (eventSlug) $('#liveDashboard').innerHTML = empty('Live event data is unavailable because Firebase is not configured.');
-    else {
-      ['#liveNowGrid', '#upcomingGrid', '#premiereGrid', '#trailerGrid', '#completedGrid', '#archiveGrid'].forEach(sel => { $(sel).innerHTML = empty('Live data is unavailable because Firebase is not configured.'); });
-    }
+    $('#liveDashboard').innerHTML = empty('Live data is unavailable because Firebase is not configured.');
     return;
   }
-  const [eventsSnap, videosSnap, announcementsSnap] = await Promise.all([
-    getDocs(collection(db, 'liveEvents')),
-    getDocs(collection(db, 'liveVideos')),
-    getDocs(collection(db, 'liveAnnouncements')),
+  const [events, videos, announcements, days, stages, programmes, streams] = await Promise.all([
+    loadCollection(['live_events','liveEvents']),
+    loadCollection(['live_videos','liveVideos']),
+    loadCollection(['live_announcements','liveAnnouncements']),
+    loadCollection(['live_event_days','liveEventDays']),
+    loadCollection(['live_event_stages','liveEventStages']),
+    loadCollection(['live_event_programmes','liveEventProgrammes']),
+    loadCollection(['live_event_streams','liveEventStreams']),
   ]);
-  const events = eventsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  const videos = videosSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  let announcements = announcementsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  announcements.sort((a, b) => (timestampValue(b.publishedAt)?.getTime() || 0) - (timestampValue(a.publishedAt)?.getTime() || 0));
+  const published = announcements.filter(a => a.status ? a.status === 'published' : true).sort((a,b) => (timestampValue(b.publishedAt)?.getTime() || 0)-(timestampValue(a.publishedAt)?.getTime() || 0));
+  if (eventSlug) renderDetail(events.find(item => item.slug === eventSlug), events, videos, published, days, stages, programmes, streams);
+  else renderDashboard(events, [...videos, ...streams]);
+
   if (eventSlug) {
-    const event = events.find(item => item.slug === eventSlug);
-    renderDetail(event, events, videos, announcements);
-  } else {
-    renderDashboard(events, videos);
+    let initialSnapshots = 0;
+    const refreshAnnouncements = (fresh) => {
+      const eventData = events.find(item => item.slug === eventSlug);
+      renderDetail(eventData, events, videos, fresh, days, stages, programmes, streams);
+      initialSnapshots += 1;
+      if (initialSnapshots > 2 && document.querySelector('.announcement-list')) {
+        const toast = document.createElement('div');
+        toast.className = 'live-update-toast';
+        toast.textContent = 'NEW update';
+        document.querySelector('#liveDashboard')?.append(toast);
+        setTimeout(() => toast.remove(), 3500);
+      }
+    };
+    onSnapshot(query(collection(db, 'live_announcements'), where('status', '==', 'published')), snap => {
+      const fresh = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      refreshAnnouncements(fresh);
+    }, error => console.warn('Live announcement listener unavailable.', error));
+    onSnapshot(collection(db, 'liveAnnouncements'), snap => {
+      const fresh = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(a => !a.status || a.status === 'published');
+      if (fresh.length) refreshAnnouncements(fresh);
+    }, error => console.warn('Legacy announcement listener unavailable.', error));
   }
-  onSnapshot(query(collection(db, 'liveAnnouncements'), orderBy('publishedAt', 'desc')), snap => {
-    announcements = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    if (eventSlug) renderDetail(events.find(item => item.slug === eventSlug), events, videos, announcements);
-  });
-  setInterval(updateCountdowns, 30000);
-  updateCountdowns();
+  setInterval(() => document.querySelectorAll('[data-countdown]').forEach(el => {
+    const date = new Date(el.dataset.countdown);
+    if (!Number.isNaN(date.getTime())) el.textContent = countdown(date);
+  }), 30000);
 }
 
 start().catch(error => {

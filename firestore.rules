@@ -283,7 +283,42 @@ service cloud.firestore {
       allow create, update, delete: if isSuperOrDocAdmin();
     }
 
+    match /live_videos/{videoId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
     match /liveAnnouncements/{announcementId} {
+      allow get, list: if (!('status' in resource.data) || resource.data.status == 'published') || isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_events/{eventId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_days/{dayId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_stages/{stageId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_programmes/{programmeId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_announcements/{announcementId} {
+      allow get, list: if (resource.data.status == 'published') || isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_streams/{streamId} {
       allow get, list: if true;
       allow create, update, delete: if isSuperOrDocAdmin();
     }

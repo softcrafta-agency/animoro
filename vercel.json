@@ -9,14 +9,6 @@
       "destination": "/api/analytics?service=seo-copilot"
     },
     {
-      "source": "/api/live-data/:resource",
-      "destination": "/api/jikan?liveResource=:resource"
-    },
-    {
-      "source": "/api/live-data",
-      "destination": "/api/jikan?liveResource=schedule"
-    },
-    {
       "source": "/blogs.html",
       "destination": "/api/blogs"
     },
