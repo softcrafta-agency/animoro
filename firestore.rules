@@ -273,56 +273,6 @@ service cloud.firestore {
       allow create, update, delete: if isSuperOrDocAdmin();
     }
 
-    match /liveEvents/{eventId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /liveVideos/{videoId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_videos/{videoId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /liveAnnouncements/{announcementId} {
-      allow get, list: if (!('status' in resource.data) || resource.data.status == 'published') || isSuperOrDocAdmin();
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_events/{eventId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_event_days/{dayId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_event_stages/{stageId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_event_programmes/{programmeId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_announcements/{announcementId} {
-      allow get, list: if (resource.data.status == 'published') || isSuperOrDocAdmin();
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
-    match /live_event_streams/{streamId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSuperOrDocAdmin();
-    }
-
     match /contacts/{contactId} {
       allow create: if incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
                        incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
@@ -380,6 +330,36 @@ service cloud.firestore {
     }
 
     match /seo_copilot_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    // News automation records are admin/server-only in Phase 1. Drafts never
+    // have a public client-read path, even while status is pending_review.
+    match /news_sources/{sourceId} {
+      allow read, write: if false;
+    }
+
+    match /news_discovered/{storyId} {
+      allow read, write: if false;
+    }
+
+    match /news_articles/{articleId} {
+      allow read, write: if false;
+    }
+
+    match /news_reviews/{reviewId} {
+      allow read, write: if false;
+    }
+
+    match /anime_cache/{cacheId} {
+      allow read, write: if false;
+    }
+
+    match /news_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /news_settings/{settingId} {
       allow read, write: if false;
     }
   }

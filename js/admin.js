@@ -23,8 +23,7 @@ import { setupAdminArticlePerformance } from './admin-article-performance.js';
 import { setupAdminSeoCopilot } from './admin-seo-copilot.js';
 import { setupAuthorManager } from './admin-authors.js';
 import { setupEditorialCalendar, setEditorialCalendarArticles } from './admin-editorial-calendar.js';
-import { setupLiveManager } from './admin-live.js';
-
+import { setupNewsAutomation } from './admin-news-automation.js';
 let currentAdmin = null;
 
 async function initAdminDashboard() {
@@ -45,7 +44,7 @@ async function initAdminDashboard() {
     });
     setupUpcomingManager();
     setupAuthorManager();
-    setupLiveManager();
+    setupNewsAutomation();
     setupFirebaseSettings();
 
     const logoutBtn = document.getElementById('adminLogoutBtn');
@@ -98,9 +97,9 @@ function setupTabs() {
         analytics: 'Visitor Analytics',
         'seo-copilot': 'SEO Copilot',
         posts: 'Articles Management',
+        'news-automation': 'News Automation',
         authors: 'Authors Management',
         anime: 'Anime Database',
-        live: 'LIVE Management',
         upcoming: 'Upcoming Anime',
         categories: 'Categories & Tags',
         slider: 'Homepage & Featured Content',

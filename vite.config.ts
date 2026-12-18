@@ -83,9 +83,6 @@ export default defineConfig(() => {
           'admin-login': path.resolve(__dirname, 'admin-login.html'),
           admin: path.resolve(__dirname, 'admin.html'),
           'admin-post-editor': path.resolve(__dirname, 'admin-post-editor.html'),
-          ...(existsSync(path.resolve(__dirname, 'live.html'))
-            ? { live: path.resolve(__dirname, 'live.html') }
-            : {}),
         },
       },
     },

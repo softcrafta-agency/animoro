@@ -2,6 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { authorizeAdminRequest } from './_lib/admin-auth.js';
 import { isMissingFirestoreIndexError } from './_lib/firestore-errors.js';
 import { createSeoCopilotHandler } from './_lib/seo-copilot.js';
+import { createNewsAutomationHandler } from './_lib/news-automation-handler.js';
 import {
   getDateInTimeZone,
   getIndiaDayBounds,
@@ -485,10 +486,18 @@ export function createAnalyticsHandler({ authorize = authorizeAdminRequest, cloc
 
 const analyticsHandler = createAnalyticsHandler();
 const seoCopilotHandler = createSeoCopilotHandler();
+const newsAutomationHandler = createNewsAutomationHandler();
 
 export default function handler(request, response) {
+  if (process.env.CRON_SECRET &&
+      request.headers?.authorization === `Bearer ${process.env.CRON_SECRET}`) {
+    return newsAutomationHandler(request, response);
+  }
   if (request.query?.service === 'seo-copilot') {
     return seoCopilotHandler(request, response);
+  }
+  if (request.query?.service === 'news-automation') {
+    return newsAutomationHandler(request, response);
   }
   return analyticsHandler(request, response);
 }
