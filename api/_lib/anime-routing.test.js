@@ -186,7 +186,7 @@ test('Vercel excludes underscore-prefixed root API tests and stays within the Ho
   const testFiles = sourceFiles.filter(entry => entry.name.endsWith('.test.js'));
   const functionFiles = sourceFiles.filter(entry => !entry.name.startsWith('_'));
 
-  assert.equal(testFiles.length, 6);
+  assert.equal(testFiles.length, 7);
   assert.ok(testFiles.every(entry => entry.name.startsWith('_')));
   assert.equal(functionFiles.length, 12);
   assert.ok(functionFiles.length <= 12);

@@ -128,14 +128,26 @@ export async function generateNewsDraft(story, verification, fetchImpl) {
   return { draft: result.analysis, usage: result.usage, model: result.model };
 }
 
-async function loadEnabledSources(firestore) {
+async function createDocumentWithLock(collection, document, writeWithLock) {
+  const reference = collection.doc();
+  await writeWithLock(transaction => transaction.create(reference, document));
+  return reference;
+}
+
+async function setDocumentWithLock(reference, document, options, writeWithLock) {
+  await writeWithLock(transaction => transaction.set(reference, document, options));
+}
+
+async function loadEnabledSources(firestore, assertRunLock, writeWithRunLock) {
   const snapshot = await firestore.collection('news_sources').get();
   const sources = snapshot.docs
     .map(doc => ({ id: doc.id, ...doc.data() }))
     .filter(source => source.enabled !== false && source.type === 'rss');
   if (sources.length) return sources;
   for (const source of DEFAULT_RSS_SOURCES) {
-    await firestore.collection('news_sources').doc(source.id).set(source, { merge: true });
+    await assertRunLock();
+    const reference = firestore.collection('news_sources').doc(source.id);
+    await setDocumentWithLock(reference, source, { merge: true }, writeWithRunLock);
   }
   return DEFAULT_RSS_SOURCES;
 }
@@ -156,14 +168,14 @@ async function findExistingStory(firestore, story) {
   return fingerprintSnapshot.empty ? null : fingerprintSnapshot.docs[0];
 }
 
-async function writeLog(firestore, level, jobId, event, details = {}) {
-  await firestore.collection('news_logs').add({
+async function writeLog(firestore, level, jobId, event, details, writeWithRunLock) {
+  await createDocumentWithLock(firestore.collection('news_logs'), {
     level,
     jobId,
     event,
     details,
     createdAt: FieldValue.serverTimestamp(),
-  });
+  }, writeWithRunLock);
 }
 
 export async function runNewsAutomation({
@@ -171,15 +183,21 @@ export async function runNewsAutomation({
   fetchImpl = fetch,
   logger = console,
   jobId = `news-${Date.now()}`,
+  assertRunLock,
+  writeWithRunLock,
 } = {}) {
   if (!firestore) throw new Error('Firestore is required.');
+  if (typeof assertRunLock !== 'function' || typeof writeWithRunLock !== 'function') {
+    throw new Error('An active News Automation lock is required.');
+  }
+  await assertRunLock();
   const settings = await loadSettings(firestore);
   if (settings.enabled === false) {
-    await writeLog(firestore, 'info', jobId, 'discovery_disabled');
+    await writeLog(firestore, 'info', jobId, 'discovery_disabled', {}, writeWithRunLock);
     return { jobId, discovered: 0, drafts: 0, skipped: 0, errors: [] };
   }
 
-  const rssSources = await loadEnabledSources(firestore);
+  const rssSources = await loadEnabledSources(firestore, assertRunLock, writeWithRunLock);
   const sourceConfig = new Map(rssSources.map(source => [source.id, source]));
   const [rssResult, jikanResult] = await Promise.all([
     fetchRssSources(rssSources, { fetchImpl }),
@@ -200,6 +218,7 @@ export async function runNewsAutomation({
   const errors = [...rssResult.errors, ...jikanResult.errors];
   for (const story of stories) {
     try {
+      await assertRunLock();
       const existing = await findExistingStory(firestore, story);
       if (existing) {
         const existingData = existing.data();
@@ -214,7 +233,8 @@ export async function runNewsAutomation({
             animeId: existingData.animeId,
           };
           const generated = await generateNewsDraft(retryStory, existingData.verification, fetchImpl);
-          await firestore.collection('news_articles').add({
+          await assertRunLock();
+          await createDocumentWithLock(firestore.collection('news_articles'), {
             discoveredId: existing.id,
             title: generated.draft.title,
             slug: '',
@@ -243,9 +263,9 @@ export async function runNewsAutomation({
             aiUsage: generated.usage,
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
-          });
+          }, writeWithRunLock);
           drafts += 1;
-          await writeLog(firestore, 'info', jobId, 'draft_generation_retried', { discoveredId: existing.id });
+          await writeLog(firestore, 'info', jobId, 'draft_generation_retried', { discoveredId: existing.id }, writeWithRunLock);
         }
         skipped += 1;
         continue;
@@ -269,9 +289,14 @@ export async function runNewsAutomation({
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
-      const discoveredRef = await firestore.collection('news_discovered').add(document);
+      await assertRunLock();
+      const discoveredRef = await createDocumentWithLock(
+        firestore.collection('news_discovered'),
+        document,
+        writeWithRunLock,
+      );
       discovered += 1;
-      await writeLog(firestore, 'info', jobId, 'story_discovered', { canonicalUrl: document.canonicalUrl, verification: verification.status });
+      await writeLog(firestore, 'info', jobId, 'story_discovered', { canonicalUrl: document.canonicalUrl, verification: verification.status }, writeWithRunLock);
 
       if (settings.aiGenerationEnabled !== false && verification.canGenerate) {
         const generated = await generateNewsDraft(story, verification, fetchImpl);
@@ -282,7 +307,8 @@ export async function runNewsAutomation({
           description: generated.draft.metaDescription,
           datePublished: story.publishedAt || null,
         };
-        await firestore.collection('news_articles').add({
+        await assertRunLock();
+        await createDocumentWithLock(firestore.collection('news_articles'), {
           discoveredId: discoveredRef.id,
           title: generated.draft.title,
           slug: '',
@@ -306,21 +332,24 @@ export async function runNewsAutomation({
           aiUsage: generated.usage,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
-        });
+        }, writeWithRunLock);
         drafts += 1;
-        await writeLog(firestore, 'info', jobId, 'draft_generated', { canonicalUrl: document.canonicalUrl, model: generated.model });
+        await writeLog(firestore, 'info', jobId, 'draft_generated', { canonicalUrl: document.canonicalUrl, model: generated.model }, writeWithRunLock);
       }
     } catch (error) {
+      if (String(error?.code || '').startsWith('NEWS_AUTOMATION_LOCK_')) throw error;
       const message = error?.message || String(error);
       errors.push({ canonicalUrl: canonicalNewsUrl(story.url), error: message });
       logger.error?.('News automation story failed.', message);
-      await writeLog(firestore, 'error', jobId, 'story_failed', { canonicalUrl: canonicalNewsUrl(story.url), error: message });
+      await writeLog(firestore, 'error', jobId, 'story_failed', { canonicalUrl: canonicalNewsUrl(story.url), error: message }, writeWithRunLock);
     }
   }
-  await writeLog(firestore, 'info', jobId, 'discovery_complete', { discovered, drafts, skipped, errors: errors.length });
-  await firestore.collection('news_settings').doc('main').set({
+  await writeLog(firestore, 'info', jobId, 'discovery_complete', { discovered, drafts, skipped, errors: errors.length }, writeWithRunLock);
+  await assertRunLock();
+  const settingsReference = firestore.collection('news_settings').doc('main');
+  await setDocumentWithLock(settingsReference, {
     lastRunAt: FieldValue.serverTimestamp(),
     lastRun: { jobId, discovered, drafts, skipped, errorCount: errors.length },
-  }, { merge: true });
+  }, { merge: true }, writeWithRunLock);
   return { jobId, discovered, drafts, skipped, errors };
 }

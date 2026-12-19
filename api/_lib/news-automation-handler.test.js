@@ -28,15 +28,21 @@ test('Vercel cron secret executes discovery without an admin Firebase token', as
   const previous = process.env.CRON_SECRET;
   process.env.CRON_SECRET = 'test-cron-secret';
   try {
+    let triggerType;
     const handler = createNewsAutomationHandler({
       authorize: async () => ({ authorized: false, status: 401, message: 'Authentication required.' }),
       getServices: () => ({ firestore: {} }),
       run: async ({ jobId }) => ({ jobId, discovered: 1, drafts: 1, skipped: 0, errors: [] }),
+      runWithLock: async ({ run, firestore, jobId, triggerType: type }) => {
+        triggerType = type;
+        return { acquired: true, result: await run({ firestore, jobId }) };
+      },
     });
     const response = responseRecorder();
     await handler({ method: 'GET', headers: { authorization: 'Bearer test-cron-secret' }, body: null }, response);
     assert.equal(response.statusCode, 200);
     assert.match(response.body, /cron-/);
+    assert.equal(triggerType, 'cron');
   } finally {
     if (previous === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = previous;
@@ -44,14 +50,36 @@ test('Vercel cron secret executes discovery without an admin Firebase token', as
 });
 
 test('news automation API runs through the authorized backend', async () => {
+  let triggerType;
   const handler = createNewsAutomationHandler({
     authorize: async () => ({ authorized: true, services: { firestore: {} } }),
     run: async ({ jobId }) => ({ jobId, discovered: 2, drafts: 1, skipped: 0, errors: [] }),
+    runWithLock: async ({ run, firestore, jobId, triggerType: type }) => {
+      triggerType = type;
+      return { acquired: true, result: await run({ firestore, jobId }) };
+    },
   });
   const response = responseRecorder();
   await handler({ method: 'POST', headers: {}, body: { action: 'run', jobId: 'test-job' } }, response);
   assert.equal(response.statusCode, 200);
   assert.match(response.body, /test-job/);
+  assert.equal(triggerType, 'manual');
+});
+
+test('active News Automation run returns a safe conflict for the other entry point', async () => {
+  const triggerTypes = [];
+  const handler = createNewsAutomationHandler({
+    authorize: async () => ({ authorized: true, services: { firestore: {} } }),
+    runWithLock: async ({ triggerType }) => {
+      triggerTypes.push(triggerType);
+      return { acquired: false };
+    },
+  });
+  const response = responseRecorder();
+  await handler({ method: 'POST', headers: {}, body: { action: 'run' } }, response);
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(JSON.parse(response.body), { error: 'News Automation is already running.' });
+  assert.deepEqual(triggerTypes, ['manual']);
 });
 
 test('news approval actions require authorization', async () => {

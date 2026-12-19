@@ -3,9 +3,17 @@
     {
       "path": "/api/analytics",
       "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/analytics?service=live-discovery&sync=1",
+      "schedule": "*/30 * * * *"
     }
   ],
   "rewrites": [
+    {
+      "source": "/live-discovery.json",
+      "destination": "/api/analytics?service=live-discovery"
+    },
     {
       "source": "/",
       "destination": "/api/blogs?home=1"

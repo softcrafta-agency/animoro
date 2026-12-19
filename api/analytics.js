@@ -3,6 +3,7 @@ import { authorizeAdminRequest } from './_lib/admin-auth.js';
 import { isMissingFirestoreIndexError } from './_lib/firestore-errors.js';
 import { createSeoCopilotHandler } from './_lib/seo-copilot.js';
 import { createNewsAutomationHandler } from './_lib/news-automation-handler.js';
+import { createLiveDiscoveryHandler } from './_lib/live-discovery.js';
 import {
   getDateInTimeZone,
   getIndiaDayBounds,
@@ -487,8 +488,12 @@ export function createAnalyticsHandler({ authorize = authorizeAdminRequest, cloc
 const analyticsHandler = createAnalyticsHandler();
 const seoCopilotHandler = createSeoCopilotHandler();
 const newsAutomationHandler = createNewsAutomationHandler();
+const liveDiscoveryHandler = createLiveDiscoveryHandler();
 
 export default function handler(request, response) {
+  if (request.query?.service === 'live-discovery') {
+    return liveDiscoveryHandler(request, response);
+  }
   if (process.env.CRON_SECRET &&
       request.headers?.authorization === `Bearer ${process.env.CRON_SECRET}`) {
     return newsAutomationHandler(request, response);

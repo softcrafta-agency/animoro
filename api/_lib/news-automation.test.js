@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeNewsDraft, verifyNewsStory } from './news-automation.js';
+import { normalizeNewsDraft, runNewsAutomation, verifyNewsStory } from './news-automation.js';
+
+test('News Automation runner requires an active lock context', async () => {
+  await assert.rejects(
+    runNewsAutomation({ firestore: {} }),
+    /active News Automation lock is required/,
+  );
+});
 
 test('verification policy accepts official and trusted sources', () => {
   assert.equal(verifyNewsStory({ url: 'https://example.com/story', sourceReliability: 'official' }).status, 'verified');

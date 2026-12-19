@@ -2,6 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { authorizeAdminRequest } from './admin-auth.js';
 import { getAdminServices } from './firebase-admin.js';
 import { runNewsAutomation, generateNewsDraft } from './news-automation.js';
+import { runNewsAutomationWithLock } from './news-automation-lock.js';
 import { buildPublishedPost, canApproveNewsArticle, findAvailableNewsSlug, sanitizeNewsArticleEdit } from './news-approval.js';
 
 function sendJson(response, statusCode, payload) {
@@ -39,7 +40,12 @@ async function writeAudit(firestore, event, articleId, uid, details = {}) {
   });
 }
 
-export function createNewsAutomationHandler({ authorize = authorizeAdminRequest, run = runNewsAutomation, getServices = getAdminServices } = {}) {
+export function createNewsAutomationHandler({
+  authorize = authorizeAdminRequest,
+  run = runNewsAutomation,
+  runWithLock = runNewsAutomationWithLock,
+  getServices = getAdminServices,
+} = {}) {
   return async function newsAutomationHandler(request, response) {
     if (!['GET', 'POST'].includes(request.method)) {
       response.setHeader('Allow', 'GET, POST');
@@ -61,10 +67,23 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
     if (!authorization.authorized) return sendJson(response, authorization.status, { error: authorization.message });
 
     const firestore = authorization.services.firestore;
+    const executeRun = async (triggerType, jobId) => {
+      try {
+        const execution = await runWithLock({ firestore, triggerType, run, jobId });
+        if (!execution.acquired) {
+          return sendJson(response, 409, { error: 'News Automation is already running.' });
+        }
+        return sendJson(response, 200, execution.result);
+      } catch (error) {
+        const message = error?.code === 'NEWS_AUTOMATION_LOCK_LOST'
+          ? 'News Automation stopped because its run lock was lost.'
+          : 'News Automation failed.';
+        return sendJson(response, 500, { error: message });
+      }
+    };
     if (isCronRequest) {
       if (request.method !== 'GET') return sendJson(response, 405, { error: 'Cron requests must use GET.' });
-      const result = await run({ firestore, jobId: `cron-${Date.now()}` });
-      return sendJson(response, 200, result);
+      return executeRun('cron', `cron-${Date.now()}`);
     }
     if (request.method === 'GET') {
       const [discovered, articles, logs, settingsSnapshot] = await Promise.all([
@@ -90,8 +109,7 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
     if (!body || typeof body.action !== 'string') return sendJson(response, 400, { error: 'An action is required.' });
 
     if (body.action === 'run') {
-      const result = await run({ firestore, jobId: body.jobId || `news-${Date.now()}` });
-      return sendJson(response, 200, result);
+      return executeRun('manual', body.jobId || `news-${Date.now()}`);
     }
 
     if (body.action === 'source-upsert') {
