@@ -11,6 +11,16 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       {
+        name: 'animoro-live-maintenance-route',
+        configureServer(server) {
+          server.middlewares.use((request, _response, next) => {
+            const pathname = (request.url || '').split('?')[0];
+            if (pathname === '/live' || pathname === '/live/') request.url = '/live.html';
+            next();
+          });
+        },
+      },
+      {
         name: 'animoro-festival-theme',
         transformIndexHtml: {
           order: 'post',
@@ -80,6 +90,7 @@ export default defineConfig(() => {
           recommendations: path.resolve(__dirname, 'recommendations.html'),
           schedule: path.resolve(__dirname, 'schedule.html'),
           news: path.resolve(__dirname, 'news.html'),
+          live: path.resolve(__dirname, 'live.html'),
           'admin-login': path.resolve(__dirname, 'admin-login.html'),
           admin: path.resolve(__dirname, 'admin.html'),
           'admin-post-editor': path.resolve(__dirname, 'admin-post-editor.html'),

@@ -72,6 +72,14 @@
         "destination": "/schedule.html"
       },
       {
+        "source": "/live",
+        "destination": "/live.html"
+      },
+      {
+        "source": "/live/**",
+        "destination": "/live.html"
+      },
+      {
         "source": "/news",
         "destination": "/news.html"
       },
