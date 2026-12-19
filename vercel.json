@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/analytics",
+      "schedule": "*/30 * * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/",
@@ -7,6 +13,18 @@
     {
       "source": "/api/seo-copilot",
       "destination": "/api/analytics?service=seo-copilot"
+    },
+    {
+      "source": "/api/news-automation",
+      "destination": "/api/analytics?service=news-automation"
+    },
+    {
+      "source": "/live",
+      "destination": "/live.html"
+    },
+    {
+      "source": "/live/",
+      "destination": "/live.html"
     },
     {
       "source": "/blogs.html",
@@ -111,14 +129,6 @@
     {
       "source": "/schedule",
       "destination": "/schedule.html"
-    },
-    {
-      "source": "/live",
-      "destination": "/live.html"
-    },
-    {
-      "source": "/live/:slug*",
-      "destination": "/live.html"
     },
     {
       "source": "/news",
