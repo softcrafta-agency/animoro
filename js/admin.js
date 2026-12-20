@@ -24,6 +24,7 @@ import { setupAdminSeoCopilot } from './admin-seo-copilot.js';
 import { setupAuthorManager } from './admin-authors.js';
 import { setupEditorialCalendar, setEditorialCalendarArticles } from './admin-editorial-calendar.js';
 import { setupNewsAutomation } from './admin-news-automation.js';
+import { setupLiveManager } from './admin-live.js';
 let currentAdmin = null;
 
 async function initAdminDashboard() {
@@ -43,6 +44,7 @@ async function initAdminDashboard() {
       renderDashboardUpcomingAnime(event.detail?.entries, event.detail?.error || '');
     });
     setupUpcomingManager();
+    setupLiveManager();
     setupAuthorManager();
     setupNewsAutomation();
     setupFirebaseSettings();
@@ -101,6 +103,7 @@ function setupTabs() {
         authors: 'Authors Management',
         anime: 'Anime Database',
         upcoming: 'Upcoming Anime',
+        live: 'LIVE Management',
         categories: 'Categories & Tags',
         slider: 'Homepage & Featured Content',
         contacts: 'Contact Inquiries',

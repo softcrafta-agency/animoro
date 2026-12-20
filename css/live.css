@@ -1,0 +1,66 @@
+.live-page { background: #07070a; color: #f7f7f8; }
+.live-hero { padding: 72px 0 38px; background: radial-gradient(circle at 85% 20%, rgba(230,33,45,.18), transparent 32%), #09090d; border-bottom: 1px solid #24242b; }
+.live-kicker { color: #ff3347; font-weight: 800; letter-spacing: .16em; font-size: .78rem; }
+.live-kicker span { display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff3347;box-shadow:0 0 12px #ff3347;margin-right:8px; }
+.live-hero h1 { font-family:"Bricolage Grotesque",sans-serif;font-size:clamp(2.2rem,6vw,5rem);letter-spacing:-.045em;margin:.35em 0 .15em;max-width:900px; }
+.live-hero p { color:#aaaab3;max-width:680px;font-size:1.1rem; }
+.live-layout { padding: 34px 20px 70px; }
+.live-state:not(:empty) { margin: 0 0 24px; padding: 14px 16px; border: 1px solid #35353d; border-radius: 10px; color: #bdbdc5; background: #111116; }
+.live-state[data-state="error"] { border-color: #7d2930; color: #ffd9dc; }
+.live-state button { margin-left: 12px; border: 1px solid #e6212d; border-radius: 7px; padding: 7px 12px; color: white; background: #e6212d; font-weight: 700; cursor: pointer; }
+.live-feature { position:relative; min-height:430px; border:1px solid #292932;border-radius:18px;overflow:hidden;background:#111116;display:grid;grid-template-columns:1.25fr .75fr;margin-bottom:52px; }
+.featured-banner { width:100%;height:100%;object-fit:cover;min-height:430px; }
+.featured-copy { align-self:end;padding:34px;background:linear-gradient(90deg,rgba(7,7,10,.1),#111116 35%); }
+.featured-copy h2 { font-size:clamp(1.8rem,4vw,3.4rem);line-height:.95;margin:.5em 0; }
+.featured-copy p { color:#bdbdc5; }
+.live-button { display:inline-block;background:#e6212d;color:white;border-radius:8px;padding:12px 18px;text-decoration:none;font-weight:800;margin-top:12px; }
+.live-section { margin-top:44px; }
+.section-heading { display:flex;align-items:center;gap:12px;border-bottom:1px solid #292932;margin-bottom:18px;padding-bottom:12px; }
+.section-heading h2 { font-size:1.55rem;margin:0; }
+.count-badge { background:#e6212d;border-radius:99px;padding:3px 8px;font-size:.75rem;font-weight:800; }
+.event-grid,.video-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px; }
+.event-card,.video-card { background:#111116;border:1px solid #292932;border-radius:12px;overflow:hidden; }
+.event-card>img { width:100%;height:170px;object-fit:cover; }
+.event-card-body,.video-card>div { padding:16px; }
+.event-card h3,.video-card h3 { font-size:1.05rem;margin:.65em 0; }
+.event-card h3 a { color:inherit;text-decoration:none; }
+.event-card time,.countdown { color:#aaaab3;font-size:.84rem;display:block; }
+.source-attribution { display:block; margin-top:10px; color:#aaaab3; font-size:.78rem; }
+.source-attribution a { color:#f7f7f8; text-decoration:underline; text-underline-offset:3px; }
+.status { color:#aaaab3;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:800; }
+.status-live { color:#ff3347; }
+.status-scheduled { color:#ffb020; }
+.status-completed { color:#70d6ff; }
+.youtube-lazy { position:relative;aspect-ratio:16/9;background:#050507;overflow:hidden; }
+.youtube-lazy img { width:100%;height:100%;object-fit:cover; }
+.youtube-lazy button { position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:64px;height:44px;border:0;border-radius:10px;background:#e6212d;color:white;font-size:20px;cursor:pointer; }
+.youtube-lazy iframe { width:100%;height:100%;border:0; }
+.live-empty { grid-column:1/-1;padding:28px;border:1px dashed #35353d;border-radius:12px;color:#92929d;text-align:center; }
+.detail-banner { width:100%;max-height:480px;object-fit:cover;border-radius:14px; }
+.detail-meta { padding:28px 0; }
+.detail-meta h2 { font-size:clamp(1.2rem,3vw,2rem); }
+.live-detail>.youtube-lazy { max-width:960px;border-radius:14px;overflow:hidden; }
+.detail-columns { display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:38px; }
+.announcement-list article { border-left:3px solid #e6212d;background:#111116;padding:16px;margin-bottom:12px; }
+.announcement-list time { display:block;color:#85858f;font-size:.78rem;margin-top:10px; }
+.event-location { color:#aaaab3;font-size:.85rem; }
+.livestream-links { display:flex;flex-wrap:wrap;gap:10px;margin:18px 0; }
+.livestream-links a { color:white;background:#24242b;border:1px solid #35353d;border-radius:8px;padding:9px 12px;text-decoration:none; }
+.coverage-tabs { display:flex;gap:8px;overflow-x:auto;margin:24px 0 8px;border-bottom:1px solid #292932; }
+.coverage-tabs button { background:transparent;color:#aaaab3;border:0;border-bottom:2px solid transparent;padding:12px 14px;font-weight:800;cursor:pointer; }
+.coverage-tabs button.active { color:white;border-bottom-color:#e6212d; }
+.stage-tabs { display:flex;gap:8px;overflow-x:auto;margin:8px 0 18px; }
+.stage-tabs button { background:#111116;color:#d6d6dc;border:1px solid #35353d;border-radius:99px;padding:8px 12px;white-space:nowrap;cursor:pointer; }
+.timezone-switch { display:flex;gap:8px;margin:12px 0 20px; }
+.timezone-switch button { background:#111116;color:#aaaab3;border:1px solid #35353d;border-radius:8px;padding:8px 12px;cursor:pointer; }
+.timezone-switch button.active { color:white;border-color:#e6212d; }
+.stage-block { background:#111116;border:1px solid #292932;border-radius:12px;padding:16px;margin-bottom:14px; }
+.programme { border-top:1px solid #292932;padding:14px 0;display:grid;gap:6px; }
+.programme>span { color:#ff3347;font-size:.68rem;font-weight:800;letter-spacing:.1em; }
+.programme time { color:#aaaab3;font-size:.78rem; }
+.announcement-list article img { max-width:100%;border-radius:8px;margin:10px 0; }
+.announcement-list article h3 { margin:.35em 0; }
+.pinned-label { color:#ff3347;display:block;margin-bottom:6px; }
+.live-update-toast { position:fixed;right:20px;bottom:20px;z-index:50;background:#e6212d;color:white;border-radius:99px;padding:10px 16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35); }
+@media(max-width:900px){ .live-feature{grid-template-columns:1fr}.featured-copy{background:#111116}.featured-banner{max-height:360px}.event-grid,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-columns{grid-template-columns:1fr}.live-layout{padding-inline:16px}.live-hero{padding-top:48px} }
+@media(max-width:620px){ .event-grid,.video-grid{grid-template-columns:1fr}.live-feature{min-height:0}.featured-banner{min-height:230px}.live-hero h1{font-size:2.55rem}.main-nav{display:none} }

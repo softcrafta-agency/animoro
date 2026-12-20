@@ -18,6 +18,7 @@ function activeKeyForPath(pathname) {
   if (pathname.startsWith('/genre')) return 'genres';
   if (pathname.startsWith('/recommendations')) return 'recommendations';
   if (pathname.startsWith('/schedule') || pathname.startsWith('/upcoming-anime') || pathname.startsWith('/anime-calendar') || pathname.startsWith('/anime-airing-today')) return 'schedule';
+  if (pathname.startsWith('/live')) return 'live';
   if (pathname.startsWith('/news')) return 'news';
   if (pathname.startsWith('/blogs') || pathname.startsWith('/blog') || pathname.startsWith('/category') || pathname.startsWith('/author/')) return 'articles';
   if (pathname.startsWith('/my-list')) return 'my-list';
@@ -211,6 +212,16 @@ export function initShell() {
   if (initialized) return;
   initialized = true;
   try { if (localStorage.getItem('animoro_pref_reduced_motion') === '1') document.documentElement.classList.add('reduce-motion'); } catch { /* storage unavailable */ }
+  document.querySelectorAll('.main-nav, .drawer-nav[aria-label="Mobile navigation"]').forEach(nav => {
+    if (nav.querySelector('a[href="/live"], a[href="/live.html"]')) return;
+    const liveLink = document.createElement('a');
+    liveLink.href = '/live';
+    liveLink.dataset.nav = 'live';
+    liveLink.textContent = 'LIVE';
+    const discoverLink = nav.querySelector('a[data-nav="discover"]');
+    if (discoverLink) discoverLink.after(liveLink);
+    else nav.append(liveLink);
+  });
   syncActiveLinks();
   setupDrawer();
   setupSearchOverlay();

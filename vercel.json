@@ -2,10 +2,18 @@
   "crons": [
     {
       "path": "/api/analytics",
-      "schedule": "*/30 * * * *"
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/analytics?service=live-discovery&sync=1",
+      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [
+    {
+      "source": "/live-discovery.json",
+      "destination": "/api/analytics?service=live-discovery"
+    },
     {
       "source": "/",
       "destination": "/api/blogs?home=1"
@@ -17,6 +25,18 @@
     {
       "source": "/api/news-automation",
       "destination": "/api/analytics?service=news-automation"
+    },
+    {
+      "source": "/live",
+      "destination": "/live.html"
+    },
+    {
+      "source": "/live/",
+      "destination": "/live.html"
+    },
+    {
+      "source": "/live/:slug*",
+      "destination": "/live.html"
     },
     {
       "source": "/blogs.html",

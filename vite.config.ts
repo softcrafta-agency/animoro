@@ -1,7 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {rename} from 'node:fs/promises';
-import {existsSync} from 'node:fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -10,6 +9,16 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'animoro-live-route',
+        configureServer(server) {
+          server.middlewares.use((request, _response, next) => {
+            const pathname = (request.url || '').split('?')[0];
+            if (pathname === '/live' || pathname.startsWith('/live/')) request.url = '/live.html';
+            next();
+          });
+        },
+      },
       {
         name: 'animoro-festival-theme',
         transformIndexHtml: {
@@ -80,6 +89,7 @@ export default defineConfig(() => {
           recommendations: path.resolve(__dirname, 'recommendations.html'),
           schedule: path.resolve(__dirname, 'schedule.html'),
           news: path.resolve(__dirname, 'news.html'),
+          live: path.resolve(__dirname, 'live.html'),
           'admin-login': path.resolve(__dirname, 'admin-login.html'),
           admin: path.resolve(__dirname, 'admin.html'),
           'admin-post-editor': path.resolve(__dirname, 'admin-post-editor.html'),
