@@ -14,6 +14,13 @@ function isCronRequest(request) {
     request.headers?.authorization === `Bearer ${process.env.CRON_SECRET}`);
 }
 
+function hasJobFailures(result) {
+  return result?.status === 'failed' ||
+    result?.status === 'partial' ||
+    Boolean(result?.error) ||
+    (Array.isArray(result?.errors) && result.errors.length > 0);
+}
+
 export function createLiveDiscoveryHandler({ run = runLiveDiscovery, getServices = getAdminServices } = {}) {
   return async function liveDiscoveryHandler(request, response) {
     if (request.method !== 'GET') {
@@ -29,6 +36,9 @@ export function createLiveDiscoveryHandler({ run = runLiveDiscovery, getServices
     }
     try {
       const result = await run({ firestore: services.firestore, jobId: `live-cron-${Date.now()}` });
+      if (hasJobFailures(result)) {
+        return sendJson(response, 503, { error: 'Live discovery reported source failures.', ...result });
+      }
       return sendJson(response, 200, result);
     } catch (error) {
       return sendJson(response, 503, { error: 'Live discovery failed.', detail: error?.message || String(error) });
@@ -62,7 +72,8 @@ export function createScheduledAutomationHandler({
       news: news.status === 'fulfilled' ? news.value : { error: news.reason?.message || String(news.reason) },
       live: live.status === 'fulfilled' ? live.value : { error: live.reason?.message || String(live.reason) },
     };
-    if (news.status === 'rejected' || live.status === 'rejected') {
+    if (news.status === 'rejected' || live.status === 'rejected' ||
+      hasJobFailures(result.news) || hasJobFailures(result.live)) {
       return sendJson(response, 503, { error: 'One or more scheduled automation jobs failed.', ...result });
     }
     return sendJson(response, 200, result);

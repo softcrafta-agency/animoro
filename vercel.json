@@ -3,10 +3,6 @@
     {
       "path": "/api/analytics",
       "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/analytics?service=live-discovery&sync=1",
-      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [

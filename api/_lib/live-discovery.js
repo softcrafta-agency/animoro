@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { canonicalNewsUrl, parseRssXml } from './news-discovery.js';
+import { deriveLiveEventStatus as deriveStatus } from '../../js/live-event-status.js';
+
+export { deriveLiveEventStatus } from '../../js/live-event-status.js';
 
 export const LIVE_EVENT_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled', 'rescheduled'];
 export const LIVE_EVENT_CATEGORIES = [
@@ -307,16 +310,6 @@ function eventStatusFromSource(value) {
   return '';
 }
 
-export function deriveLiveEventStatus(startAt, endAt, now = new Date(), explicitStatus = '') {
-  if (explicitStatus === 'cancelled' || explicitStatus === 'rescheduled') return explicitStatus;
-  const start = startAt instanceof Date ? startAt : parseLiveDate(startAt, 'UTC');
-  const end = endAt instanceof Date ? endAt : parseLiveDate(endAt, 'UTC');
-  if (!start) return explicitStatus === 'completed' ? 'completed' : 'upcoming';
-  if (start.getTime() > now.getTime()) return 'upcoming';
-  if (end && end.getTime() < now.getTime()) return 'completed';
-  return 'ongoing';
-}
-
 function flattenJsonLd(value, output = []) {
   if (Array.isArray(value)) {
     value.forEach(item => flattenJsonLd(item, output));
@@ -493,7 +486,11 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
     if (!startAt) return { valid: false, errors: ['Event start date is invalid or has no verifiable timezone.'] };
     if (record.endAt && !endAt) return { valid: false, errors: ['Event end date is invalid or has no verifiable timezone.'] };
     if (endAt && endAt < startAt) return { valid: false, errors: ['Event end date precedes its start date.'] };
-    const status = deriveLiveEventStatus(startAt, endAt, now, record.sourceStatus);
+    const status = deriveStatus({
+      startAt,
+      endAt,
+      status: record.sourceStatus,
+    }, now);
     return {
       valid: true,
       type: 'event',
@@ -781,7 +778,7 @@ async function updatePublishedStatuses(firestore, now, timestampFromDate) {
     const record = document.data() || {};
     const startAt = decodeResponseDate(record.startAt);
     const endAt = decodeResponseDate(record.endAt);
-    const nextStatus = deriveLiveEventStatus(startAt, endAt, now, record.status);
+    const nextStatus = deriveStatus({ startAt, endAt, status: record.status }, now);
     if (nextStatus === record.status) continue;
     const patch = {
       status: nextStatus,

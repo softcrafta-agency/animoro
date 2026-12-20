@@ -82,3 +82,30 @@ test('shared cron returns failure details when a job rejects', async () => {
     else process.env.CRON_SECRET = previous;
   }
 });
+
+test('cron handlers return failure status for partial official-source results', async () => {
+  const previous = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'partial-cron-secret';
+  try {
+    const partial = { status: 'partial', errors: [{ sourceId: 'official-source', error: 'HTTP 503' }] };
+    const liveResponse = response();
+    await createLiveDiscoveryHandler({
+      getServices: () => ({ firestore: {} }),
+      run: async () => partial,
+    })({ method: 'GET', headers: { authorization: 'Bearer partial-cron-secret' } }, liveResponse);
+    assert.equal(liveResponse.statusCode, 503);
+    assert.match(liveResponse.body, /official-source/);
+
+    const scheduledResponse = response();
+    await createScheduledAutomationHandler({
+      getServices: () => ({ firestore: {} }),
+      runNews: async () => ({ errors: [] }),
+      runLive: async () => partial,
+    })({ method: 'GET', headers: { authorization: 'Bearer partial-cron-secret' } }, scheduledResponse);
+    assert.equal(scheduledResponse.statusCode, 503);
+    assert.match(scheduledResponse.body, /HTTP 503/);
+  } finally {
+    if (previous === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous;
+  }
+});

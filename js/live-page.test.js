@@ -7,6 +7,7 @@ test('Live route serves the events frontend instead of episode schedules', async
   const vercel = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const firebase = JSON.parse(await readFile(new URL('../firebase.json', import.meta.url), 'utf8'));
   const shell = await readFile(new URL('../js/shell.js', import.meta.url), 'utf8');
+  const netlifyRedirects = await readFile(new URL('../public/_redirects', import.meta.url), 'utf8');
 
   assert.match(html, /src="\/js\/live\.js"/);
   assert.doesNotMatch(html, /anime-calendar\.js|liveSchedule|animeCalendarContainer|broadcast listings|episode schedules/i);
@@ -16,6 +17,8 @@ test('Live route serves the events frontend instead of episode schedules', async
   assert.ok(vercel.rewrites.some(route => route.source === '/live-discovery.json'));
   assert.ok(firebase.hosting.rewrites.some(route => route.source === '/live' && route.destination === '/live.html'));
   assert.ok(firebase.hosting.rewrites.some(route => route.source === '/live/**' && route.destination === '/live.html'));
+  assert.match(netlifyRedirects, /^\/live\/\* \/live\.html 200/m);
+  assert.match(netlifyRedirects, /^\/live \/live\.html 200/m);
   assert.equal((html.match(/data-nav="discover"/g) || []).length, 2);
   assert.match(html, /href="\/recommendations"/);
   assert.match(html, /href="\/my-list"/);

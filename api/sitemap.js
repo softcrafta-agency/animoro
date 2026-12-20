@@ -46,19 +46,21 @@ export async function loadEligibleDiscoveryPaths(fetchImpl = fetch) {
 }
 
 async function loadSitemap(firestore, { fetchImpl = fetch } = {}) {
-  const [postsSnapshot, animeSnapshot, upcomingSnapshot, authorsSnapshot] = await Promise.all([
+  const [postsSnapshot, animeSnapshot, upcomingSnapshot, authorsSnapshot, liveEventsSnapshot] = await Promise.all([
     firestore.collection('posts').where('status', '==', 'published').get(),
     firestore.collection('anime').where('visibility', '==', 'published').get(),
     firestore.collection('upcomingAnime').where('status', '==', 'published').get(),
     firestore.collection('authors').get(),
+    firestore.collection('live_public_events').where('publicationStatus', '==', 'published').get(),
   ]);
 
   const posts = postsSnapshot.docs.map(document => document.data());
   const anime = animeSnapshot.docs.map(document => document.data());
   const upcoming = upcomingSnapshot.docs.map(document => document.data());
   const authors = authorsSnapshot.docs.map(document => ({ id: document.id, ...document.data() }));
+  const liveEvents = liveEventsSnapshot.docs.map(document => document.data());
   const discoveryPaths = await loadEligibleDiscoveryPaths(fetchImpl);
-  return buildSitemap(posts, [], anime, upcoming, authors, discoveryPaths);
+  return buildSitemap(posts, [], anime, upcoming, authors, discoveryPaths, liveEvents);
 }
 
 export function createSitemapHandler({ getServices = getAdminServices, fetchImpl = fetch, logger = console } = {}) {

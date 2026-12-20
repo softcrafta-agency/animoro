@@ -13,7 +13,8 @@ export function isServerSuperAdmin(decodedToken, env = process.env) {
   const superUids = [...DEFAULT_SUPER_ADMIN_UIDS, ...configuredUids];
   const superEmails = [...DEFAULT_SUPER_ADMIN_EMAILS, ...configuredEmails].map(email => email.toLowerCase());
   const email = String(decodedToken?.email || '').toLowerCase();
-  return superUids.includes(decodedToken?.uid) || superEmails.includes(email);
+  return superUids.includes(decodedToken?.uid) ||
+    (decodedToken?.email_verified === true && superEmails.includes(email));
 }
 
 export async function isServerDocumentAdmin(firestore, uid) {

@@ -1,5 +1,6 @@
 import { initShell } from './shell.js';
 import { escapeHtml } from './html-utils.js';
+import { deriveLiveEventStatus } from './live-event-status.js';
 
 initShell();
 
@@ -57,18 +58,6 @@ function getWeekStart(now) {
   return addDays(today, -daysSinceMonday);
 }
 
-function eventStatus(event, now = new Date()) {
-  if (event.status === 'cancelled' || event.status === 'rescheduled') return event.status;
-  const start = timestampValue(event.startAt);
-  const end = timestampValue(event.endAt);
-  if (start && start.getTime() > now.getTime()) return 'upcoming';
-  if (start && end && end.getTime() < now.getTime()) return 'completed';
-  if (start && start.getTime() <= now.getTime()) return 'ongoing';
-  if (event.status === 'live' || event.status === 'ongoing') return 'ongoing';
-  if (event.status === 'scheduled') return 'upcoming';
-  return event.status || 'upcoming';
-}
-
 function statusLabel(status) {
   return ({
     upcoming: 'UPCOMING',
@@ -103,7 +92,7 @@ function empty(message) {
 
 function eventCard(event) {
   const start = timestampValue(event.startAt);
-  const status = eventStatus(event);
+  const status = deriveLiveEventStatus(event);
   const isUpcoming = ['upcoming', 'rescheduled'].includes(status);
   const bannerUrl = safeHttpUrl(event.bannerUrl);
   return `<article class="event-card">
@@ -141,7 +130,7 @@ function announcementCard(item) {
 
 function renderDashboard({ events = [], announcements = [] }) {
   const now = new Date();
-  const statuses = events.map(event => ({ ...event, currentStatus: eventStatus(event, now) }));
+  const statuses = events.map(event => ({ ...event, currentStatus: deriveLiveEventStatus(event, now) }));
   const happening = statuses.filter(event => event.currentStatus === 'ongoing');
   const upcoming = statuses.filter(event =>
     ['upcoming', 'rescheduled', 'cancelled'].includes(event.currentStatus));
@@ -151,7 +140,7 @@ function renderDashboard({ events = [], announcements = [] }) {
   const tomorrow = statuses.filter(event => dateKey(event.startAt) === tomorrowKey);
   const week = statuses.filter(event => {
     const key = dateKey(event.startAt);
-    return key >= dateKey(now) && key <= weekEnd;
+    return key >= dateKey(now) && key <= weekEnd && !['cancelled', 'completed'].includes(event.currentStatus);
   });
   const premieres = statuses.filter(event =>
     event.category === 'trailer_premiere' && ['upcoming', 'rescheduled'].includes(event.currentStatus));

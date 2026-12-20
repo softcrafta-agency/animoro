@@ -54,6 +54,32 @@ test('news automation API runs through the authorized backend', async () => {
   assert.match(response.body, /test-job/);
 });
 
+test('news queue preview HTML is sanitized before it reaches the admin browser', async () => {
+  const article = {
+    title: 'Preview',
+    status: 'pending_review',
+    content: '<p>Safe content</p><script>alert(1)</script><img src="x" onerror="alert(1)">',
+  };
+  const firestore = {
+    collection(name) {
+      if (name === 'news_discovered') return { count: () => ({ get: async () => ({ data: () => ({ count: 0 }) }) }) };
+      if (name === 'news_articles') return { get: async () => ({ docs: [{ id: 'draft-1', data: () => article }] }) };
+      if (name === 'news_logs') return { orderBy() { return this; }, limit() { return this; }, get: async () => ({ docs: [] }) };
+      if (name === 'news_settings') return { doc: () => ({ get: async () => ({ exists: false }) }) };
+      assert.fail(`Unexpected collection: ${name}`);
+    },
+  };
+  const handler = createNewsAutomationHandler({
+    authorize: async () => ({ authorized: true, uid: 'admin-1', services: { firestore } }),
+  });
+  const response = responseRecorder();
+  await handler({ method: 'GET', headers: {} }, response);
+  const { queue } = JSON.parse(response.body);
+  assert.match(queue[0].previewContent, /Safe content/);
+  assert.doesNotMatch(queue[0].previewContent, /<script|onerror/);
+  assert.match(queue[0].content, /<script/);
+});
+
 test('news approval actions require authorization', async () => {
   for (const action of ['edit', 'save-draft', 'reject', 'regenerate', 'approve-publish']) {
     const handler = createNewsAutomationHandler({

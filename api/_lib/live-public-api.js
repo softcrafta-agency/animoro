@@ -1,3 +1,6 @@
+import { getAdminServices } from './firebase-admin.js';
+import { deriveLiveEventStatus } from '../../js/live-event-status.js';
+
 const EVENT_FIELDS = [
   'title', 'slug', 'description', 'timezone', 'originalTimezone', 'startAt', 'endAt',
   'status', 'category', 'bannerUrl', 'location', 'officialWebsite', 'sourceName',
@@ -37,18 +40,6 @@ function addDays(date, amount) {
   return next.toISOString().slice(0, 10);
 }
 
-function eventStatus(event, now = new Date()) {
-  if (['cancelled', 'rescheduled'].includes(event.status)) return event.status;
-  const start = valueAsDate(event.startAt);
-  const end = valueAsDate(event.endAt);
-  if (start && start.getTime() > now.getTime()) return 'upcoming';
-  if (start && end && end.getTime() < now.getTime()) return 'completed';
-  if (start && start.getTime() <= now.getTime()) return 'ongoing';
-  if (event.status === 'live' || event.status === 'ongoing') return 'ongoing';
-  if (event.status === 'scheduled') return 'upcoming';
-  return event.status || 'upcoming';
-}
-
 function currentWeekStart(now) {
   const localDate = dateKey(now);
   const weekday = new Intl.DateTimeFormat('en-US', {
@@ -76,15 +67,15 @@ export function filterLiveEvents(events, filter = 'all', now = new Date()) {
     .filter(event => {
       const start = valueAsDate(event.startAt);
       const key = dateKey(start);
-      const status = eventStatus(event, now);
+      const status = deriveLiveEventStatus(event, now);
       if (filter === 'ongoing') return status === 'ongoing';
       if (filter === 'upcoming') return ['upcoming', 'rescheduled'].includes(status);
-      if (filter === 'today') return key === today && status !== 'cancelled';
-      if (filter === 'tomorrow') return key === tomorrow && status !== 'cancelled';
-      if (filter === 'this-week') return key >= today && key <= weekEnd && status !== 'cancelled';
+      if (filter === 'today') return key === today && !['cancelled', 'completed'].includes(status);
+      if (filter === 'tomorrow') return key === tomorrow && !['cancelled', 'completed'].includes(status);
+      if (filter === 'this-week') return key >= today && key <= weekEnd && !['cancelled', 'completed'].includes(status);
       return true;
     })
-    .map(event => ({ ...event, status: eventStatus(event, now) }))
+    .map(event => ({ ...event, status: deriveLiveEventStatus(event, now) }))
     .sort((left, right) => (valueAsDate(left.startAt)?.getTime() ?? Infinity) - (valueAsDate(right.startAt)?.getTime() ?? Infinity));
 }
 
@@ -191,5 +182,4 @@ export function createLivePublicApiHandler({ getServices = getAdminServices, now
     }
   };
 }
-import { getAdminServices } from './firebase-admin.js';
 

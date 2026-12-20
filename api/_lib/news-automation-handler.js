@@ -3,6 +3,7 @@ import { authorizeAdminRequest } from './admin-auth.js';
 import { getAdminServices } from './firebase-admin.js';
 import { runNewsAutomation, generateNewsDraft } from './news-automation.js';
 import { buildPublishedPost, canApproveNewsArticle, findAvailableNewsSlug, sanitizeNewsArticleEdit } from './news-approval.js';
+import { sanitizeArticleContent } from './article-html.js';
 
 function sendJson(response, statusCode, payload) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -76,6 +77,10 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
       const queue = articles.docs
         .map(doc => serializableDocument(doc))
         .filter(article => ['pending_review', 'draft', 'rejected'].includes(article.status))
+        .map(article => ({
+          ...article,
+          previewContent: sanitizeArticleContent(article.content, article.title),
+        }))
         .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
       return sendJson(response, 200, {
         discovered: discovered.data().count,

@@ -4,6 +4,10 @@ Welcome to **Animoro**, your real production-ready anime editorial blog platform
 
 Animoro is built on **HTML5, CSS3, Vanilla JavaScript, Firebase Authentication, and Cloud Firestore**.
 
+## Production hosting and API routes
+
+Vercel is the production delivery and API runtime. The `/api/*` handlers and server-rendered routes rely on Vercel Functions and server-only environment variables. Firebase Hosting serves static files and client-side routes only; this project does not configure Firebase Functions for `/api/*`. Netlify can build and serve the static frontend, including the `/live` deep-link redirects, but is not a standalone API host.
+
 ---
 
 ## 1. Create a Firebase Project

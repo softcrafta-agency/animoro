@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAdminStatusHandler } from './admin-status.js';
+import { createAdminStatusHandler, isServerSuperAdmin } from './admin-status.js';
 
 function response() {
   return {
@@ -35,4 +35,11 @@ test('admin status denies unregistered users', async () => {
   }, res);
   assert.equal(res.statusCode, 403);
   assert.equal(res.body.authorized, false);
+});
+
+test('email-based super-admin access requires a verified email claim', () => {
+  const token = { uid: 'email-user', email: 'SOFTCRAFTA@gmail.com' };
+  assert.equal(isServerSuperAdmin(token, {}), false);
+  assert.equal(isServerSuperAdmin({ ...token, email_verified: true }, {}), true);
+  assert.equal(isServerSuperAdmin({ uid: 'X5WFM4C88cecVqry3wr4luIIVAv1' }, {}), true);
 });

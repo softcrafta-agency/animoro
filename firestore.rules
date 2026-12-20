@@ -9,11 +9,9 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email == 'softcrafta@gmail.com' ||
-          request.auth.token.email == 'Softcrafta@gmail.com' ||
-          request.auth.token.email.lower() == 'softcrafta@gmail.com'
-        ))
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         request.auth.token.email.lower() == 'softcrafta@gmail.com')
       );
     }
 

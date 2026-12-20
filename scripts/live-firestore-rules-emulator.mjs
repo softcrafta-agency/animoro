@@ -91,6 +91,21 @@ try {
     title: 'Projection', publicationStatus: 'published', visibility: 'public',
   }));
 
+  const verifiedEmailAdminDb = testEnv.authenticatedContext('verified-email-admin', {
+    email: 'softcrafta@gmail.com',
+    email_verified: true,
+  }).firestore();
+  await assertSucceeds(setDoc(doc(verifiedEmailAdminDb, 'live_events', 'verified-email-admin'), {
+    title: 'Verified email admin',
+  }));
+  const unverifiedEmailDb = testEnv.authenticatedContext('unverified-email-admin', {
+    email: 'softcrafta@gmail.com',
+    email_verified: false,
+  }).firestore();
+  await assertFails(setDoc(doc(unverifiedEmailDb, 'live_events', 'unverified-email-admin'), {
+    title: 'Unverified email is not an admin',
+  }));
+
   const unauthorizedDb = testEnv.authenticatedContext('unauthorized-user').firestore();
   await assertFails(setDoc(doc(unauthorizedDb, 'live_events', 'unauthorized'), {
     title: 'Unauthorized', publicationStatus: 'published', visibility: 'public',

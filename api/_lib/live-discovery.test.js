@@ -151,16 +151,23 @@ test('date normalization requires an explicit timezone and handles Japan-to-UTC 
   assert.equal(parseLiveDate('2027-03-27T09:00:00', ''), null);
   assert.equal(parseLiveDate('2027-02-30T09:00:00', 'Asia/Tokyo'), null);
   assert.equal(parseLiveDate('2027-02-30T09:00:00+09:00', ''), null);
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-02T00:00:00Z'), null, new Date('2027-01-01T00:00:00Z')), 'upcoming');
+  assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-02T00:00:00Z') }, new Date('2027-01-01T00:00:00Z')), 'upcoming');
 });
 
 test('event status transitions cover upcoming, ongoing, completed, cancelled and rescheduled', () => {
   const now = new Date('2027-01-02T12:00:00Z');
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-03T00:00:00Z'), null, now), 'upcoming');
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-02T10:00:00Z'), new Date('2027-01-02T14:00:00Z'), now), 'ongoing');
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-02T10:00:00Z'), new Date('2027-01-02T11:00:00Z'), now), 'completed');
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-03T00:00:00Z'), null, now, 'cancelled'), 'cancelled');
-  assert.equal(deriveLiveEventStatus(new Date('2027-01-03T00:00:00Z'), null, now, 'rescheduled'), 'rescheduled');
+  assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-03T00:00:00Z') }, now), 'upcoming');
+  assert.equal(deriveLiveEventStatus({
+    startAt: new Date('2027-01-02T10:00:00Z'),
+    endAt: new Date('2027-01-02T14:00:00Z'),
+  }, now), 'ongoing');
+  assert.equal(deriveLiveEventStatus({
+    startAt: new Date('2027-01-02T10:00:00Z'),
+    endAt: new Date('2027-01-02T11:00:00Z'),
+  }, now), 'completed');
+  assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-03T00:00:00Z'), status: 'cancelled' }, now), 'cancelled');
+  assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-03T00:00:00Z'), status: 'rescheduled' }, now), 'rescheduled');
+  assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-02T10:00:00Z') }, now), 'completed');
 });
 
 test('event validation rejects missing and invalid dates rather than publishing placeholders', () => {

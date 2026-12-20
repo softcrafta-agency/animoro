@@ -50,6 +50,7 @@ function response() {
 
 const events = [
   event('ongoing', '2027-01-04T19:00:00.000Z', { endAt: new Date('2027-01-04T22:00:00.000Z') }),
+  event('past-no-end', '2027-01-04T18:00:00.000Z'),
   event('today', '2027-01-05T12:00:00.000Z'),
   event('tomorrow', '2027-01-06T04:30:00.000Z'),
   event('next-week', '2027-01-11T04:30:00.000Z'),
@@ -65,6 +66,8 @@ test('public event filters use Asia/Kolkata calendar days and only published pub
   assert.deepEqual(filterLiveEvents(events, 'tomorrow', now).map(item => item.id), ['tomorrow']);
   assert.deepEqual(filterLiveEvents(events, 'this-week', now).map(item => item.id), ['ongoing', 'today', 'tomorrow']);
   assert.deepEqual(filterLiveEvents(events, 'upcoming', now).map(item => item.id), ['today', 'tomorrow', 'next-week']);
+  assert.equal(filterLiveEvents(events, 'all', now).find(item => item.id === 'past-no-end').status, 'completed');
+  assert.equal(filterLiveEvents(events, 'this-week', now).some(item => item.id === 'past-no-end'), false);
 });
 
 test('public API strips unpublished records and filters upcoming events', async () => {

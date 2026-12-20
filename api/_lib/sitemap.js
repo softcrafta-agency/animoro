@@ -34,6 +34,7 @@ const STATIC_PATHS = [
   '/recommendations',
   '/schedule',
   '/news',
+  '/live',
   ...GENRES.map(getGenrePath),
 ];
 const MAX_SITEMAP_URLS = 50000;
@@ -110,6 +111,10 @@ function authorUrl(slug) {
   return new URL(`/author/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
 }
 
+function liveEventUrl(slug) {
+  return new URL(`/live/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
+}
+
 export function assignPostSlugs(posts) {
   const reservedSlugs = new Set(
     posts
@@ -153,7 +158,7 @@ function appendUrl(urls, location, lastModified = null) {
   );
 }
 
-export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = [], discoveryPaths = []) {
+export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = [], discoveryPaths = [], liveEvents = []) {
   const urls = [];
   const seenLocations = new Set();
 
@@ -236,6 +241,16 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
 
   for (const author of publicAuthors) {
     add(authorUrl(author.slug), getLastModified(author));
+  }
+
+  for (const event of liveEvents.filter(event =>
+    event.publicationStatus === 'published' &&
+    event.visibility === 'public' &&
+    ['verified', 'admin_verified'].includes(event.verificationStatus || 'admin_verified') &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(event.slug || '') &&
+    isPublicRecord(event)
+  )) {
+    add(liveEventUrl(event.slug), getLastModified(event));
   }
 
   for (const post of publicPosts) {

@@ -119,8 +119,36 @@ test('sitemap data retrieval includes public anime and upcoming collections with
   await handler({ method: 'GET' }, response);
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(collections.sort(), ['anime', 'authors', 'posts', 'upcomingAnime']);
+  assert.deepEqual(collections.sort(), ['anime', 'authors', 'live_public_events', 'posts', 'upcomingAnime']);
   assert.match(response.body, /https:\/\/www\.animoro\.in/);
+});
+
+test('sitemap includes verified public Live event detail pages', async () => {
+  const firestore = {
+    collection(name) {
+      return {
+        where() { return this; },
+        async get() {
+          const records = name === 'live_public_events' ? [
+            { slug: 'public-event', publicationStatus: 'published', visibility: 'public', verificationStatus: 'verified' },
+            { slug: 'private-event', publicationStatus: 'published', visibility: 'private', verificationStatus: 'verified' },
+          ] : [];
+          return { docs: records.map(record => ({ data: () => record })) };
+        },
+      };
+    },
+  };
+  const handler = createSitemapHandler({
+    getServices: () => ({ firestore }),
+    fetchImpl: async () => new Response(JSON.stringify({ data: [] }), { status: 200 }),
+  });
+  const response = createResponse();
+
+  await handler({ method: 'GET' }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /\/live\/public-event/);
+  assert.doesNotMatch(response.body, /\/live\/private-event/);
 });
 
 test('author profiles enter the sitemap only when linked to a published article', async () => {

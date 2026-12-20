@@ -95,7 +95,7 @@ function openPreview(article) {
   document.getElementById('newsAutomationPreviewTitle').textContent = article.title || 'Article preview';
   document.getElementById('newsAutomationPreviewBody').innerHTML = `
     ${article.coverImage ? `<img src="${escapeHtml(article.coverImage)}" alt="${escapeHtml(article.seo?.imageAltText || '')}" />` : ''}
-    ${article.content || ''}`;
+    ${article.previewContent || ''}`;
   dialog?.showModal();
 }
 
