@@ -10,6 +10,7 @@ import {
   getUpcomingAnimeForPeriod,
   getUpcomingReleaseDate,
   getCalendarWindow,
+  getBroadcastSchedulesForPeriod,
   getReleaseInstant,
   getSchedulesForPeriod,
   getZonedDateTimeInstant,
@@ -280,4 +281,17 @@ test('filters schedules into today, tomorrow, and the remaining calendar week', 
     getSchedulesForPeriod(schedules, now, 'Asia/Kolkata', 'week').map(item => item.title),
     ['Today', 'Tomorrow', 'Sunday']
   );
+});
+
+test('filters Tenrai broadcasts correctly in the Asia/Calcutta timezone', () => {
+  const schedules = [{
+    malId: 123,
+    title: 'Broadcast',
+    broadcast: { day: 'Thursday', time: '00:10', timezone: 'Asia/Calcutta' },
+  }];
+  const now = new Date('2026-10-21T18:00:00.000Z');
+
+  assert.equal(getBroadcastSchedulesForPeriod(schedules, now, 'Asia/Calcutta', 'today').length, 0);
+  assert.equal(getBroadcastSchedulesForPeriod(schedules, now, 'Asia/Calcutta', 'tomorrow')[0].calendarDate, '2026-10-22');
+  assert.equal(getBroadcastSchedulesForPeriod(schedules, now, 'Asia/Calcutta', 'week').length, 1);
 });

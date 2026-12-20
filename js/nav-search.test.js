@@ -7,6 +7,8 @@ const root = new URL('../', import.meta.url);
 const pageFiles = Object.keys(SHELL_PAGES);
 const pages = await Promise.all(pageFiles.map(async file => [file, await readFile(new URL(file, root), 'utf8')]));
 const css = await readFile(new URL('css/animoro.css', root), 'utf8');
+const livePage = await readFile(new URL('live.html', root), 'utf8');
+const shellScript = await readFile(new URL('js/shell.js', root), 'utf8');
 
 test('every shell page has one header search link to /search.html with an accessible name', () => {
   for (const [file, html] of pages) {
@@ -19,18 +21,43 @@ test('every shell page has one header search link to /search.html with an access
   }
 });
 
-test('primary navigation lists the seven required links once each, in order', () => {
+test('primary navigation lists all required links once each, in order', () => {
   assert.deepEqual(PRIMARY_NAV.map(item => item.label),
-    ['Home', 'Discover', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'Articles']);
+    ['Home', 'Discover', 'LIVE', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'Articles']);
   for (const [file, html] of pages) {
     const nav = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
     const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
     const drawer = html.match(/<nav class="drawer-nav" aria-label="Mobile navigation">[\s\S]*?<\/nav>/)?.[0] || '';
+    const account = html.match(/<nav class="drawer-nav" aria-label="Account">[\s\S]*?<\/nav>/)?.[0] || '';
     assert.equal(new Set(hrefs).size, hrefs.length, `${file} has duplicate nav links`);
-    assert.equal(hrefs.length, 7, `${file} should have 7 primary links`);
+    assert.equal(hrefs.length, 8, `${file} should have 8 primary links`);
+    assert.equal((nav.match(/href="\/live"/g) || []).length, 1, `${file} desktop navigation should have one LIVE link`);
+    assert.equal((drawer.match(/href="\/live"/g) || []).length, 1, `${file} mobile navigation should have one LIVE link`);
+    assert.doesNotMatch(account, /href="\/live"|>LIVE</, `${file} should not place LIVE in Your Account`);
     assert.doesNotMatch(nav, /data-nav="news"|href="\/news"/, `${file} should not link to News in the primary navigation`);
     assert.doesNotMatch(drawer, /data-nav="news"|href="\/news"/, `${file} should not link to News in the mobile drawer`);
   }
+});
+
+test('the standalone Live page has one active LIVE link in desktop and mobile navigation', () => {
+  const mainNav = livePage.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
+  const drawerNav = livePage.match(/<nav class="drawer-nav"[\s\S]*?<\/nav>/)?.[0] || '';
+  for (const nav of [mainNav, drawerNav]) {
+    assert.equal((nav.match(/href="\/live"/g) || []).length, 1);
+    assert.match(nav, /href="\/live" data-nav="live" aria-current="page">LIVE<\/a>/);
+  }
+});
+
+test('mobile drawer section labels match navigation link typography', () => {
+  assert.match(css, /\.drawer-nav a \{[^}]*font-weight:\s*500;[^}]*font-size:\s*1\.05rem;[^}]*color:\s*var\(--text-2\);/);
+  assert.match(css, /\.drawer-label \{[^}]*font-size:\s*1\.05rem;[^}]*line-height:\s*1\.6;[^}]*color:\s*var\(--text-2\);[^}]*font-weight:\s*500;/);
+  assert.match(css, /\.drawer-label \{[^}]*padding:\s*14px 24px;/);
+});
+
+test('runtime LIVE fallback excludes the account drawer and inserts beside Discover', () => {
+  assert.match(shellScript, /querySelectorAll\('\.main-nav, \.drawer-nav\[aria-label="Mobile navigation"\]'\)/);
+  assert.match(shellScript, /const discoverLink = nav\.querySelector\('a\[data-nav="discover"\]'\);\s*if \(discoverLink\) discoverLink\.after\(liveLink\);/);
+  assert.doesNotMatch(shellScript, /querySelectorAll\('\.main-nav, \.drawer-nav, \.bottom-nav'\)/);
 });
 
 test('Articles retains its active navigation state and News content remains in the footer', () => {

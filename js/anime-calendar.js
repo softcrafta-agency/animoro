@@ -12,6 +12,7 @@ import {
 import { getAllAnimeSchedules } from './anime-api.js';
 
 const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+const SOURCE_TIMEOUT_MS = 20 * 1000;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 let publishedAnimeSchedules = [];
@@ -19,42 +20,76 @@ let tenraiSchedules = [];
 let selectedFilter = 'today';
 let viewerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 let latestLoad = 0;
+let activeLoadPromise = null;
 let apiUnavailable = false;
 let adminSchedulesUnavailable = false;
+let apiError = null;
+let adminSchedulesError = null;
 let calendarHasLoaded = false;
 
-async function loadCalendar({ showLoading = false } = {}) {
+function withTimeout(promise, source) {
+  let timeoutId;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timeoutId = window.setTimeout(
+        () => reject(new Error(`${source} request timed out after ${SOURCE_TIMEOUT_MS / 1000} seconds.`)),
+        SOURCE_TIMEOUT_MS
+      );
+    }),
+  ]).finally(() => window.clearTimeout(timeoutId));
+}
+
+function loadCalendar({ showLoading = false } = {}) {
   const container = document.getElementById('animeCalendarContainer');
-  if (!container) return;
+  if (!container) return Promise.resolve();
+  if (activeLoadPromise) return activeLoadPromise;
+
   const loadId = ++latestLoad;
   if (showLoading) renderLoading(container);
 
-  const [apiResult, adminResult] = await Promise.allSettled([
-    getAllAnimeSchedules({ limit: 100 }),
-    loadPublishedAnimeSchedules(),
-  ]);
-  if (loadId !== latestLoad) return;
+  const request = Promise.allSettled([
+    withTimeout(getAllAnimeSchedules({ limit: 100 }), 'Tenrai schedule'),
+    withTimeout(getPublishedAnimeSchedules(), 'Published episode schedule'),
+  ]).then(([apiResult, adminResult]) => {
+    if (loadId !== latestLoad) return;
 
-  apiUnavailable = apiResult.status === 'rejected';
-  adminSchedulesUnavailable = adminResult.status === 'rejected';
-  if (apiResult.status === 'fulfilled') {
-    tenraiSchedules = apiResult.value.items;
-  } else {
-    tenraiSchedules = [];
-    console.warn('Could not load Tenrai broadcast schedules.', apiResult.reason);
-  }
-  if (adminResult.status === 'fulfilled') {
-    publishedAnimeSchedules = adminResult.value;
-  } else {
-    publishedAnimeSchedules = [];
-    if (adminResult.reason?.code !== 'failed-precondition') {
-      handleFirestoreError(adminResult.reason, 'list', 'anime');
+    apiError = apiResult.status === 'rejected' ? apiResult.reason : null;
+    adminSchedulesError = adminResult.status === 'rejected' ? adminResult.reason : null;
+    apiUnavailable = apiResult.status === 'rejected' ||
+      Boolean(apiResult.value?.stale);
+    adminSchedulesUnavailable = adminResult.status === 'rejected';
+    if (apiResult.status === 'fulfilled') {
+      tenraiSchedules = apiResult.value.items;
+    } else {
+      tenraiSchedules = [];
+      console.warn('Could not load Tenrai broadcast schedules.', apiResult.reason);
     }
-  }
+    if (adminResult.status === 'fulfilled') {
+      publishedAnimeSchedules = adminResult.value;
+    } else {
+      publishedAnimeSchedules = [];
+      if (adminResult.reason?.code !== 'failed-precondition') {
+        handleFirestoreError(adminResult.reason, 'list', 'anime');
+      }
+    }
 
-  calendarHasLoaded = true;
-  renderSourceNote(apiResult.status === 'fulfilled' ? Boolean(apiResult.value.stale) : false);
-  renderCalendar();
+    calendarHasLoaded = true;
+    renderSourceNote(apiResult.status === 'fulfilled' && Boolean(apiResult.value.stale));
+    renderCalendar();
+  }).catch(error => {
+    console.error('Could not load the anime release calendar.', error);
+    calendarHasLoaded = true;
+    renderSourceNote(false);
+    renderState(container, 'Release schedules could not be displayed right now. Please retry.', 'error', true);
+  });
+
+  let activeRequest;
+  activeRequest = request.finally(() => {
+    if (activeLoadPromise === activeRequest) activeLoadPromise = null;
+  });
+  activeLoadPromise = activeRequest;
+  return activeRequest;
 }
 
 function renderSourceNote(stale) {
@@ -65,10 +100,15 @@ function renderSourceNote(stale) {
     'Tenrai entries are recurring weekly broadcast listings, not episode-specific confirmations.',
     'Exact episode dates and episode numbers come only from published Animoro schedules.',
     stale ? 'Tenrai is temporarily unavailable; recently cached schedules are being shown.' : '',
-    apiUnavailable ? 'The live Tenrai schedule could not be refreshed.' : '',
-    adminSchedulesUnavailable ? 'Published Animoro episode schedules could not be loaded.' : '',
+    apiUnavailable && !stale
+      ? `The live Tenrai schedule could not be refreshed${apiError?.message ? `: ${apiError.message}` : '.'}`
+      : '',
+    adminSchedulesUnavailable
+      ? `Published Animoro episode schedules could not be loaded${adminSchedulesError?.message ? `: ${adminSchedulesError.message}` : '.'}`
+      : '',
   ].filter(Boolean);
   note.textContent = sourceNotes.join(' ');
+  note.setAttribute('role', apiUnavailable || adminSchedulesUnavailable ? 'alert' : 'status');
 }
 
 function renderCalendar() {
@@ -101,16 +141,26 @@ function renderCalendar() {
     return;
   }
 
+  if (visible.length && (apiUnavailable || adminSchedulesUnavailable)) {
+    const note = document.getElementById('calendarTimezone');
+    if (note && !note.querySelector('[data-calendar-retry]')) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn-outline';
+      retry.dataset.calendarRetry = '';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => loadCalendar({ showLoading: true }));
+      note.append(' ', retry);
+    }
+  }
+
   if (!visible.length) {
     const label = { today: 'today', tomorrow: 'tomorrow', week: 'the rest of this week' }[selectedFilter];
-    if (apiUnavailable && adminSchedulesUnavailable) {
-      renderState(container, 'Neither Tenrai broadcast schedules nor published Animoro episode schedules could be loaded.', 'error', true);
-    } else {
-      const message = apiUnavailable
-        ? `The live Tenrai schedule is unavailable, and no published Animoro episode schedule is listed for ${label}.`
-        : `No scheduled broadcast is listed for ${label}. Tenrai provides weekly broadcast days and times, not episode-by-episode dates; confirmed episode schedules appear only after an administrator publishes them.`;
-      renderState(container, message, 'empty', apiUnavailable || adminSchedulesUnavailable);
-    }
+    const message = apiUnavailable || adminSchedulesUnavailable
+      ? `Some release schedule data could not be loaded, and no schedule is listed for ${label}. Use Retry to try again.`
+      : `No scheduled broadcast is listed for ${label}. Tenrai provides weekly broadcast days and times, not episode-by-episode dates; confirmed episode schedules appear only after an administrator publishes them.`;
+    renderState(container, message, apiUnavailable || adminSchedulesUnavailable ? 'error' : 'empty',
+      apiUnavailable || adminSchedulesUnavailable);
     return;
   }
 

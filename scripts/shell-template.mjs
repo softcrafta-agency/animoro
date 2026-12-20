@@ -6,6 +6,7 @@
 export const PRIMARY_NAV = [
   { key: 'home', href: '/', label: 'Home' },
   { key: 'discover', href: '/discover', label: 'Discover' },
+  { key: 'live', href: '/live', label: 'LIVE' },
   { key: 'anime', href: '/anime-list', label: 'Anime' },
   { key: 'genres', href: '/genres', label: 'Genres' },
   { key: 'recommendations', href: '/recommendations', label: 'Recommendations' },

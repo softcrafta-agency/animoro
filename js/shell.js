@@ -212,14 +212,15 @@ export function initShell() {
   if (initialized) return;
   initialized = true;
   try { if (localStorage.getItem('animoro_pref_reduced_motion') === '1') document.documentElement.classList.add('reduce-motion'); } catch { /* storage unavailable */ }
-  document.querySelectorAll('.main-nav, .drawer-nav, .bottom-nav').forEach(nav => {
+  document.querySelectorAll('.main-nav, .drawer-nav[aria-label="Mobile navigation"]').forEach(nav => {
     if (nav.querySelector('a[href="/live"], a[href="/live.html"]')) return;
-    if (nav.classList.contains('bottom-nav')) return;
     const liveLink = document.createElement('a');
     liveLink.href = '/live';
     liveLink.dataset.nav = 'live';
     liveLink.textContent = 'LIVE';
-    nav.append(liveLink);
+    const discoverLink = nav.querySelector('a[data-nav="discover"]');
+    if (discoverLink) discoverLink.after(liveLink);
+    else nav.append(liveLink);
   });
   syncActiveLinks();
   setupDrawer();

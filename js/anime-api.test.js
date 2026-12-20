@@ -317,6 +317,43 @@ test('Tenrai schedule catalogue maps broadcast data from schedule records', asyn
   });
 });
 
+test('Tenrai schedule catalogue accepts a successful empty response without inventing entries', async () => {
+  storage.clear();
+  globalThis.fetch = async () => response(200, {
+    data: [],
+    pagination: { has_next_page: false },
+  });
+
+  const result = await getAnimeSchedules({ filter: 'empty-schedule' });
+
+  assert.deepEqual(result.items, []);
+  assert.equal(result.stale, false);
+});
+
+test('simultaneous Tenrai schedule requests share one API request', async () => {
+  storage.clear();
+  let requestCount = 0;
+  globalThis.fetch = async () => {
+    requestCount += 1;
+    await new Promise(resolve => globalThis.setTimeout(resolve, 20));
+    return response(200, {
+      data: [animeRecord({
+        mal_id: 63410,
+        broadcast: { day: 'Thursday', time: '21:00', timezone: 'Asia/Tokyo' },
+      })],
+      pagination: { has_next_page: false },
+    });
+  };
+
+  const [first, second] = await Promise.all([
+    getAnimeSchedules({ filter: 'deduplicated-schedule' }),
+    getAnimeSchedules({ filter: 'deduplicated-schedule' }),
+  ]);
+
+  assert.equal(requestCount, 1);
+  assert.deepEqual(first.items, second.items);
+});
+
 test('Tenrai HTTP failures remain errors rather than becoming empty catalogues', async () => {
   storage.clear();
   globalThis.fetch = async () => response(503, { error: 'Upstream unavailable' });
@@ -324,6 +361,22 @@ test('Tenrai HTTP failures remain errors rather than becoming empty catalogues',
   await assert.rejects(
     getAnimeDirectory({ query: 'unavailable' }),
     error => error.status === 503 && /Upstream unavailable/.test(error.message)
+  );
+});
+
+test('slow Tenrai requests abort and report a timeout', async () => {
+  storage.clear();
+  globalThis.fetch = async (_url, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => {
+      const error = new Error('Request aborted');
+      error.name = 'AbortError';
+      reject(error);
+    }, { once: true });
+  });
+
+  await assert.rejects(
+    getAnimeSchedules({ filter: 'slow-schedule' }),
+    error => error.type === 'Timeout' && /timed out/.test(error.message)
   );
 });
 

@@ -346,7 +346,7 @@ ul, ol { margin: 0; padding: 0; }
 }
 .drawer-nav a:hover { background: var(--graphite); color: var(--text); }
 .drawer-nav a[aria-current="page"] { background: var(--color-primary-wash); color: var(--text); }
-.drawer-label { padding: 16px 24px 4px; font-size: var(--step--1); color: var(--faint); font-weight: 600; }
+.drawer-label { padding: 14px 24px; font-size: 1.05rem; line-height: 1.6; color: var(--text-2); font-weight: 500; }
 
 /* Bottom nav (mobile) */
 .bottom-nav {
