@@ -481,7 +481,7 @@ async function loadRelatedArticles(firestore, articleId) {
 
 let modelCatalogCache = { expiresAt: 0, ids: new Set() };
 
-async function ensureConfiguredGroqModel(fetchImpl) {
+export async function ensureConfiguredGroqModel(fetchImpl) {
   const apiKey = process.env.GROQ_API_KEY;
   const model = boundedText(process.env.GROQ_MODEL, 200);
   if (!apiKey || !model) {
@@ -506,7 +506,7 @@ async function ensureConfiguredGroqModel(fetchImpl) {
   return { apiKey, model };
 }
 
-async function callGroq({ fetchImpl, system, user, normalize = output => normalizeAnalysis(output, []) }) {
+export async function callGroq({ fetchImpl, system, user, normalize = output => normalizeAnalysis(output, []) }) {
   const { apiKey, model } = await ensureConfiguredGroqModel(fetchImpl);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45_000);

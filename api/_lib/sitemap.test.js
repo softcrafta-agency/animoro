@@ -50,6 +50,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /https:\/\/www\.animoro\.in\/copyright\.html/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/anime-calendar\.html/);
   assert.doesNotMatch(xml, /search\.html/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/live<\/loc>/);
   assert.match(xml, /category\.html\?category=Anime%20%26%20Manga/);
   assert.match(xml, /\/blog\/first-post/);
   assert.match(xml, /\/blog\/second-post/);
@@ -94,6 +95,18 @@ test('includes eligible discovery paths and de-duplicates sitemap URLs', () => {
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/top-rated<\/loc>/);
   assert.equal((xml.match(/\/anime\/genre\/action/g) || []).length, 1);
   assert.equal((xml.match(/<loc>/g) || []).length, 41);
+});
+
+test('sitemap includes only verified public Live event detail pages', () => {
+  const xml = buildSitemap([], [], [], [], [], [], [
+    { slug: 'anime-convention', publicationStatus: 'published', visibility: 'public', verificationStatus: 'verified', updatedAt: '2027-01-02T00:00:00Z' },
+    { slug: 'unverified-event', publicationStatus: 'published', visibility: 'public', verificationStatus: 'unverified' },
+    { slug: 'private-event', publicationStatus: 'published', visibility: 'private', verificationStatus: 'verified' },
+    { slug: '../invalid', publicationStatus: 'published', visibility: 'public', verificationStatus: 'verified' },
+  ]);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/live\/anime-convention<\/loc>/);
+  assert.match(xml, /<lastmod>2027-01-02<\/lastmod>/);
+  assert.doesNotMatch(xml, /unverified-event|private-event|invalid/);
 });
 
 test('deduplicates category and URL entries', () => {

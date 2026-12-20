@@ -31,5 +31,5 @@ export async function authorizeAdminRequest(req, getServices = getAdminServices)
     return { authorized: false, status: 403, message: 'Admin access required.' };
   }
 
-  return { authorized: true, services, uid: decodedToken.uid };
+  return { authorized: true, services, uid: decodedToken.uid, email: decodedToken.email || '' };
 }

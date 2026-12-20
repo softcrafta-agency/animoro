@@ -1,7 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {rename} from 'node:fs/promises';
-import {existsSync} from 'node:fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -11,11 +10,11 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       {
-        name: 'animoro-live-maintenance-route',
+        name: 'animoro-live-route',
         configureServer(server) {
           server.middlewares.use((request, _response, next) => {
             const pathname = (request.url || '').split('?')[0];
-            if (pathname === '/live' || pathname === '/live/') request.url = '/live.html';
+            if (pathname === '/live' || pathname.startsWith('/live/')) request.url = '/live.html';
             next();
           });
         },

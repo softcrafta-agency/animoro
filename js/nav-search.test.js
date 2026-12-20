@@ -39,13 +39,15 @@ test('primary navigation lists all required links once each, in order', () => {
   }
 });
 
-test('the standalone Live page has one active LIVE link in desktop and mobile navigation', () => {
+test('the standalone Live page gets its active LIVE links from the shared shell', () => {
   const mainNav = livePage.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   const drawerNav = livePage.match(/<nav class="drawer-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   for (const nav of [mainNav, drawerNav]) {
-    assert.equal((nav.match(/href="\/live"/g) || []).length, 1);
-    assert.match(nav, /href="\/live" data-nav="live" aria-current="page">LIVE<\/a>/);
+    assert.doesNotMatch(nav, /href="\/live"/);
   }
+  assert.match(shellScript, /pathname\.startsWith\('\/live'\)\) return 'live'/);
+  assert.match(shellScript, /if \(nav\.querySelector\('a\[href="\/live"\], a\[href="\/live\.html"\]'\)\) return;/);
+  assert.match(shellScript, /liveLink\.href = '\/live';[\s\S]*?liveLink\.dataset\.nav = 'live';[\s\S]*?discoverLink\.after\(liveLink\)/);
 });
 
 test('mobile drawer section labels match navigation link typography', () => {

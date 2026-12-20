@@ -2,6 +2,13 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { authorizeAdminRequest } from './_lib/admin-auth.js';
 import { isMissingFirestoreIndexError } from './_lib/firestore-errors.js';
 import { createSeoCopilotHandler } from './_lib/seo-copilot.js';
+import { createNewsAutomationHandler } from './_lib/news-automation-handler.js';
+import { runNewsAutomation } from './_lib/news-automation.js';
+import { createLiveDiscoveryHandler, createScheduledAutomationHandler } from './_lib/live-discovery-handler.js';
+import { runLiveDiscovery } from './_lib/live-discovery.js';
+import { createLivePublicApiHandler } from './_lib/live-public-api.js';
+import { createAdminStatusHandler } from './_lib/admin-status.js';
+import { createLivePublicationHandler } from './_lib/live-publication-handler.js';
 import {
   getDateInTimeZone,
   getIndiaDayBounds,
@@ -485,10 +492,41 @@ export function createAnalyticsHandler({ authorize = authorizeAdminRequest, cloc
 
 const analyticsHandler = createAnalyticsHandler();
 const seoCopilotHandler = createSeoCopilotHandler();
+const newsAutomationHandler = createNewsAutomationHandler();
+const liveDiscoveryHandler = createLiveDiscoveryHandler();
+const livePublicApiHandler = createLivePublicApiHandler();
+const scheduledAutomationHandler = createScheduledAutomationHandler({
+  runNews: runNewsAutomation,
+  runLive: runLiveDiscovery,
+});
+const adminStatusHandler = createAdminStatusHandler();
+const livePublicationHandler = createLivePublicationHandler();
 
 export default function handler(request, response) {
   if (request.query?.service === 'seo-copilot') {
     return seoCopilotHandler(request, response);
+  }
+  if (request.query?.service === 'news-automation') {
+    return newsAutomationHandler(request, response);
+  }
+  if (request.query?.service === 'live-discovery') {
+    return liveDiscoveryHandler(request, response);
+  }
+  if (request.query?.service === 'scheduled-automation') {
+    return scheduledAutomationHandler(request, response);
+  }
+  if (request.query?.operation === 'live-public') {
+    return livePublicApiHandler(request, response);
+  }
+  if (request.query?.operation === 'admin-status') {
+    return adminStatusHandler(request, response);
+  }
+  if (request.query?.operation === 'live-publication') {
+    return livePublicationHandler(request, response);
+  }
+  if (process.env.CRON_SECRET &&
+      request.headers?.authorization === `Bearer ${process.env.CRON_SECRET}`) {
+    return scheduledAutomationHandler(request, response);
   }
   return analyticsHandler(request, response);
 }

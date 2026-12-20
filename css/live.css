@@ -5,6 +5,9 @@
 .live-hero h1 { font-family:"Bricolage Grotesque",sans-serif;font-size:clamp(2.2rem,6vw,5rem);letter-spacing:-.045em;margin:.35em 0 .15em;max-width:900px; }
 .live-hero p { color:#aaaab3;max-width:680px;font-size:1.1rem; }
 .live-layout { padding: 34px 20px 70px; }
+.live-state:not(:empty) { margin: 0 0 24px; padding: 14px 16px; border: 1px solid #35353d; border-radius: 10px; color: #bdbdc5; background: #111116; }
+.live-state[data-state="error"] { border-color: #7d2930; color: #ffd9dc; }
+.live-state button { margin-left: 12px; border: 1px solid #e6212d; border-radius: 7px; padding: 7px 12px; color: white; background: #e6212d; font-weight: 700; cursor: pointer; }
 .live-feature { position:relative; min-height:430px; border:1px solid #292932;border-radius:18px;overflow:hidden;background:#111116;display:grid;grid-template-columns:1.25fr .75fr;margin-bottom:52px; }
 .featured-banner { width:100%;height:100%;object-fit:cover;min-height:430px; }
 .featured-copy { align-self:end;padding:34px;background:linear-gradient(90deg,rgba(7,7,10,.1),#111116 35%); }
@@ -22,6 +25,8 @@
 .event-card h3,.video-card h3 { font-size:1.05rem;margin:.65em 0; }
 .event-card h3 a { color:inherit;text-decoration:none; }
 .event-card time,.countdown { color:#aaaab3;font-size:.84rem;display:block; }
+.source-attribution { display:block; margin-top:10px; color:#aaaab3; font-size:.78rem; }
+.source-attribution a { color:#f7f7f8; text-decoration:underline; text-underline-offset:3px; }
 .status { color:#aaaab3;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:800; }
 .status-live { color:#ff3347; }
 .status-scheduled { color:#ffb020; }

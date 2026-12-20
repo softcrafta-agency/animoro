@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createAdminLiveRepository,
+  createLiveRepository,
+  jstWallTimeToInstant,
+  formatJstWallTimeForIst,
+  validateEvent,
+  validateOfficialSource,
+  validateProgramme,
+} from './index.js';
+
+test('event and programme schemas reject incomplete records', () => {
+  assert.equal(validateEvent({ title: '', slug: '' }).valid, false);
+  assert.equal(validateEvent({ title: 'Event', slug: 'event', status: 'scheduled' }).valid, true);
+  assert.equal(validateProgramme({ title: 'Programme' }).valid, false);
+  assert.equal(validateProgramme({ title: 'Programme', eventSlug: 'event', stageSlug: 'stage' }).valid, true);
+});
+
+test('official source schema requires an HTTP(S) URL', () => {
+  assert.equal(validateOfficialSource({ name: 'Official', url: 'ftp://example.com' }).valid, false);
+  assert.equal(validateOfficialSource({ name: 'Official', url: 'https://example.com', kind: 'event' }).valid, true);
+});
+
+test('JST wall time converts to UTC instant and formats for IST', () => {
+  const instant = jstWallTimeToInstant('2026-12-19T09:00');
+  assert.equal(instant?.toISOString(), '2026-12-19T00:00:00.000Z');
+  assert.match(formatJstWallTimeForIst('2026-12-19T09:00'), /05:30/);
+});
+
+test('public repository merges canonical and legacy collection fallbacks', async () => {
+  const calls = [];
+  const repository = createLiveRepository({
+    async listCollection(name) {
+      calls.push(name);
+      if (name === 'live_events') return [{ id: '1', title: 'Canonical' }];
+      if (name === 'liveEvents') return [{ id: '1', title: 'Legacy duplicate' }, { id: '2', title: 'Legacy' }];
+      return [];
+    },
+  });
+  const events = await repository.listEvents();
+  assert.deepEqual(events.map(item => item.title), ['Canonical', 'Legacy']);
+  assert.deepEqual(calls, ['live_events', 'liveEvents']);
+});
+
+test('admin repository denies operations for non-admins', async () => {
+  const repository = createAdminLiveRepository({
+    listCollection: async () => [],
+    create: async () => {},
+    update: async () => {},
+    remove: async () => {},
+  }, { isAdmin: () => false });
+  await assert.rejects(repository.list('live_events'), /authorization required/);
+  await assert.rejects(repository.create('live_events', { title: 'Event', slug: 'event' }), /authorization required/);
+});
+
+test('admin repository validates records for admins', async () => {
+  let created;
+  const repository = createAdminLiveRepository({
+    listCollection: async () => [],
+    create: async (collectionName, record) => { created = { collectionName, record }; },
+    update: async () => {},
+    remove: async () => {},
+  }, { isAdmin: () => true });
+  await assert.rejects(repository.create('live_events', { title: '', slug: '' }), /Invalid live_events/);
+  await repository.create('live_events', { title: 'Event', slug: 'event' });
+  assert.equal(created.collectionName, 'live_events');
+});

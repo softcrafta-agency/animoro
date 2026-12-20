@@ -9,11 +9,9 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email == 'softcrafta@gmail.com' ||
-          request.auth.token.email == 'Softcrafta@gmail.com' ||
-          request.auth.token.email.lower() == 'softcrafta@gmail.com'
-        ))
+        (request.auth.token.get('email_verified', false) == true &&
+         request.auth.token.email is string &&
+         request.auth.token.email.lower() == 'softcrafta@gmail.com')
       );
     }
 
@@ -26,6 +24,12 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPublicLiveProjection() {
+      return resource.data.publicationStatus == 'published' &&
+        resource.data.visibility == 'public' &&
+        resource.data.get('verificationStatus', 'admin_verified') in ['verified', 'admin_verified'];
     }
 
     function isPostAuthor(data) {
@@ -330,6 +334,116 @@ service cloud.firestore {
     }
 
     match /seo_copilot_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    match /liveEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /liveVideos/{videoId} {
+      allow read, write: if isSuperOrDocAdmin();
+    }
+
+    match /live_videos/{videoId} {
+      allow read, write: if isSuperOrDocAdmin();
+    }
+
+    match /liveAnnouncements/{announcementId} {
+      allow read, write: if false;
+    }
+
+    match /live_events/{eventId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_days/{dayId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_stages/{stageId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_programmes/{programmeId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_announcements/{announcementId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_event_streams/{streamId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    // Public Live projections are sanitized server/admin-maintained copies.
+    // Private/internal fields must not be written to these collections.
+    match /live_public_events/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_public_event_days/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_public_event_stages/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_public_event_programmes/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_public_announcements/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_public_event_streams/{recordId} {
+      allow get, list: if isPublicLiveProjection();
+      allow create, update, delete: if false;
+    }
+
+    match /live_publication_audit/{auditId} {
+      allow read, write: if false;
+    }
+
+    match /live_discovery_state/{stateId} {
+      allow read, write: if false;
+    }
+
+    match /live_source_state/{sourceId} {
+      allow read, write: if false;
+    }
+
+    match /live_discovery_runs/{runId} {
+      allow read, write: if false;
+    }
+
+    match /liveEventDays/{dayId} {
+      allow read, write: if false;
+    }
+
+    match /liveEventStages/{stageId} {
+      allow read, write: if false;
+    }
+
+    match /liveEventProgrammes/{programmeId} {
+      allow read, write: if false;
+    }
+
+    match /liveEventStreams/{streamId} {
       allow read, write: if false;
     }
 
