@@ -1,4 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { normalizeAnimeSlug } from '../js/anime-url.js';
+import { getTenraiRequestUrl, isValidTenraiPayload } from './_lib/tenrai.js';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import {
   classifyTrafficSource,
@@ -23,6 +26,11 @@ const EVENT_RETENTION_DAYS = 90;
 const SESSION_RETENTION_DAYS = 1;
 const VISITOR_RETENTION_DAYS = 180;
 const DAILY_VISITOR_RETENTION_DAYS = 90;
+const CONSENT_PROOF_TTL_MS = 30 * 60 * 1000;
+const CONSENT_PROOF_COOKIE = 'animoro_analytics_consent_proof';
+const SESSION_RATE_LIMIT = 60;
+const VISITOR_RATE_LIMIT = 600;
+const CANONICAL_REPLAY_WINDOW_MS = 30 * 1000;
 
 function sendJson(response, statusCode, payload) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -40,6 +48,88 @@ function readBody(request) {
   if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body)) return null;
   if (Buffer.byteLength(JSON.stringify(request.body), 'utf8') > MAX_BODY_BYTES) return null;
   return request.body;
+}
+
+function safeEqual(left, right) {
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function getConsentSecret(secret) {
+  return typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32
+    ? secret
+    : '';
+}
+
+function createConsentProof(visitorId, sessionId, secret, now) {
+  const payload = Buffer.from(JSON.stringify({
+    v: visitorId,
+    s: sessionId,
+    e: now.getTime() + CONSENT_PROOF_TTL_MS,
+  })).toString('base64url');
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function readConsentProof(request) {
+  const cookieHeader = request.headers?.cookie;
+  if (typeof cookieHeader !== 'string') return '';
+  const match = cookieHeader.split(';').map(value => value.trim()).find(value =>
+    value.startsWith(`${CONSENT_PROOF_COOKIE}=`)
+  );
+  return match ? match.slice(CONSENT_PROOF_COOKIE.length + 1) : '';
+}
+
+function verifyConsentProof(request, visitorId, sessionId, secret, now) {
+  const secretValue = getConsentSecret(secret);
+  if (!secretValue) return false;
+  const proof = readConsentProof(request);
+  const parts = typeof proof === 'string' ? proof.split('.') : [];
+  if (parts.length !== 2) return false;
+  const expected = createHmac('sha256', secretValue).update(parts[0]).digest('base64url');
+  if (!safeEqual(parts[1], expected)) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    return payload.v === visitorId &&
+      payload.s === sessionId &&
+      Number.isInteger(payload.e) &&
+      payload.e >= now.getTime();
+  } catch {
+    return false;
+  }
+}
+
+function consentCookie(proof, now) {
+  return `${CONSENT_PROOF_COOKIE}=${proof}; Path=/; Max-Age=${Math.floor(CONSENT_PROOF_TTL_MS / 1000)}; SameSite=Lax; Secure; HttpOnly`;
+}
+
+function revokeConsentCookie() {
+  return `${CONSENT_PROOF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure; HttpOnly`;
+}
+
+function hasSameOriginBrowserHeaders(request) {
+  const origin = typeof request.headers?.origin === 'string' ? request.headers.origin : '';
+  const referer = typeof request.headers?.referer === 'string' ? request.headers.referer : '';
+  const secFetchSite = typeof request.headers?.['sec-fetch-site'] === 'string'
+    ? request.headers['sec-fetch-site']
+    : '';
+  if (secFetchSite) return secFetchSite === 'same-origin';
+  if (origin) {
+    try {
+      return new URL(origin).hostname === 'www.animoro.in' || new URL(origin).hostname === 'animoro.in';
+    } catch {
+      return false;
+    }
+  }
+  if (referer) {
+    try {
+      return new URL(referer).hostname === 'www.animoro.in' || new URL(referer).hostname === 'animoro.in';
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function hasOnlyFields(body, fields) {
@@ -92,6 +182,11 @@ function isValidEngagementPayload(body) {
     body.engagementSeconds <= 3600;
 }
 
+function isValidConsentPayload(body) {
+  return hasOnlyFields(body, new Set(['eventType', 'visitorId', 'sessionId'])) &&
+    ['consent_grant', 'consent_revoke'].includes(body.eventType);
+}
+
 function isValidInteractionPayload(body) {
   const fields = new Set(['eventType', 'eventId', 'visitorId', 'sessionId', 'pagePath', 'pageTitle', 'eventLabel']);
   return hasOnlyFields(body, fields) &&
@@ -122,6 +217,68 @@ async function consumeRequestQuota(firestore, request, now, secret, maxRequests)
   });
 }
 
+function hashedLimitId(kind, value, secret) {
+  return createHmac('sha256', secret).update(`${kind}:${value}`).digest('hex');
+}
+
+async function consumeAbuseQuotas(firestore, visitorId, sessionId, now, secret) {
+  const sessionRef = firestore.collection('analytics_session_limits')
+    .doc(hashedLimitId('session', sessionId, secret));
+  const visitorRef = firestore.collection('analytics_visitor_limits')
+    .doc(hashedLimitId('visitor', visitorId, secret));
+  return firestore.runTransaction(async transaction => {
+    const [sessionSnapshot, visitorSnapshot] = await Promise.all([
+      transaction.get(sessionRef),
+      transaction.get(visitorRef),
+    ]);
+    const sessionCount = sessionSnapshot.exists ? Number(sessionSnapshot.data()?.count || 0) : 0;
+    const visitorCount = visitorSnapshot.exists ? Number(visitorSnapshot.data()?.count || 0) : 0;
+    if (sessionCount >= SESSION_RATE_LIMIT || visitorCount >= VISITOR_RATE_LIMIT) {
+      return { status: 'limited' };
+    }
+    const expires = Timestamp.fromDate(new Date(now.getTime() + RATE_LIMIT_RETENTION_MS));
+    transaction.set(sessionRef, { count: sessionCount + 1, expireAt: expires }, { merge: true });
+    transaction.set(visitorRef, { count: visitorCount + 1, expireAt: expires }, { merge: true });
+    return { status: 'accepted' };
+  });
+}
+
+async function consumeCanonicalReplayReceipt(firestore, visitorId, pagePath, now, secret) {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32) return { status: 'unavailable' };
+  const receiptId = createHmac('sha256', secret)
+    .update(`${visitorId}:${pagePath}`)
+    .digest('hex');
+  const receiptRef = firestore.collection('analytics_view_receipts').doc(receiptId);
+  return firestore.runTransaction(async transaction => {
+    const snapshot = await transaction.get(receiptRef);
+    const lastSeen = snapshot.exists ? Number(snapshot.data()?.lastSeenAtMillis || 0) : 0;
+    if (lastSeen && now.getTime() - lastSeen < CANONICAL_REPLAY_WINDOW_MS) {
+      return { status: 'replay' };
+    }
+    transaction.set(receiptRef, {
+      lastSeenAtMillis: now.getTime(),
+      expireAt: Timestamp.fromDate(new Date(now.getTime() + 24 * 60 * 60 * 1000)),
+    }, { merge: true });
+    return { status: 'accepted' };
+  });
+}
+
+async function quarantineSuspiciousTraffic(firestore, request, reason, now, secret) {
+  const ip = getTrustedClientIp(request);
+  const hash = createHmac('sha256', secret)
+    .update(`${reason}:${ip || 'unknown'}`)
+    .digest('hex');
+  const ref = firestore.collection('analytics_quarantine').doc(hash);
+  await firestore.runTransaction(async transaction => {
+    transaction.set(ref, {
+      reason,
+      count: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+      expireAt: Timestamp.fromDate(new Date(now.getTime() + 30 * 86400000)),
+    }, { merge: true });
+  });
+}
+
 function parsePublicPage(body) {
   const pagePath = body.pagePath;
   if (!isAllowedPublicPath(pagePath)) return null;
@@ -133,6 +290,19 @@ function parsePublicPage(body) {
     return { pagePath: `/blog/${requestedSlug}`, pageTitle: title, articleSlug: requestedSlug };
   }
   if (body.articleSlug || body.articleId) return null;
+  const animeMatch = /^\/anime\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--[1-9]\d*)?)$/i.exec(pagePath);
+  if (animeMatch) {
+    const slug = animeMatch[1].toLowerCase();
+    const malMatch = /--([1-9]\d*)$/.exec(slug);
+    return {
+      pagePath,
+      pageTitle: title,
+      articleSlug: '',
+      animeSlug: slug,
+      animeId: malMatch ? `mal:${malMatch[1]}` : `slug:${slug}`,
+      animeTitle: '',
+    };
+  }
   return { pagePath, pageTitle: title, articleSlug: '' };
 }
 
@@ -151,10 +321,18 @@ function summarizeEventFields(body, request, page, article, now) {
     eventType: 'page_view',
     visitorId: body.visitorId,
     sessionId: body.sessionId,
+    isBot: false,
+    excludedFromRankings: false,
     ...(article ? {
       articleId: article.id,
       articleSlug: article.slug,
       articleTitle: article.title,
+      canonicalUrl: `https://www.animoro.in${page.pagePath}`,
+    } : {}),
+    ...(page.animeId ? {
+      animeId: page.animeId,
+      animeSlug: page.animeSlug,
+      animeTitle: page.animeTitle,
       canonicalUrl: `https://www.animoro.in${page.pagePath}`,
     } : {}),
     pagePath: page.pagePath,
@@ -187,6 +365,71 @@ async function findPublishedArticle(firestore, slug) {
   return document ? { id: document.id, slug, title: sanitizeLabel(document.data().title, 200) } : null;
 }
 
+async function resolveAnimeIdentity(firestore, page, fetchImpl = fetch) {
+  if (!page?.animeId) return { valid: true, ...page };
+  if (page.animeId.startsWith('mal:')) {
+    const malId = page.animeId.slice(4);
+    try {
+      const manualSnapshot = await firestore.collection('anime')
+        .where('visibility', '==', 'published')
+        .where('slug', '==', page.animeSlug)
+        .limit(1)
+        .get();
+      const manual = manualSnapshot.docs.find(item =>
+        item.data()?.visibility === 'published' &&
+        item.data()?.slug === page.animeSlug &&
+        Number(item.data()?.malId) === Number(malId)
+      );
+      if (manual) return { valid: true, ...page };
+    } catch {}
+    try {
+      const response = await fetchImpl(getTenraiRequestUrl({ resource: 'detail', id: malId }), {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return { valid: false };
+      const payload = await response.json();
+      if (!isValidTenraiPayload(payload, 'detail')) return { valid: false };
+      const record = payload.data;
+      if (Number(record.mal_id) !== Number(malId)) return { valid: false };
+      const expectedBase = normalizeAnimeSlug(record.title_english || record.title || '');
+      if (!expectedBase) return { valid: false };
+      const expectedSlug = `${expectedBase}--${malId}`;
+      if (page.animeSlug !== expectedSlug) return { valid: false };
+      return { valid: true, ...page };
+    } catch {
+      return { valid: false };
+    }
+  }
+  if (!/^slug:[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(page.animeId)) {
+    return { valid: false };
+  }
+  try {
+    const snapshot = await firestore.collection('anime')
+      .where('visibility', '==', 'published')
+      .where('slug', '==', page.animeSlug)
+      .limit(1)
+      .get();
+    const document = snapshot.docs.find(item =>
+      item.data()?.visibility === 'published' &&
+      item.data()?.slug === page.animeSlug
+    );
+    if (!document) return { valid: false };
+    const malId = Number(document.data()?.malId);
+    return {
+      valid: true,
+      ...page,
+      animeId: Number.isInteger(malId) && malId > 0 ? `mal:${malId}` : `slug:${page.animeSlug}`,
+    };
+  } catch {
+    return { valid: false };
+  }
+}
+
+function rankingDocumentId(animeId) {
+  return animeId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 150);
+}
+
 async function savePageView(firestore, body, request, page, article, now) {
   const eventRef = firestore.collection('analytics_events').doc(body.eventId);
   const visitorRef = firestore.collection('analytics_visitors').doc(body.visitorId);
@@ -194,6 +437,18 @@ async function savePageView(firestore, body, request, page, article, now) {
   const dayRef = firestore.collection('analytics_daily_summaries').doc(toUtcDay(now));
   const dailyVisitorRef = dayRef.collection('visitors').doc(body.visitorId);
   const event = summarizeEventFields(body, request, page, article, now);
+  const rankingDocumentIdValue = page.animeId ? rankingDocumentId(page.animeId) : '';
+  const utcDay = toUtcDay(now);
+  const utcHour = now.toISOString().slice(0, 13);
+  const dailyRankingRef = rankingDocumentIdValue
+    ? firestore.collection('anime_ranking_daily').doc(utcDay).collection('anime').doc(rankingDocumentIdValue)
+    : null;
+  const hourlyRankingRef = rankingDocumentIdValue
+    ? firestore.collection('anime_ranking_hourly').doc(utcHour).collection('anime').doc(rankingDocumentIdValue)
+    : null;
+  const totalRankingRef = rankingDocumentIdValue
+    ? firestore.collection('anime_ranking_totals').doc(rankingDocumentIdValue)
+    : null;
   const dayCounters = {
     pageViews: FieldValue.increment(1),
     deviceCounts: { [event.deviceCategory]: FieldValue.increment(1) },
@@ -203,12 +458,17 @@ async function savePageView(firestore, body, request, page, article, now) {
     ...(article ? { topArticles: { [article.id]: FieldValue.increment(1) } } : {}),
   };
   const transactionResult = await firestore.runTransaction(async transaction => {
-    const [existingEvent, visitorSnapshot, sessionSnapshot, dailyVisitorSnapshot] = await Promise.all([
+    const reads = [
       transaction.get(eventRef),
       transaction.get(visitorRef),
       transaction.get(sessionRef),
       transaction.get(dailyVisitorRef),
-    ]);
+    ];
+    if (dailyRankingRef) reads.push(transaction.get(dailyRankingRef));
+    if (hourlyRankingRef) reads.push(transaction.get(hourlyRankingRef));
+    if (totalRankingRef) reads.push(transaction.get(totalRankingRef));
+    const snapshots = await Promise.all(reads);
+    const [existingEvent, visitorSnapshot, sessionSnapshot, dailyVisitorSnapshot] = snapshots;
     if (existingEvent.exists) return { status: 'duplicate' };
     const lastEventAt = sessionSnapshot.data()?.lastEventAtMillis || 0;
     if (now.getTime() - lastEventAt < SESSION_EVENT_INTERVAL_MS) return { status: 'throttled' };
@@ -237,6 +497,34 @@ async function savePageView(firestore, body, request, page, article, now) {
         createdAt: serverTime,
         expireAt: Timestamp.fromDate(new Date(now.getTime() + DAILY_VISITOR_RETENTION_DAYS * 86400000)),
       });
+    }
+    if (dailyRankingRef) {
+      transaction.set(dailyRankingRef, {
+        animeId: page.animeId,
+        slug: page.animeSlug,
+        bucket: utcDay,
+        views: FieldValue.increment(1),
+        updatedAt: serverTime,
+        expireAt: Timestamp.fromDate(new Date(now.getTime() + 40 * 86400000)),
+      }, { merge: true });
+    }
+    if (hourlyRankingRef) {
+      transaction.set(hourlyRankingRef, {
+        animeId: page.animeId,
+        slug: page.animeSlug,
+        bucket: utcHour,
+        views: FieldValue.increment(1),
+        updatedAt: serverTime,
+        expireAt: Timestamp.fromDate(new Date(now.getTime() + 3 * 86400000)),
+      }, { merge: true });
+    }
+    if (totalRankingRef) {
+      transaction.set(totalRankingRef, {
+        animeId: page.animeId,
+        slug: page.animeSlug,
+        views: FieldValue.increment(1),
+        updatedAt: serverTime,
+      }, { merge: true });
     }
     return { status: 'recorded' };
   });
@@ -304,6 +592,7 @@ export function createAnalyticsEventHandler({
   logger = console,
   rateLimitSecret = process.env.ANALYTICS_RATE_LIMIT_SECRET,
   maxRequestsPerWindow = RATE_LIMIT_MAX_REQUESTS,
+  fetchImpl = fetch,
 } = {}) {
   return async function analyticsEventHandler(request, response) {
     if (request.method !== 'POST') {
@@ -321,11 +610,42 @@ export function createAnalyticsEventHandler({
     if (!isValidAnalyticsId(body.visitorId) || !isValidAnalyticsId(body.sessionId)) {
       return sendJson(response, 400, { error: 'Valid anonymous visitor and session IDs are required.' });
     }
+    if (typeof rateLimitSecret !== 'string' || Buffer.byteLength(rateLimitSecret, 'utf8') < 32) {
+      logger.error('Analytics rate limiting is not configured with a sufficiently long secret.');
+      return sendJson(response, 503, { error: 'Analytics is temporarily unavailable.' });
+    }
     const userAgent = request.headers?.['user-agent'] || '';
     if (typeof userAgent !== 'string' || !userAgent || isKnownBot(userAgent)) {
+      try {
+        const { firestore } = getServices();
+        await quarantineSuspiciousTraffic(
+          firestore,
+          request,
+          typeof userAgent !== 'string' || !userAgent ? 'missing_user_agent' : 'known_bot',
+          clock(),
+          rateLimitSecret
+        );
+      } catch (error) {
+        logger.error('Bot quarantine could not be recorded.', error);
+      }
       return sendJson(response, 202, { accepted: false, reason: 'bot_or_missing_user_agent' });
     }
-
+    if (body.eventType === 'consent_grant' || body.eventType === 'consent_revoke') {
+      if (!isValidConsentPayload(body)) {
+        return sendJson(response, 400, { error: 'The consent payload is invalid.' });
+      }
+      const now = clock();
+      if (body.eventType === 'consent_revoke') {
+        response.setHeader('Set-Cookie', revokeConsentCookie());
+        return sendJson(response, 202, { accepted: true, reason: 'consent_revoked' });
+      }
+      if (process.env.NODE_ENV === 'production' && !hasSameOriginBrowserHeaders(request)) {
+        return sendJson(response, 403, { accepted: false, reason: 'same_origin_consent_required' });
+      }
+      const proof = createConsentProof(body.visitorId, body.sessionId, rateLimitSecret, now);
+      response.setHeader('Set-Cookie', consentCookie(proof, now));
+      return sendJson(response, 202, { accepted: true, reason: 'consent_granted' });
+    }
     if (body.eventType === 'page_view' && !isValidPageViewPayload(body)) {
       return sendJson(response, 400, { error: 'The page-view event payload is invalid.' });
     }
@@ -343,12 +663,10 @@ export function createAnalyticsEventHandler({
     if ((body.eventType === 'page_view' || interaction) && !page) {
       return sendJson(response, 400, { error: 'The public page path is invalid.' });
     }
-    if (typeof rateLimitSecret !== 'string' || Buffer.byteLength(rateLimitSecret, 'utf8') < 32) {
-      logger.error('Analytics rate limiting is not configured with a sufficiently long secret.');
-      return sendJson(response, 503, { error: 'Analytics is temporarily unavailable.' });
-    }
-
     const now = clock();
+    if (!verifyConsentProof(request, body.visitorId, body.sessionId, rateLimitSecret, now)) {
+      return sendJson(response, 403, { accepted: false, reason: 'valid_consent_proof_required' });
+    }
     try {
       const { firestore } = getServices();
       const quota = await consumeRequestQuota(
@@ -363,6 +681,16 @@ export function createAnalyticsEventHandler({
         return sendJson(response, 503, { error: 'Analytics is temporarily unavailable.' });
       }
       if (quota.status === 'limited') {
+        return sendJson(response, 429, { error: 'Too many analytics requests. Try again later.' });
+      }
+      const abuseQuota = await consumeAbuseQuotas(
+        firestore,
+        body.visitorId,
+        body.sessionId,
+        now,
+        rateLimitSecret
+      );
+      if (abuseQuota.status === 'limited') {
         return sendJson(response, 429, { error: 'Too many analytics requests. Try again later.' });
       }
 
@@ -380,6 +708,23 @@ export function createAnalyticsEventHandler({
       const article = await findPublishedArticle(firestore, page.articleSlug);
       if (page.articleSlug && !article) {
         return sendJson(response, 202, { accepted: false, reason: 'article_not_public' });
+      }
+      if (page.animeId) {
+        const identity = await resolveAnimeIdentity(firestore, page, fetchImpl);
+        if (!identity.valid) {
+          return sendJson(response, 202, { accepted: false, reason: 'anime_not_public_or_ambiguous' });
+        }
+        Object.assign(page, identity);
+        const replay = await consumeCanonicalReplayReceipt(
+          firestore,
+          body.visitorId,
+          page.pagePath,
+          now,
+          rateLimitSecret
+        );
+        if (replay.status === 'replay') {
+          return sendJson(response, 202, { accepted: false, reason: 'canonical_replay' });
+        }
       }
       const result = await savePageView(firestore, body, request, page, article, now);
       return sendJson(response, 202, {

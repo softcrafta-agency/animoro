@@ -89,6 +89,15 @@ test('homepage metadata and structured data declare the Animoro identity and fun
   assert.match(homeHtml, /href="\/anime-calendar\.html"/);
 });
 
+test('homepage ranking uses the active period parameter and never references an undeclared period', () => {
+  assert.match(homeJs, /function renderHeroFeature\(anime, period = 'week'\)/);
+  const renderFunction = homeJs.match(/function renderHeroFeature[\s\S]*?\/\* ---------- Trending/)?.[0] || '';
+  assert.doesNotMatch(renderFunction, /activePeriod/);
+  assert.match(homeJs, /periodLabels\[period\]/);
+  assert.match(homeJs, /periodLabels\[activePeriod\]/);
+  assert.match(homeJs, /Most watched \$\{periodLabels\[period\]\.toLowerCase\(\)\}/);
+});
+
 test('About page publisher information and FAQ schema match visible site coverage', () => {
   const faqScript = aboutHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
   const faq = JSON.parse(faqScript);

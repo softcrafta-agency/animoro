@@ -3,16 +3,22 @@ import { db, isConfigured } from './firebase-init.js';
 import { getCurrentUser } from './auth.js';
 import { escapeHtml } from './html-utils.js';
 import { publishLiveRecord, requestLivePublication, updateLiveRecord } from './live-publication-client.js';
+import { wallTimeToInstant } from './live2/time.js';
 
 export function setupLiveManager() {
   if (!document.getElementById('liveEventForm')) return;
   if (!isConfigured || !db) {
-    document.getElementById('liveAdminStatus').textContent = 'Firebase is not configured.';
+    const status = document.getElementById('liveAdminStatus');
+    if (status) status.textContent = 'Firebase is not configured.';
     return;
   }
   const status = document.getElementById('liveAdminStatus');
   const setStatus = (message) => { status.textContent = message; };
   const timestampFields = ['createdAt', 'updatedAt', 'publishedAt'];
+  const setList = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.innerHTML = value;
+  };
 
   async function loadCollection(name) {
     const snap = await getDocs(collection(db, name));
@@ -31,35 +37,36 @@ export function setupLiveManager() {
       loadCollection('live_events'), loadCollection('live_event_days'), loadCollection('live_event_stages'),
       loadCollection('live_event_programmes'), loadCollection('live_announcements'), loadCollection('live_event_streams'),
     ]);
-    document.getElementById('liveEventList').innerHTML = events.map(event =>
+    setList('liveEventList', events.map(event =>
       `<li><strong>${escapeHtml(event.title || event.id)}</strong> · ${escapeHtml(event.slug || '')}</li>`
-    ).join('') || '<li>No events created.</li>';
-    document.getElementById('liveDayList').innerHTML = days.map(day =>
+    ).join('') || '<li>No events created.</li>');
+    setList('liveDayList', days.map(day =>
       `<li>${escapeHtml(day.title || day.id)} · event: ${escapeHtml(day.eventId || day.eventSlug || '')}</li>`
-    ).join('') || '<li>No event days created.</li>';
-    document.getElementById('liveStageList').innerHTML = stages.map(stage =>
+    ).join('') || '<li>No event days created.</li>');
+    setList('liveStageList', stages.map(stage =>
       `<li>${escapeHtml(stage.name || stage.id)} · day: ${escapeHtml(stage.dayId || '')}</li>`
-    ).join('') || '<li>No stages created.</li>';
-    document.getElementById('liveProgrammeList').innerHTML = programmes.map(programme =>
+    ).join('') || '<li>No stages created.</li>');
+    setList('liveProgrammeList', programmes.map(programme =>
       `<li>${escapeHtml(programme.animeTitle || programme.title || programme.id)} · ${escapeHtml(programme.startLocal || '')} <button type="button" data-complete-programme="${escapeHtml(programme.id)}">Mark completed</button></li>`
-    ).join('') || '<li>No programmes created.</li>';
-    document.getElementById('liveAnnouncementList').innerHTML = announcements.map(announcement => {
+    ).join('') || '<li>No programmes created.</li>');
+    setList('liveAnnouncementList', announcements.map(announcement => {
       const id = escapeHtml(announcement.id);
       return `<li>${escapeHtml(announcement.headline || announcement.text || announcement.id)} · ${escapeHtml(announcement.status || 'draft')} ${announcement.pinned ? '· PINNED' : ''}
       <button type="button" data-publish-announcement="${id}">${isPublished(announcement) ? 'Unpublish' : 'Publish'}</button>
       <button type="button" data-pin-announcement="${id}">${announcement.pinned ? 'Unpin' : 'Pin'}</button>
       <button type="button" data-edit-announcement="${id}">Edit</button>
       <button type="button" data-delete-announcement="${id}">Delete</button></li>`;
-    }).join('') || '<li>No announcements created.</li>';
-    document.getElementById('liveStreamList').innerHTML = streams.map(stream =>
+    }).join('') || '<li>No announcements created.</li>');
+    setList('liveStreamList', streams.map(stream =>
       `<li>${escapeHtml(stream.title || stream.id)} · ${escapeHtml(stream.url || '')}</li>`
-    ).join('') || '<li>No streams added.</li>';
+    ).join('') || '<li>No streams added.</li>');
   }
 
   const submit = (formId, collectionName, values, shouldPublish = () => true) => {
-    document.getElementById(formId).addEventListener('submit', async event => {
+    const formElement = document.getElementById(formId);
+    if (!formElement) return;
+    formElement.addEventListener('submit', async event => {
       event.preventDefault();
-      const formElement = event.currentTarget;
       const form = new FormData(formElement);
       try {
         const saved = await addDoc(collection(db, collectionName), {
@@ -76,12 +83,22 @@ export function setupLiveManager() {
     });
   };
 
-  submit('liveEventForm', 'live_events', form => ({
-    title: form.get('title'), slug: form.get('slug'), description: form.get('description'),
-    bannerUrl: form.get('bannerUrl'), location: form.get('location'), timezone: form.get('timezone') || 'Asia/Kolkata',
-    officialWebsite: form.get('officialWebsite'), startAt: form.get('startAt') ? new Date(form.get('startAt')) : null,
-    endAt: form.get('endAt') ? new Date(form.get('endAt')) : null, status: form.get('status'), featured: form.get('featured') === 'on',
-  }));
+  submit('liveEventForm', 'live_events', form => {
+    const timezone = form.get('timezone') || 'Asia/Kolkata';
+    const parseEventTime = value => {
+      if (!value) return null;
+      const date = wallTimeToInstant(String(value), String(timezone));
+      if (!date) throw new Error('Enter a valid date and time for the selected timezone.');
+      return date;
+    };
+    return {
+      title: form.get('title'), slug: form.get('slug'), description: form.get('description'),
+      bannerUrl: form.get('bannerUrl'), location: form.get('location'), timezone,
+      category: form.get('category'), officialWebsite: form.get('officialWebsite'),
+      startAt: parseEventTime(form.get('startAt')),
+      endAt: parseEventTime(form.get('endAt')), status: form.get('status'), featured: form.get('featured') === 'on',
+    };
+  });
   submit('liveDayForm', 'live_event_days', form => ({
     eventId: form.get('eventId'), eventSlug: form.get('eventSlug'), title: form.get('title'), date: form.get('date'),
     order: Number(form.get('order') || 0),
@@ -104,7 +121,7 @@ export function setupLiveManager() {
     eventId: form.get('eventId'), eventSlug: form.get('eventSlug'), title: form.get('title'), url: form.get('url'), type: form.get('type'), primary: form.get('primary') === 'on',
   }));
 
-  document.getElementById('liveAdminLists').addEventListener('click', async e => {
+  document.getElementById('liveAdminLists')?.addEventListener('click', async e => {
     const deleteAnnouncement = e.target.closest('[data-delete-announcement]');
     const publish = e.target.closest('[data-publish-announcement]');
     const pin = e.target.closest('[data-pin-announcement]');
@@ -161,4 +178,87 @@ export function setupLiveManager() {
     } catch (error) { console.error(error); setStatus(error.message); }
   });
   load().catch(error => { console.error(error); setStatus(error.message); });
+  setupLiveDiscoveryDiagnostics();
+}
+
+function setupLiveDiscoveryDiagnostics() {
+  const refreshButton = document.getElementById('liveDiscoveryRefresh');
+  const statusElement = document.getElementById('liveDiscoveryStatus');
+  if (!refreshButton || !statusElement) return;
+
+  const formatIst = value => {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return 'Not recorded';
+    return `${new Intl.DateTimeFormat('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(date)} IST`;
+  };
+  const setText = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  };
+  const appendText = (parent, tag, value) => {
+    const element = document.createElement(tag);
+    element.textContent = value;
+    parent.append(element);
+    return element;
+  };
+
+  function renderStatus(data) {
+    setText('liveDiscoveryLastAttempt', formatIst(data.lastAttemptAt));
+    setText('liveDiscoveryLastSuccess', formatIst(data.lastSuccessfulAt));
+    setText('liveDiscoverySourcesChecked', String(data.sourcesChecked || 0));
+    setText('liveDiscoverySourcesPending', String(data.sourcesPending || 0));
+    setText('liveDiscoverySourcesFailed', String(data.sourcesFailed || 0));
+    setText('liveDiscoveryEventsDiscovered', String(data.eventsDiscovered || 0));
+    setText('liveDiscoveryEventsRejected', String(data.eventsRejected || 0));
+    setText('liveDiscoveryEventsSaved', String(data.eventsSaved || 0));
+    setText('liveDiscoveryEventsPublished', String(data.eventsPublished || 0));
+    setText('liveDiscoveryAnnouncementsDiscovered', String(data.announcementsDiscovered || 0));
+    setText('liveDiscoveryAnnouncementsRejected', String(data.announcementsRejected || 0));
+    setText('liveDiscoveryAnnouncementsSaved', String(data.announcementsSaved || 0));
+    setText('liveDiscoveryAnnouncementsPublished', String(data.announcementsPublished || 0));
+    const sourceList = document.getElementById('liveDiscoverySources');
+    if (!sourceList) return;
+    sourceList.replaceChildren();
+    for (const source of data.sources || []) {
+      const item = document.createElement('li');
+      appendText(item, 'strong', `${source.name}: ${source.status}`);
+      appendText(item, 'p', `Checked: ${formatIst(source.checkedAt)} · Discovered: ${source.discovered || 0} · Rejected: ${source.rejected || 0}`);
+      appendText(item, 'p', `Events: ${source.eventsDiscovered || 0} discovered, ${source.eventsRejected || 0} rejected · Announcements: ${source.announcementsDiscovered || 0} discovered, ${source.announcementsRejected || 0} rejected`);
+      if (source.error) appendText(item, 'p', `Failure: ${source.error}`);
+      for (const rejection of source.rejectionReasons || []) {
+        appendText(item, 'p', `${rejection.recordType} rejected: ${(rejection.reasons || []).join(' ')}`);
+      }
+      sourceList.append(item);
+    }
+    statusElement.textContent = data.lastAttemptAt
+      ? `Latest discovery status: ${data.status}.${data.error ? ` ${data.error}` : ''}`
+      : 'No discovery run has been recorded yet.';
+  }
+
+  async function refresh() {
+    refreshButton.disabled = true;
+    statusElement.textContent = 'Loading discovery status…';
+    try {
+      const user = getCurrentUser();
+      if (!user) throw new Error('Sign in again to view discovery status.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/analytics?operation=live-discovery-status', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load discovery status.');
+      renderStatus(result);
+    } catch (error) {
+      statusElement.textContent = error.message || 'Could not load discovery status.';
+    } finally {
+      refreshButton.disabled = false;
+    }
+  }
+
+  refreshButton.addEventListener('click', refresh);
+  void refresh();
 }

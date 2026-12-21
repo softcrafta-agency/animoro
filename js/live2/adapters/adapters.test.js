@@ -125,7 +125,7 @@ test('permission and network reads fail safely', async () => {
   assert.equal(permission.code, 'permission-denied');
   const firestore = mockFirestore({}, { getDocsError: { code: 'permission-denied' } });
   const { publicAdapter } = createFirebaseLiveAdapters({ db: {}, firestore, authorization: async () => false });
-  assert.deepEqual(await publicAdapter.listCollection('live_events'), []);
+  await assert.rejects(publicAdapter.listCollection('live_events'), error => error.code === 'permission-denied');
 });
 
 test('news and unsupported collection access is rejected', async () => {

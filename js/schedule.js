@@ -16,7 +16,8 @@ let selectedDateIndex = 0;
 
 /** Convert this week's broadcast slot from its source timezone into a Date. */
 export function localSlot(broadcast, reference = new Date()) {
-  const instant = getCurrentBroadcastInstant(broadcast, reference, 'Asia/Kolkata');
+  const viewerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  const instant = getCurrentBroadcastInstant(broadcast, reference, viewerTimezone);
   return instant === null ? null : new Date(instant);
 }
 
@@ -189,7 +190,16 @@ async function loadWeek() {
   $('tzNote').textContent = `Times in ${timezone.replace(/_/g, ' ')}, converted from each anime's listed broadcast timezone.`;
   try {
     const { items, stale } = await getAllAnimeSchedules({ limit: 25, maxPages: 8 });
-    schedule = safeList(items).map(anime => ({ anime, at: localSlot(anime.broadcast) })).filter(entry => entry.at);
+    const seen = new Set();
+    schedule = safeList(items)
+      .filter(anime => {
+        const key = anime.malId ? `mal:${anime.malId}` : `title:${String(anime.title || '').trim().toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map(anime => ({ anime, at: localSlot(anime.broadcast) }))
+      .filter(entry => entry.at);
     if (stale) $('tzNote').textContent += ' Showing cached data while the live schedule reconnects.';
     setActivePeriod(activePeriod);
   } catch (error) {

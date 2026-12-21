@@ -22,10 +22,7 @@ export function createLiveRepository(adapter) {
   async function listCanonical(collectionName) {
     const names = LEGACY_NAMES[collectionName] || [collectionName];
     const batches = await Promise.all(names.map(async name => {
-      try { return await adapter.listCollection(name); } catch (error) {
-        if (error?.code === 'permission-denied') return [];
-        throw error;
-      }
+      return adapter.listCollection(name);
     }));
     return mergeRecords(batches.flat());
   }

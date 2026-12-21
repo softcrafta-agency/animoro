@@ -16,7 +16,21 @@ async function clearCollection(name) {
   if (!snapshot.empty) await batch.commit();
 }
 
-for (const name of ['live_events', 'live_public_events', 'live_publication_audit']) {
+for (const name of [
+  'live_events',
+  'live_event_days',
+  'live_event_stages',
+  'live_event_programmes',
+  'live_announcements',
+  'live_event_streams',
+  'live_public_events',
+  'live_public_event_days',
+  'live_public_event_stages',
+  'live_public_event_programmes',
+  'live_public_announcements',
+  'live_public_event_streams',
+  'live_publication_audit',
+]) {
   await clearCollection(name);
 }
 
@@ -87,6 +101,63 @@ await executeLivePublicationOperation({
 });
 const updated = await firestore.collection('live_public_events').doc('approved').get();
 assert(updated.data().title === 'Updated Event', 'Update did not replace projection.');
+
+const managementRecords = [
+  {
+    collectionName: 'live_event_days',
+    publicCollection: 'live_public_event_days',
+    id: 'day-1',
+    record: { eventId: 'approved', eventSlug: 'approved-event', title: 'Day 1', date: '2027-01-01', order: 0 },
+    publicField: 'title',
+  },
+  {
+    collectionName: 'live_event_stages',
+    publicCollection: 'live_public_event_stages',
+    id: 'stage-1',
+    record: { eventId: 'approved', eventSlug: 'approved-event', dayId: 'day-1', name: 'Main Stage', order: 0 },
+    publicField: 'name',
+  },
+  {
+    collectionName: 'live_event_programmes',
+    publicCollection: 'live_public_event_programmes',
+    id: 'programme-1',
+    record: { eventId: 'approved', eventSlug: 'approved-event', dayId: 'day-1', stageId: 'stage-1', title: 'Test programme', status: 'upcoming' },
+    publicField: 'title',
+  },
+  {
+    collectionName: 'live_announcements',
+    publicCollection: 'live_public_announcements',
+    id: 'announcement-1',
+    record: { eventId: 'approved', eventSlug: 'approved-event', headline: 'Test announcement', content: 'Test-only emulator content' },
+    publicField: 'headline',
+  },
+  {
+    collectionName: 'live_event_streams',
+    publicCollection: 'live_public_event_streams',
+    id: 'stream-1',
+    record: { eventId: 'approved', eventSlug: 'approved-event', title: 'Official replay', url: 'https://example.test/replay', type: 'youtube', primary: true },
+    publicField: 'title',
+  },
+];
+
+for (const item of managementRecords) {
+  await firestore.collection(item.collectionName).doc(item.id).set({
+    ...item.record,
+    privateMetadata: { testOnly: true },
+    approvalStatus: 'approved',
+  });
+  await executeLivePublicationOperation({
+    firestore,
+    principal: { admin: true, uid: 'admin-1' },
+    collectionName: item.collectionName,
+    id: item.id,
+    operation: 'publish',
+  });
+  const projection = await firestore.collection(item.publicCollection).doc(item.id).get();
+  assert(projection.exists, `${item.collectionName} did not create its public projection.`);
+  assert(projection.data()[item.publicField] === item.record[item.publicField], `${item.collectionName} projection omitted its public content.`);
+  assert(!('privateMetadata' in projection.data()), `${item.collectionName} leaked private metadata.`);
+}
 
 await executeLivePublicationOperation({
   firestore,

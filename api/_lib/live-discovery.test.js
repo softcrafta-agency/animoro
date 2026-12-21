@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  classifyLiveItem,
   deduplicateLiveRecords,
   deriveLiveEventStatus,
   extractOfficialWebsiteRecords,
@@ -154,6 +155,75 @@ test('date normalization requires an explicit timezone and handles Japan-to-UTC 
   assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-02T00:00:00Z') }, new Date('2027-01-01T00:00:00Z')), 'upcoming');
 });
 
+test('classification distinguishes future, live, historical, unknown, trailer and opportunity items', () => {
+  const now = new Date('2027-01-02T12:00:00Z');
+  assert.equal(classifyLiveItem({
+    recordType: 'event',
+    title: 'Official Anime Convention',
+    startAt: '2027-01-03T09:00:00+09:00',
+  }, now).classification, 'upcoming_event');
+  assert.equal(classifyLiveItem({
+    recordType: 'event',
+    title: 'Official Live Stage',
+    startAt: '2027-01-02T10:00:00+09:00',
+    endAt: '2027-01-02T22:00:00+09:00',
+  }, now).classification, 'happening_now');
+  assert.equal(classifyLiveItem({
+    recordType: 'event',
+    title: 'Official One-Day Live',
+    startAt: '2027-01-02T10:00:00+09:00',
+  }, now).classification, 'happening_now');
+  assert.equal(classifyLiveItem({
+    recordType: 'event',
+    title: 'Event Report',
+    startAt: '2026-12-20T09:00:00+09:00',
+  }, now).classification, 'event_report');
+  assert.equal(classifyLiveItem({
+    recordType: 'announcement',
+    title: 'Official anime title announcement',
+  }, now).classification, 'event_announcement');
+  assert.equal(classifyLiveItem({
+    recordType: 'announcement',
+    title: 'New trailer premieres online',
+    trailerPremiereAt: '2027-02-01T09:00:00+09:00',
+  }, now).classification, 'trailer_premiere');
+  assert.equal(classifyLiveItem({
+    recordType: 'announcement',
+    title: 'Applications now open for the official fan lottery',
+  }, now).classification, 'opportunity');
+});
+
+test('historical events become reports and publication dates are never copied to event dates', () => {
+  const source = testSource();
+  const now = new Date('2027-01-02T12:00:00Z');
+  const historical = normalizeDiscoveredRecord({
+    recordType: 'event',
+    title: '2026 Anime Event Report',
+    url: 'https://events.example.org/events/2026-report',
+    startAt: '2026-12-20T09:00:00+09:00',
+    endAt: '2026-12-20T17:00:00+09:00',
+    sourcePublishedAt: '2027-01-01T09:00:00+09:00',
+    category: 'convention',
+  }, source, now);
+  assert.equal(historical.valid, true);
+  assert.equal(historical.type, 'announcement');
+  assert.equal(historical.record.classification, 'event_report');
+  assert.equal(historical.record.eventStartAt.toISOString(), '2026-12-20T00:00:00.000Z');
+  assert.notEqual(historical.record.eventStartAt.toISOString(), historical.record.sourcePublishedAt.toISOString());
+
+  const future = normalizeDiscoveredRecord({
+    recordType: 'event',
+    title: 'Future Official Event',
+    url: 'https://events.example.org/events/future',
+    startAt: '2027-03-27T09:00:00+09:00',
+    sourcePublishedAt: '2026-12-01T09:00:00+09:00',
+    category: 'convention',
+  }, source, now);
+  assert.equal(future.valid, true);
+  assert.equal(future.type, 'event');
+  assert.equal(future.record.classification, 'upcoming_event');
+  assert.equal(future.record.eventStartAt.toISOString(), '2027-03-27T00:00:00.000Z');
+});
 test('event status transitions cover upcoming, ongoing, completed, cancelled and rescheduled', () => {
   const now = new Date('2027-01-02T12:00:00Z');
   assert.equal(deriveLiveEventStatus({ startAt: new Date('2027-01-03T00:00:00Z') }, now), 'upcoming');
@@ -208,7 +278,7 @@ test('automatic publishing upserts verified records without approval and retains
   }];
   const fetchImpl = async () => jsonResponse({ data: payload });
   const now = () => new Date('2027-01-01T00:00:00Z');
-  await runLiveDiscovery({
+  const firstResult = await runLiveDiscovery({
     firestore,
     fetchImpl,
     sources: [source],
@@ -216,6 +286,10 @@ test('automatic publishing upserts verified records without approval and retains
     timestampFromDate: date => new Date(date),
     logger: { warn() {} },
   });
+  assert.equal(firstResult.eventsDiscovered, 1);
+  assert.equal(firstResult.eventsRejected, 0);
+  assert.equal(firstResult.eventsSaved, 1);
+  assert.equal(firstResult.eventsPublished, 1);
   let events = firestore.records('live_events');
   assert.equal(events.length, 1);
   assert.equal(events[0].status, 'upcoming');
@@ -240,6 +314,58 @@ test('automatic publishing upserts verified records without approval and retains
   assert.equal(events.length, 1);
   assert.equal(events[0].status, 'cancelled');
   assert.equal(firestore.records('live_public_events')[0].status, 'cancelled');
+});
+
+test('automatic discovery does not overwrite a manually managed Live event', async () => {
+  const sourceUrl = 'https://events.example.org/events/convention';
+  const firestore = fakeFirestore({
+    live_events: {
+      manual: {
+        title: 'Manual Convention Title',
+        slug: 'manual-convention',
+        sourceUrl,
+        startAt: new Date('2027-04-01T09:00:00Z'),
+        discoveryMethod: 'admin',
+        verificationStatus: 'admin_verified',
+        publicationStatus: 'published',
+        visibility: 'public',
+        status: 'rescheduled',
+      },
+    },
+    live_public_events: {
+      manual: {
+        title: 'Manual Convention Title',
+        slug: 'manual-convention',
+        sourceUrl,
+        startAt: new Date('2027-04-01T09:00:00Z'),
+        discoveryMethod: 'admin',
+        verificationStatus: 'admin_verified',
+        publicationStatus: 'published',
+        visibility: 'public',
+        status: 'rescheduled',
+      },
+    },
+  });
+  const result = await runLiveDiscovery({
+    firestore,
+    fetchImpl: async () => jsonResponse({ data: [{
+      title: 'Official Convention Title',
+      url: sourceUrl,
+      startDate: '2027-03-27T09:00:00+09:00',
+      endDate: '2027-03-27T17:00:00+09:00',
+      category: 'convention',
+    }] }),
+    sources: [testSource()],
+    now: () => new Date('2027-01-01T00:00:00Z'),
+    timestampFromDate: date => new Date(date),
+    logger: { warn() {} },
+  });
+
+  assert.equal(result.eventsSaved, 0);
+  assert.equal(result.eventsPublished, 0);
+  assert.equal(firestore.records('live_events')[0].title, 'Manual Convention Title');
+  assert.equal(firestore.records('live_public_events')[0].title, 'Manual Convention Title');
+  assert.equal(firestore.records('live_events')[0].status, 'rescheduled');
 });
 
 test('duplicate event records from a different official URL upsert the same Firestore event', async () => {
@@ -350,6 +476,59 @@ test('RSSHub items and a verified publisher JSON API only publish official-host 
   assert.equal(firestore.records('live_public_announcements').length, 2);
 });
 
+test('official CMS publication dates do not become fabricated Live event dates', async () => {
+  const firestore = fakeFirestore();
+  const result = await runLiveDiscovery({
+    firestore,
+    sources: [testSource({ defaultCategory: 'convention' })],
+    fetchImpl: async () => jsonResponse([{
+      title: { rendered: 'Jump Festa stage announcement' },
+      link: 'https://events.example.org/stage/maker/one-piece',
+      date_gmt: '2026-12-14T00:30:58',
+    }]),
+    now: () => new Date('2026-12-15T00:00:00Z'),
+    timestampFromDate: date => new Date(date),
+    logger: { warn() {} },
+  });
+
+  assert.equal(result.eventsDiscovered, 0);
+  assert.equal(result.eventsSaved, 0);
+  assert.equal(result.eventsPublished, 0);
+  assert.equal(result.announcementsDiscovered, 1);
+  assert.equal(result.announcementsSaved, 1);
+  assert.equal(result.announcementsPublished, 1);
+  assert.equal(firestore.records('live_public_events').length, 0);
+  assert.equal(firestore.records('live_public_announcements').length, 1);
+  assert.equal(firestore.records('live_discovery_state').find(item => item.id === 'latest').status, 'completed');
+});
+
+test('publication storage failures do not count successfully checked sources as failed', async () => {
+  const firestore = fakeFirestore();
+  firestore.batch = () => ({
+    set() {},
+    async commit() { throw new Error('simulated publication storage failure'); },
+  });
+  await assert.rejects(runLiveDiscovery({
+    firestore,
+    sources: [testSource()],
+    fetchImpl: async () => jsonResponse({ data: [{
+      title: 'Official update',
+      url: 'https://events.example.org/news/update',
+    }] }),
+    now: () => new Date('2027-01-01T00:00:00Z'),
+    timestampFromDate: date => new Date(date),
+    logger: { warn() {}, error() {} },
+  }), /simulated publication storage failure/);
+
+  const latest = firestore.records('live_discovery_state').find(item => item.id === 'latest');
+  assert.equal(latest.status, 'failed');
+  assert.equal(latest.sourcesChecked, 1);
+  assert.equal(latest.sourcesPending, 0);
+  assert.equal(latest.sourcesFailed, 0);
+  assert.equal(latest.sources[0].status, 'success');
+  assert.match(latest.error, /simulated publication storage failure/);
+});
+
 test('concurrent discovery is skipped while another run owns the Firestore lease', async () => {
   const firestore = fakeFirestore();
   let release;
@@ -379,6 +558,10 @@ test('concurrent discovery is skipped while another run owns the Firestore lease
     logger: { warn() {} },
   });
   assert.equal(secondRun.skipped, true);
+  const activeStatus = firestore.records('live_discovery_state').find(item => item.id === 'latest');
+  assert.equal(activeStatus.sourcesChecked, 0);
+  assert.equal(activeStatus.sourcesPending, 1);
+  assert.equal(activeStatus.sources[0].status, 'pending');
   release(new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }));
   const completed = await firstRun;
   assert.equal(completed.skipped, undefined);

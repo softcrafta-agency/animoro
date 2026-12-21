@@ -8,6 +8,8 @@ import {
   validateEvent,
   validateOfficialSource,
   validateProgramme,
+  createPublicLiveController,
+  deriveLiveLoadState,
 } from './index.js';
 
 test('event and programme schemas reject incomplete records', () => {
@@ -26,6 +28,24 @@ test('JST wall time converts to UTC instant and formats for IST', () => {
   const instant = jstWallTimeToInstant('2026-12-19T09:00');
   assert.equal(instant?.toISOString(), '2026-12-19T00:00:00.000Z');
   assert.match(formatJstWallTimeForIst('2026-12-19T09:00'), /05:30/);
+});
+
+test('public Live load states distinguish loading, empty, ready, and errors', () => {
+  assert.equal(deriveLiveLoadState({ loading: true, events: [] }), 'loading');
+  assert.equal(deriveLiveLoadState({ events: [] }), 'empty');
+  assert.equal(deriveLiveLoadState({ events: [{ id: 'event-1' }] }), 'ready');
+  assert.equal(deriveLiveLoadState({ events: [], error: new Error('offline') }), 'error');
+});
+
+test('public Live controller propagates repository failures instead of returning empty data', async () => {
+  const error = Object.assign(new Error('Live data is temporarily unavailable.'), { code: 'network-error' });
+  const controller = createPublicLiveController({
+    listEvents: async () => { throw error; },
+    listProgrammes: async () => [],
+    listAnnouncements: async () => [],
+    listStreams: async () => [],
+  });
+  await assert.rejects(controller.loadHome(), error => error.code === 'network-error');
 });
 
 test('public repository merges canonical and legacy collection fallbacks', async () => {

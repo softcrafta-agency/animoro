@@ -6,6 +6,15 @@ import { deriveLiveEventStatus as deriveStatus } from '../../js/live-event-statu
 export { deriveLiveEventStatus } from '../../js/live-event-status.js';
 
 export const LIVE_EVENT_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled', 'rescheduled'];
+export const LIVE_ITEM_CLASSIFICATIONS = [
+  'upcoming_event',
+  'happening_now',
+  'trailer_premiere',
+  'event_announcement',
+  'event_report',
+  'opportunity',
+  'archive',
+];
 export const LIVE_EVENT_CATEGORIES = [
   'convention',
   'festival',
@@ -127,12 +136,19 @@ export const LIVE_DISCOVERY_SOURCES = [
 
 const LIVE_EVENT_FIELDS = [
   'title', 'slug', 'description', 'timezone', 'originalTimezone', 'startAt', 'endAt',
+  'businessStartAt', 'businessEndAt',
+  'eventStartAt', 'eventEndAt', 'trailerPremiereAt',
+  'sourcePublicationDate', 'sourcePublishedAt', 'dateDiscovered', 'dateAddedToAnimoro',
+  'classification', 'classificationReason', 'dateStatus',
   'status', 'category', 'bannerUrl', 'location', 'officialWebsite', 'sourceName',
   'sourceUrl', 'discoveryMethod', 'verificationStatus', 'featured', 'createdAt',
   'updatedAt', 'statusUpdatedAt',
 ];
 const LIVE_ANNOUNCEMENT_FIELDS = [
   'headline', 'content', 'category', 'sourceUrl', 'sourceName', 'officialWebsite',
+  'eventStartAt', 'eventEndAt', 'trailerPremiereAt',
+  'sourcePublicationDate', 'classification', 'classificationReason', 'dateStatus',
+  'dateDiscovered', 'dateAddedToAnimoro',
   'discoveryMethod', 'verificationStatus', 'sourcePublishedAt', 'observedAt',
   'publishedAt', 'createdAt', 'updatedAt',
 ];
@@ -459,12 +475,77 @@ export function validateDiscoveredRecord(record, source) {
   return { valid: errors.length === 0, errors };
 }
 
+export function classifyLiveItem(record, now = new Date()) {
+  const text = normalizeTitle([
+    record?.title,
+    record?.headline,
+    record?.summary,
+    record?.content,
+  ].filter(Boolean).join(' '));
+
+  const opportunityPattern = /\b(application|applications|apply|submission|entrant|entry period|registration|registrations|casting|audition|job opening|opportunity|応募|募集|エントリー)\b/iu;
+  if (opportunityPattern.test(text)) {
+    return { classification: 'opportunity', reason: 'Source content describes an application, registration, casting, or other opportunity.', dateStatus: 'source-dates-not-event-dates' };
+  }
+
+  const trailerPattern = /\b(trailer|teaser|pv|promotional video|preview|premiere|先行上映|予告編)\b/iu;
+  if (trailerPattern.test(text) && (record?.trailerPremiereAt || record?.premiereAt || /\b(premiere|premieres|premiering|release date|launch date|公開|放送開始)\b/iu.test(text))) {
+    return { classification: 'trailer_premiere', reason: 'Source content identifies a trailer or promotional-video premiere.', dateStatus: record?.trailerPremiereAt || record?.premiereAt ? 'verified' : 'date-not-verified' };
+  }
+
+  if (record?.recordType === 'event') {
+    const startAt = record.startAt ? parseLiveDate(record.startAt, record.timezone || 'UTC') : null;
+    const endAt = record.endAt ? parseLiveDate(record.endAt, record.timezone || 'UTC') : null;
+    if (startAt) {
+      const startKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(startAt);
+      const nowKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(now);
+      if (!endAt && startKey === nowKey) {
+        return { classification: 'happening_now', reason: 'A verified event date is today and no end date is claimed.', dateStatus: 'verified-start-date-only' };
+      }
+      if (endAt ? endAt < now : startAt < now) {
+        const reportPattern = /\b(report|recap|results|review|highlights|wrapped|concluded|held|completed|レポート|開催レポート|終了)\b/iu;
+        const archive = now.getTime() - startAt.getTime() >= 365 * 86400000;
+        return {
+          classification: archive ? 'archive' : (reportPattern.test(text) ? 'event_report' : 'event_report'),
+          reason: archive
+            ? 'The official source describes an event that is more than one year completed.'
+            : 'The official source explicitly describes or contains a verified completed event.',
+          dateStatus: 'verified',
+        };
+      }
+      if (startAt <= now && (!endAt || endAt >= now)) {
+        return { classification: 'happening_now', reason: 'A verified event start and end window contains the current time.', dateStatus: 'verified' };
+      }
+      return { classification: 'upcoming_event', reason: 'A verified official event date is in the future.', dateStatus: 'verified' };
+    }
+  }
+
+  const reportPattern = /\b(report|recap|results|highlights|wrapped|concluded|held|completed|レポート|開催レポート|終了)\b/iu;
+  if (reportPattern.test(text)) {
+    return { classification: 'event_report', reason: 'Source content reports on a completed event rather than announcing an upcoming event.', dateStatus: 'unknown-unless-source-date' };
+  }
+  return { classification: 'event_announcement', reason: 'Source content is an official announcement, but no verified future event date is present.', dateStatus: 'date-not-verified' };
+}
+
 export function normalizeDiscoveredRecord(record, source, now = new Date()) {
   const validation = validateDiscoveredRecord(record, source);
   if (!validation.valid) return { valid: false, errors: validation.errors };
   const url = canonicalNewsUrl(record.url);
   const sourcePublishedAt = record.sourcePublishedAt
     ? parseLiveDate(record.sourcePublishedAt, source.timezone)
+    : null;
+  const trailerPremiereAt = record.trailerPremiereAt || record.premiereAt
+    ? parseLiveDate(record.trailerPremiereAt || record.premiereAt, record.timezone || source.timezone)
     : null;
   const normalized = {
     id: `auto_${hash(url)}`,
@@ -478,6 +559,10 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
     discoveryMethod: 'official',
     verificationStatus: 'verified',
     observedAt: now,
+    dateDiscovered: now,
+    dateAddedToAnimoro: now,
+    sourcePublicationDate: sourcePublishedAt,
+    sourcePublishedAt,
   };
   if (record.recordType === 'event') {
     const timezone = safeText(record.timezone || source.timezone, 100);
@@ -491,6 +576,32 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
       endAt,
       status: record.sourceStatus,
     }, now);
+    const classificationResult = classifyLiveItem({
+      ...record,
+      startAt: record.startAt,
+      endAt: record.endAt,
+      timezone,
+      trailerPremiereAt: trailerPremiereAt?.toISOString(),
+    }, now);
+    if (classificationResult.classification === 'event_report' ||
+        classificationResult.classification === 'archive') {
+      return {
+        valid: true,
+        type: 'announcement',
+        record: {
+          ...normalized,
+          headline: normalized.title,
+          content: normalized.description,
+          category: classificationResult.classification,
+          classification: classificationResult.classification,
+          classificationReason: classificationResult.reason,
+          dateStatus: classificationResult.dateStatus,
+          eventStartAt: startAt,
+          eventEndAt: endAt,
+          trailerPremiereAt,
+        },
+      };
+    }
     return {
       valid: true,
       type: 'event',
@@ -498,12 +609,18 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
         ...normalized,
         startAt,
         endAt,
+        eventStartAt: startAt,
+        eventEndAt: endAt,
+        trailerPremiereAt,
         timezone: 'Asia/Kolkata',
         originalTimezone: timezone,
         location: safeText(record.location, 500),
         bannerUrl: resolvedOfficialUrl(record.imageUrl, source.url, source) || '',
         status,
         statusUpdatedAt: now,
+        classification: classificationResult.classification,
+        classificationReason: classificationResult.reason,
+        dateStatus: classificationResult.dateStatus,
         fingerprint: hash([
           normalizeTitle(record.title),
           record.category,
@@ -521,6 +638,21 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
       headline: normalized.title,
       content: normalized.description,
       sourcePublishedAt,
+      trailerPremiereAt,
+      eventStartAt: null,
+      eventEndAt: null,
+      ...(() => {
+        const classification = classifyLiveItem({
+          ...record,
+          trailerPremiereAt: trailerPremiereAt?.toISOString(),
+        }, now);
+        return {
+          classification: classification.classification,
+          classificationReason: classification.reason,
+          dateStatus: classification.dateStatus,
+          category: classification.classification,
+        };
+      })(),
     },
   };
 }
@@ -642,6 +774,7 @@ function recordsFromApi(payload, source) {
       startAt: item.startDate || item.startAt || '',
       endAt: item.endDate || item.endAt || '',
       timezone: item.timezone || item.timeZone || source.timezone || '',
+      trailerPremiereAt: item.trailerPremiereAt || item.premiereAt || '',
       location: apiText(item.location?.name) || apiText(item.location),
       imageUrl: apiText(item.image?.url) || apiText(item.image),
       category: LIVE_EVENT_CATEGORIES.includes(item.category) ? item.category : source.defaultCategory || 'announcement',
@@ -755,6 +888,10 @@ async function publishRecord(firestore, item, { timestampFromDate, now }) {
   const canonicalRef = firestore.collection(collectionName).doc(record.id);
   const publicRef = firestore.collection(publicCollection).doc(record.id);
   const previous = await canonicalRef.get();
+  const previousData = previous.exists ? previous.data() || {} : null;
+  if (previousData && previousData.discoveryMethod !== 'official') {
+    return { published: false, keptManual: true };
+  }
   const createdAt = previous.exists
     ? previous.data()?.createdAt || toTimestamp(now, timestampFromDate)
     : toTimestamp(now, timestampFromDate);
@@ -769,6 +906,7 @@ async function publishRecord(firestore, item, { timestampFromDate, now }) {
   batch.set(canonicalRef, canonical, { merge: false });
   batch.set(publicRef, publicProjection(type, canonical, timestampFromDate, now), { merge: false });
   await batch.commit();
+  return { published: true, keptManual: false };
 }
 
 async function updatePublishedStatuses(firestore, now, timestampFromDate) {
@@ -820,6 +958,29 @@ async function releaseLock(firestore, runId, now, timestampFromDate) {
   });
 }
 
+function discoveryStatusSource(source, timestampFromDate) {
+  const {
+    sourceId, sourceName, status, discovered, valid, rejected, checkedAt,
+    eventsDiscovered, announcementsDiscovered, eventsRejected, announcementsRejected,
+    rejectionReasons, error,
+  } = source;
+  return {
+    sourceId,
+    sourceName,
+    status,
+    checkedAt: checkedAt ? toTimestamp(new Date(checkedAt), timestampFromDate) : null,
+    discovered,
+    valid,
+    rejected,
+    eventsDiscovered,
+    announcementsDiscovered,
+    eventsRejected,
+    announcementsRejected,
+    rejectionReasons,
+    error,
+  };
+}
+
 export async function runLiveDiscovery({
   firestore,
   fetchImpl = fetch,
@@ -839,14 +1000,47 @@ export async function runLiveDiscovery({
     return { runId, skipped: true, reason: 'A Live discovery run is already active.', discovered: 0, published: 0, errors: [] };
   }
   const runRef = firestore.collection('live_discovery_runs').doc(runId);
+  const latestStatusRef = firestore.collection('live_discovery_state').doc('latest');
+  const enabledSources = sources.filter(source => source.enabled !== false);
+  const counts = {
+    eventsDiscovered: 0,
+    announcementsDiscovered: 0,
+    eventsRejected: 0,
+    announcementsRejected: 0,
+    eventsSaved: 0,
+    announcementsSaved: 0,
+    eventsPublished: 0,
+    announcementsPublished: 0,
+  };
+  let sourceSummaries = enabledSources.map(source => ({
+    sourceId: source.id,
+    sourceName: safeText(source.name, 200),
+    status: 'pending',
+    discovered: 0,
+    valid: 0,
+    rejected: 0,
+    rejectionReasons: [],
+    error: null,
+  }));
+  let sourcesChecked = 0;
+  let sourcesPending = enabledSources.length;
+  let sourcesFailed = 0;
   try {
     await runRef.set({
       runId,
       status: 'running',
       startedAt: toTimestamp(startedAt, timestampFromDate),
-      sourceCount: sources.filter(source => source.enabled !== false).length,
+      sourceCount: enabledSources.length,
     });
-    const enabledSources = sources.filter(source => source.enabled !== false);
+    await latestStatusRef.set({
+      status: 'running',
+      lastAttemptAt: toTimestamp(startedAt, timestampFromDate),
+      sourcesChecked: 0,
+      sourcesPending: enabledSources.length,
+      sourcesFailed: 0,
+      ...counts,
+      sources: sourceSummaries,
+    }, { merge: true });
     const sourceRuns = await Promise.allSettled(enabledSources.map(async source => {
       try {
         const result = await discoverSource(source, { fetchImpl, firestore, now: startedAt, timeoutMs, retries });
@@ -864,18 +1058,31 @@ export async function runLiveDiscovery({
         }, { merge: true });
         const records = result.records.map(candidate => normalizeDiscoveredRecord(candidate, source, completedAt));
         const rejectionReasons = [];
-        const accepted = records.filter(item => {
+        const rejectionCounts = { eventsRejected: 0, announcementsRejected: 0 };
+        const accepted = records.filter((item, index) => {
           if (item.valid) return true;
+          const recordType = result.records[index]?.recordType === 'event' ? 'event' : 'announcement';
+          rejectionCounts[recordType === 'event' ? 'eventsRejected' : 'announcementsRejected'] += 1;
           logger.warn?.('Live record rejected by validation.', { sourceId: source.id, errors: item.errors });
-          if (rejectionReasons.length < 20) rejectionReasons.push(item.errors);
+          if (rejectionReasons.length < 20) rejectionReasons.push({
+            recordType,
+            errors: item.errors,
+          });
           return false;
         });
+        const eventsDiscovered = result.records.filter(record => record.recordType === 'event').length;
+        const announcementsDiscovered = result.records.length - eventsDiscovered;
         return {
           sourceId: source.id,
+          sourceName: safeText(source.name, 200),
           status: result.unchanged ? 'unchanged' : 'success',
+          checkedAt: completedAt.toISOString(),
           discovered: result.records.length,
           valid: accepted.length,
           rejected: records.length - accepted.length,
+          eventsDiscovered,
+          announcementsDiscovered,
+          ...rejectionCounts,
           rejectionReasons,
           records: accepted,
           error: null,
@@ -890,19 +1097,67 @@ export async function runLiveDiscovery({
           status: 'error',
           error: message,
         }, { merge: true });
-        return { sourceId: source.id, status: 'error', discovered: 0, valid: 0, rejected: 0, rejectionReasons: [], records: [], error: message };
+        return {
+          sourceId: source.id,
+          sourceName: safeText(source.name, 200),
+          status: 'error',
+          checkedAt: completedAt.toISOString(),
+          discovered: 0,
+          valid: 0,
+          rejected: 0,
+          eventsDiscovered: 0,
+          announcementsDiscovered: 0,
+          eventsRejected: 0,
+          announcementsRejected: 0,
+          rejectionReasons: [],
+          records: [],
+          error: message,
+        };
       }
     }));
     const fatalSourceFailures = sourceRuns
       .map((result, index) => ({ result, source: enabledSources[index] }))
       .filter(item => item.result.status === 'rejected')
       .map(({ result, source }) => new Error(`${source.id}: ${result.reason?.message || String(result.reason)}`));
+    const results = sourceRuns.map((result, index) => {
+      if (result.status === 'fulfilled') return result.value;
+      const source = enabledSources[index];
+      return {
+        sourceId: source.id,
+        sourceName: safeText(source.name, 200),
+        status: 'error',
+        checkedAt: getNow().toISOString(),
+        discovered: 0,
+        valid: 0,
+        rejected: 0,
+        eventsDiscovered: 0,
+        announcementsDiscovered: 0,
+        eventsRejected: 0,
+        announcementsRejected: 0,
+        rejectionReasons: [],
+        records: [],
+        error: safeText(result.reason?.message || String(result.reason), 500),
+      };
+    });
+    sourceSummaries = results;
+    sourcesChecked = results.length;
+    sourcesPending = Math.max(0, enabledSources.length - sourcesChecked);
+    sourcesFailed = results.filter(result => result.status === 'error').length;
     if (fatalSourceFailures.length) {
       throw new AggregateError(fatalSourceFailures, 'Live source state could not be persisted.');
     }
-    const results = sourceRuns.map(result => result.value);
     const records = deduplicateLiveRecords(results.flatMap(result => result.records));
-    for (const item of records) await publishRecord(firestore, item, { timestampFromDate, now: getNow() });
+    counts.eventsDiscovered = results.reduce((total, result) => total + result.eventsDiscovered, 0);
+    counts.announcementsDiscovered = results.reduce((total, result) => total + result.announcementsDiscovered, 0);
+    counts.eventsRejected = results.reduce((total, result) => total + result.eventsRejected, 0);
+    counts.announcementsRejected = results.reduce((total, result) => total + result.announcementsRejected, 0);
+    for (const item of records) {
+      const publication = await publishRecord(firestore, item, { timestampFromDate, now: getNow() });
+      if (!publication.published) continue;
+      const type = item.type === 'event' ? 'events' : 'announcements';
+      counts[`${type}Saved`] += 1;
+      counts[`${type}Published`] += 1;
+    }
     const statusUpdates = await updatePublishedStatuses(firestore, getNow(), timestampFromDate);
     const errors = results.filter(result => result.error).map(({ sourceId, error }) => ({ sourceId, error }));
     const finishedAt = getNow();
@@ -912,17 +1167,34 @@ export async function runLiveDiscovery({
       discovered: results.reduce((total, result) => total + result.discovered, 0),
       published: records.length,
       rejected: results.reduce((total, result) => total + result.rejected, 0),
+      sourcesChecked,
+      sourcesPending,
+      sourcesFailed,
+      ...counts,
       statusUpdates,
       sources: results.map(({ records: _records, ...result }) => result),
       errors,
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
     };
+    if (!errors.length) summary.lastSuccessfulAt = finishedAt.toISOString();
     await runRef.set({
       ...summary,
       startedAt: toTimestamp(startedAt, timestampFromDate),
       finishedAt: toTimestamp(finishedAt, timestampFromDate),
     }, { merge: true });
+    const statusSummary = {
+      ...summary,
+      lastAttemptAt: toTimestamp(startedAt, timestampFromDate),
+      finishedAt: toTimestamp(finishedAt, timestampFromDate),
+      sources: summary.sources.map(source => discoveryStatusSource(source, timestampFromDate)),
+    };
+    if (summary.lastSuccessfulAt) {
+      statusSummary.lastSuccessfulAt = toTimestamp(finishedAt, timestampFromDate);
+    } else {
+      delete statusSummary.lastSuccessfulAt;
+    }
+    await latestStatusRef.set(statusSummary, { merge: true });
     return summary;
   } catch (error) {
     const finishedAt = getNow();
@@ -931,6 +1203,21 @@ export async function runLiveDiscovery({
         status: 'failed',
         error: safeText(error?.message || String(error), 500),
         finishedAt: toTimestamp(finishedAt, timestampFromDate),
+        sourcesChecked,
+        sourcesPending,
+        sourcesFailed,
+        ...counts,
+      }, { merge: true });
+      await latestStatusRef.set({
+        status: 'failed',
+        lastAttemptAt: toTimestamp(startedAt, timestampFromDate),
+        finishedAt: toTimestamp(finishedAt, timestampFromDate),
+        sourcesChecked,
+        sourcesPending,
+        sourcesFailed,
+        ...counts,
+        sources: sourceSummaries.map(source => discoveryStatusSource(source, timestampFromDate)),
+        error: safeText(error?.message || String(error), 500),
       }, { merge: true });
     } catch (logError) {
       logger.error?.('Could not persist Live discovery failure status.', logError?.message || String(logError));

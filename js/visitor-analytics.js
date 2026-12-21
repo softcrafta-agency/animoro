@@ -27,6 +27,7 @@ let engagementSent = false;
 let consentBanner;
 let pageViewPromise = null;
 let pendingArticle = null;
+let consentProofPromise = null;
 
 function getConsent() {
   try {
@@ -119,6 +120,31 @@ function sendJson(body, keepalive = false) {
   }).finally(() => window.clearTimeout(timeout));
 }
 
+function ensureConsentProof(visitorId, sessionId) {
+  if (consentProofPromise) return consentProofPromise;
+  consentProofPromise = sendJson({
+    eventType: 'consent_grant',
+    visitorId,
+    sessionId,
+  }, true).then(result => {
+    if (!result?.accepted) consentProofPromise = null;
+    return Boolean(result?.accepted);
+  }).catch(() => {
+    consentProofPromise = null;
+    return false;
+  });
+  return consentProofPromise;
+}
+
+function revokeConsentProof(visitorId, sessionId) {
+  consentProofPromise = null;
+  return sendJson({
+    eventType: 'consent_revoke',
+    visitorId,
+    sessionId,
+  }, true);
+}
+
 function sendEngagement() {
   if (!trackedPageViewId || engagementSent || getConsent() !== 'accepted') return;
   const seconds = Math.floor((Date.now() - pageStartedAt) / 1000);
@@ -176,7 +202,9 @@ function recordPageView(article = null) {
   if (article) payload.articleSlug = pagePath.slice('/blog/'.length);
   trackedPageViewId = eventId;
   pageStartedAt = Date.now();
-  pageViewPromise = sendJson(payload, true);
+  pageViewPromise = ensureConsentProof(visitorId, sessionId).then(consented =>
+    consented ? sendJson(payload, true) : null
+  );
 }
 
 function setConsent(value) {
@@ -184,7 +212,12 @@ function setConsent(value) {
     const previous = getConsent();
     localStorage.setItem(CONSENT_KEY, value);
     if (value === 'denied') {
+      const deniedVisitorId = getVisitorId();
+      const deniedSessionId = getSessionId();
       document.cookie = `${VISITOR_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+      if (deniedVisitorId && deniedSessionId) {
+        void revokeConsentProof(deniedVisitorId, deniedSessionId);
+      }
       try {
         sessionStorage.removeItem(SESSION_KEY);
       } catch (error) {
@@ -193,6 +226,7 @@ function setConsent(value) {
       trackedPageViewId = '';
       engagementSent = true;
     } else if (previous !== 'accepted') {
+      consentProofPromise = null;
       trackedPageViewId = '';
       engagementSent = false;
       pageStartedAt = Date.now();
@@ -264,7 +298,7 @@ export function trackAnimeInteraction(eventType, label = '') {
   const sessionId = getSessionId();
   const eventId = createId();
   if (!visitorId || !sessionId || !eventId) return;
-  void sendJson({
+  const payload = {
     eventType,
     eventId,
     visitorId,
@@ -272,5 +306,8 @@ export function trackAnimeInteraction(eventType, label = '') {
     pagePath: window.location.pathname,
     pageTitle: document.title.slice(0, 200),
     eventLabel: String(label).slice(0, 200),
-  }, true);
+  };
+  void ensureConsentProof(visitorId, sessionId).then(consented => {
+    if (consented) return sendJson(payload, true);
+  });
 }

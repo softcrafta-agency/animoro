@@ -108,7 +108,13 @@ export function createPosterCard(anime, options = {}) {
 
   const score = formatScore(anime?.rating ?? anime?.score);
   const badges = el('div', { className: 'poster-badges' });
-  if (score) badges.append(el('span', { className: 'poster-badge score' }, `${icon('star')}<span>${escapeHtml(score)}</span>`));
+  if (score) {
+    const provider = anime?.ratingProvider || anime?.sourceLabel || '';
+    const ratingLabel = provider ? `${score} out of ${anime?.ratingScale || 10}, supplied by ${provider}` : `${score} rating`;
+    const ratingBadge = el('span', { className: 'poster-badge score', title: ratingLabel, 'aria-label': ratingLabel });
+    ratingBadge.innerHTML = `${icon('star')}<span>${escapeHtml(score)}</span>`;
+    badges.append(ratingBadge);
+  }
   else badges.append(el('span'));
   if (anime?.type) badges.append(el('span', { className: 'poster-badge', text: anime.type }));
   frame.append(badges);

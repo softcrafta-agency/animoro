@@ -7,8 +7,11 @@ import { runNewsAutomation } from './_lib/news-automation.js';
 import { createLiveDiscoveryHandler, createScheduledAutomationHandler } from './_lib/live-discovery-handler.js';
 import { runLiveDiscovery } from './_lib/live-discovery.js';
 import { createLivePublicApiHandler } from './_lib/live-public-api.js';
+import { createLiveDiscoveryStatusHandler } from './_lib/live-discovery-status.js';
 import { createAdminStatusHandler } from './_lib/admin-status.js';
 import { createLivePublicationHandler } from './_lib/live-publication-handler.js';
+import { getAdminServices } from './_lib/firebase-admin.js';
+import { getUtcRankingWindow, RANKING_PERIODS } from './_lib/anime-rankings.js';
 import {
   getDateInTimeZone,
   getIndiaDayBounds,
@@ -409,20 +412,128 @@ async function readEventPage(firestore, range, queryParams, visitorId = '') {
   };
 }
 
-export function createAnalyticsHandler({ authorize = authorizeAdminRequest, clock = () => new Date(), logger = console } = {}) {
+async function readPreaggregatedRanking(firestore, period, now, limit) {
+  const counts = new Map();
+  const metadata = new Map();
+  let latestUpdatedAt = null;
+  let buckets = [];
+  if (period === 'today') {
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    for (let hour = todayStart; hour <= now; hour = new Date(hour.getTime() + 3600000)) {
+      buckets.push(hour.toISOString().slice(0, 13));
+    }
+  } else if (period === 'week') {
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    for (let day = monday; day <= now; day = new Date(day.getTime() + 86400000)) {
+      buckets.push(day.toISOString().slice(0, 10));
+    }
+  } else if (period === 'month') {
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    for (let day = monthStart; day <= now; day = new Date(day.getTime() + 86400000)) {
+      buckets.push(day.toISOString().slice(0, 10));
+    }
+  }
+
+  if (period === 'all') {
+    const snapshot = await firestore.collection('anime_ranking_totals')
+      .orderBy('views', 'desc')
+      .limit(limit)
+      .get();
+    for (const document of snapshot.docs) {
+      const data = document.data();
+      if (!data?.animeId || !data?.slug) continue;
+      counts.set(data.animeId, Number(data.views || 0));
+      metadata.set(data.animeId, { animeId: data.animeId, slug: data.slug });
+      const updated = data.updatedAt?.toMillis?.() || data.updatedAt?.getTime?.() ||
+        (typeof data.updatedAt === 'number' ? data.updatedAt : null);
+      if (Number.isFinite(updated) && (!latestUpdatedAt || updated > latestUpdatedAt)) latestUpdatedAt = updated;
+    }
+  } else {
+    const collectionName = period === 'today' ? 'anime_ranking_hourly' : 'anime_ranking_daily';
+    for (const bucket of buckets) {
+      let query = firestore.collectionGroup('anime')
+        .where('bucket', '==', bucket)
+        .orderBy('views', 'desc')
+        .limit(PAGE_SIZE);
+      const snapshot = await query.get();
+      for (const document of snapshot.docs) {
+        const data = document.data();
+        if (!data?.animeId || !data?.slug) continue;
+        counts.set(data.animeId, (counts.get(data.animeId) || 0) + Number(data.views || 0));
+        if (!metadata.has(data.animeId)) {
+          metadata.set(data.animeId, { animeId: data.animeId, slug: data.slug });
+        }
+        const updated = data.updatedAt?.toMillis?.() || data.updatedAt?.getTime?.() ||
+          (typeof data.updatedAt === 'number' ? data.updatedAt : null);
+        if (Number.isFinite(updated) && (!latestUpdatedAt || updated > latestUpdatedAt)) latestUpdatedAt = updated;
+      }
+    }
+  }
+
+  const items = [...counts.entries()]
+    .map(([animeId, views]) => ({ ...metadata.get(animeId), views }))
+    .filter(item => Number.isFinite(item.views) && item.views > 0)
+    .sort((left, right) =>
+      right.views - left.views ||
+      left.slug.localeCompare(right.slug)
+    )
+    .slice(0, limit);
+  return {
+    items,
+    lastUpdatedAt: latestUpdatedAt ? new Date(latestUpdatedAt).toISOString() : null,
+  };
+}
+
+export function createAnalyticsHandler({
+  authorize = authorizeAdminRequest,
+  getServices = getAdminServices,
+  clock = () => new Date(),
+  logger = console,
+} = {}) {
   return async function analyticsHandler(request, response) {
     if (request.method !== 'GET') {
       response.setHeader('Allow', 'GET');
       return sendJson(response, 405, { error: 'Method Not Allowed' });
     }
+    const now = clock();
+    const params = request.query || {};
+    const mode = typeof params.mode === 'string' ? params.mode : 'summary';
+    if (mode === 'rankings') {
+      const period = typeof params.period === 'string' ? params.period : 'week';
+      if (!RANKING_PERIODS.has(period)) {
+        return sendJson(response, 400, { error: 'period must be today, week, month, or all.' });
+      }
+      const limit = Math.max(1, Math.min(50, Number.parseInt(params.limit || '10', 10) || 10));
+      const window = getUtcRankingWindow(period, now);
+      try {
+        const { firestore } = getServices();
+        const ranking = await readPreaggregatedRanking(firestore, period, now, limit);
+        response.statusCode = 200;
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30');
+        response.setHeader('X-Content-Type-Options', 'nosniff');
+        return response.end(JSON.stringify({
+          period,
+          timeZone: 'UTC',
+          start: window.start.toISOString(),
+          end: window.end.toISOString(),
+          lastUpdatedAt: ranking.lastUpdatedAt,
+          items: ranking.items,
+          source: period === 'all'
+            ? 'Animoro consented detail-page analytics; all-time totals cover the post-ranking-aggregation period'
+            : 'Animoro consented detail-page analytics',
+        }));
+      } catch (error) {
+        logger.error('Anime ranking query failed.', error);
+        return sendJson(response, 503, { error: 'Rankings are temporarily unavailable.' });
+      }
+    }
+
     const authorization = await authorize(request);
     if (!authorization.authorized) {
       return sendJson(response, authorization.status, { error: authorization.message });
     }
-
-    const now = clock();
-    const params = request.query || {};
-    const mode = typeof params.mode === 'string' ? params.mode : 'summary';
     if (mode === 'performance') {
       const reportDate = typeof params.date === 'string'
         ? params.date
@@ -495,6 +606,7 @@ const seoCopilotHandler = createSeoCopilotHandler();
 const newsAutomationHandler = createNewsAutomationHandler();
 const liveDiscoveryHandler = createLiveDiscoveryHandler();
 const livePublicApiHandler = createLivePublicApiHandler();
+const liveDiscoveryStatusHandler = createLiveDiscoveryStatusHandler();
 const scheduledAutomationHandler = createScheduledAutomationHandler({
   runNews: runNewsAutomation,
   runLive: runLiveDiscovery,
@@ -517,6 +629,9 @@ export default function handler(request, response) {
   }
   if (request.query?.operation === 'live-public') {
     return livePublicApiHandler(request, response);
+  }
+  if (request.query?.operation === 'live-discovery-status') {
+    return liveDiscoveryStatusHandler(request, response);
   }
   if (request.query?.operation === 'admin-status') {
     return adminStatusHandler(request, response);

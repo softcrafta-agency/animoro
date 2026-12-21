@@ -84,6 +84,8 @@ test('normalizes Jikan anime data with a stable internal MAL identifier and post
   assert.deepEqual(anime.genres, ['Action', 'Martial Arts']);
   assert.equal(anime.status, 'completed');
   assert.equal(anime.releaseYear, '2002');
+  assert.equal(anime.ratingProvider, 'MyAnimeList');
+  assert.equal(anime.ratingScale, 10);
 });
 
 test('does not invent an upcoming release date when Jikan has none', () => {

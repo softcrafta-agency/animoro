@@ -1,11 +1,10 @@
 import { getAuth } from 'firebase/auth';
-import { app, isConfigured, setAuthInstanceForDiagnostics } from './firebase-init.js';
+import { app, isConfigured } from './firebase-app-init.js';
 
 let authInstance = null;
 if (isConfigured && app) {
   try {
     authInstance = getAuth(app);
-    setAuthInstanceForDiagnostics(authInstance);
   } catch (error) {
     console.error('Firebase Authentication initialization failed:', error);
   }

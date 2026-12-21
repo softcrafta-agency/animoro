@@ -58,6 +58,8 @@ test('Tenrai catalogue responses normalize real catalogue fields and preserve MA
   assert.equal(result.items[0].releaseDate, '2002-10-03');
   assert.equal(result.items[0].coverImage, 'https://images.example/naruto.webp');
   assert.equal(result.items[0].popularity, '');
+  assert.equal(result.items[0].ratingProvider, 'MyAnimeList');
+  assert.equal(result.items[0].ratingScale, 10);
   assert.equal(result.pagination.has_next_page, true);
 });
 

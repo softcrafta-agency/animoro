@@ -8,7 +8,8 @@ service firebase.storage {
     function isSuperAdmin() {
       return isSignedIn() && (
         request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
-        (request.auth.token.email != null &&
+        (request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.email is string &&
           request.auth.token.email.lower() == 'softcrafta@gmail.com')
       );
     }

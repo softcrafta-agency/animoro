@@ -265,6 +265,8 @@ export function normalizeJikanAnime(item, kind = 'anime') {
     releaseYear: year,
     season,
     rating: Number.isFinite(Number(item?.score)) && Number(item.score) > 0 ? Number(item.score) : '',
+    ratingProvider: Number.isFinite(Number(item?.score)) && Number(item.score) > 0 ? 'MyAnimeList' : '',
+    ratingScale: Number.isFinite(Number(item?.score)) && Number(item.score) > 0 ? 10 : null,
     scoredBy: Number.isFinite(Number(item?.scored_by)) ? Number(item.scored_by) : 0,
     episodes: item?.episodes ?? '',
     studio: arrayOfNames(item?.studios).join(', '),

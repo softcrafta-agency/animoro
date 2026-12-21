@@ -182,7 +182,7 @@ service cloud.firestore {
                     isSuperOrDocAdmin() ||
                     isPostAuthor(resource.data);
       allow list: if (resource.data.status == 'published') ||
-                     isAdmin() ||
+                     isSuperOrDocAdmin() ||
                      isPostAuthor(resource.data);
       allow create: if isValidPost(incoming()) &&
                        incoming().authorName is string && incoming().authorName.size() > 0 &&
@@ -309,6 +309,22 @@ service cloud.firestore {
     }
 
     match /analytics_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    match /analytics_session_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    match /analytics_visitor_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    match /analytics_view_receipts/{receiptId} {
+      allow read, write: if false;
+    }
+
+    match /analytics_quarantine/{recordId} {
       allow read, write: if false;
     }
 

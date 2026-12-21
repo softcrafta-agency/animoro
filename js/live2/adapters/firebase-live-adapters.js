@@ -100,7 +100,9 @@ export function createFirebaseLiveAdapters({
     } catch (error) {
       const normalized = normalizeFirestoreError(error);
       logger.warn(`Live collection read failed (${name}): ${normalized.message}`);
-      return [];
+      const readError = new Error(normalized.message);
+      readError.code = normalized.code;
+      throw readError;
     }
   }
 

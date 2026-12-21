@@ -3,6 +3,10 @@ import { deriveLiveEventStatus } from '../../js/live-event-status.js';
 
 const EVENT_FIELDS = [
   'title', 'slug', 'description', 'timezone', 'originalTimezone', 'startAt', 'endAt',
+  'businessStartAt', 'businessEndAt',
+  'eventStartAt', 'eventEndAt', 'trailerPremiereAt',
+  'sourcePublicationDate', 'sourcePublishedAt', 'dateDiscovered', 'dateAddedToAnimoro',
+  'classification', 'classificationReason', 'dateStatus',
   'status', 'category', 'bannerUrl', 'location', 'officialWebsite', 'sourceName',
   'sourceUrl', 'discoveryMethod', 'verificationStatus', 'featured', 'createdAt',
   'updatedAt', 'statusUpdatedAt', 'publicationStatus', 'visibility',
@@ -10,6 +14,9 @@ const EVENT_FIELDS = [
 const ANNOUNCEMENT_FIELDS = [
   'eventId', 'eventSlug', 'headline', 'content', 'category', 'imageUrl', 'youtubeUrl',
   'sourceUrl', 'sourceName', 'officialWebsite',
+  'eventStartAt', 'eventEndAt', 'trailerPremiereAt',
+  'sourcePublicationDate', 'classification', 'classificationReason', 'dateStatus',
+  'dateDiscovered', 'dateAddedToAnimoro',
   'discoveryMethod', 'verificationStatus', 'sourcePublishedAt', 'observedAt',
   'pinned', 'publishedAt', 'createdAt', 'updatedAt', 'publicationStatus', 'visibility',
 ];
@@ -119,6 +126,7 @@ export function createLivePublicApiHandler({ getServices = getAdminServices, now
       response.status(405).json({ error: 'Method Not Allowed' });
       return;
     }
+    response.setHeader('X-Content-Type-Options', 'nosniff');
     let firestore;
     try {
       const services = getServices();

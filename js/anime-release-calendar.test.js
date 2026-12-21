@@ -88,7 +88,7 @@ test('converts a scheduled local time to the correct instant', () => {
   assert.equal(getCalendarDateKey(new Date(release), 'America/Los_Angeles'), '2026-10-22');
 });
 
-test('calculates the next weekly broadcast in its source timezone and falls back to India time', () => {
+test('calculates the next weekly broadcast in its source timezone and does not invent a timezone', () => {
   const now = new Date('2026-12-15T16:30:00.000Z');
 
   assert.equal(
@@ -109,7 +109,7 @@ test('calculates the next weekly broadcast in its source timezone and falls back
   );
   assert.equal(
     getNextBroadcastInstant({ day: 'Wednesdays', time: '03:35' }, now),
-    getNextBroadcastInstant({ day: 'Wednesdays', time: '03:35', timezone: 'Asia/Kolkata' }, now)
+    null
   );
 });
 

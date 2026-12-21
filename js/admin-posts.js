@@ -5,7 +5,6 @@ import {
   deleteDoc, 
   updateDoc, 
   limit,
-  orderBy, 
   query,
   serverTimestamp,
   writeBatch,
@@ -47,6 +46,22 @@ let postsTableSelection = null;
 let postsStatsCallback = () => {};
 let registeredArticleCategoryNames = [];
 let openQuickEdit = async () => {};
+export function getAdminPostsLoadError(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const message = String(error?.message || '');
+  const permissionDenied = code === 'permission-denied' ||
+    /permission-denied|permission denied/i.test(message);
+  if (permissionDenied) {
+    return {
+      title: 'Firestore Permission Denied (firestore.rules)',
+      message: "Your Firebase Firestore database rejected the read request for the 'posts' collection. Confirm that firestore.rules is deployed and that this account has an 'admins/{uid}' document with role 'admin', or is an approved super admin.",
+    };
+  }
+  return {
+    title: 'Unable to load articles',
+    message: message || 'An error occurred while fetching posts from Cloud Firestore.',
+  };
+}
 const POST_BULK_EDIT_FIELDS = [
   { key: 'title', label: 'Article Title', required: true, maxLength: 200 },
   { key: 'slug', label: 'URL Slug', required: true, maxLength: 200 },
@@ -114,7 +129,21 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
   `;
 
   try {
-    const q = query(collection(db, 'posts'), orderBy('createdAt', 'desc'));
+    const user = auth?.currentUser;
+    if (!user) {
+      throw Object.assign(new Error('Authentication is required to load articles.'), {
+        code: 'unauthenticated',
+      });
+    }
+    if (!await verifyAdminStatus(user)) {
+      throw Object.assign(new Error('This account is not authorized to manage articles.'), {
+        code: 'permission-denied',
+      });
+    }
+
+    // Do not use orderBy(createdAt): documents missing createdAt would disappear
+    // and the security rules would still need to evaluate every returned document.
+    const q = query(collection(db, 'posts'));
     const snap = await getDocs(q);
 
     adminPostsList = snap.docs.map(d => ({
@@ -157,18 +186,16 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
     } catch (e) {
       console.warn("Could not fire stats callback on error:", e);
     }
-    const isPermError = error?.message?.includes('permission') || error?.code === 'permission-denied';
+    const loadError = getAdminPostsLoadError(error);
     tbody.innerHTML = `
       <tr>
         <td colspan="10" style="text-align: center; padding: 36px 20px; color: var(--text-primary);">
           <div style="max-width: 620px; margin: 0 auto;">
             <div style="font-size: 1.1rem; font-weight: 700; color: #f87171; margin-bottom: 8px;">
-              ${isPermError ? "Firestore Permission Denied (firestore.rules)" : "Unable to load articles"}
+              ${escapeHtml(loadError.title)}
             </div>
             <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; margin-bottom: 16px;">
-              ${isPermError 
-                ? "Your Firebase Firestore database rejected the read request for the 'posts' collection. To resolve this, ensure the project's <strong>firestore.rules</strong> are deployed in your Firebase Console (Rules tab)."
-                : escapeHtml(error?.message || "An error occurred while fetching posts from Cloud Firestore.")}
+              ${escapeHtml(loadError.message)}
             </p>
             <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
               <a href="#settings" class="btn-cta" style="padding: 8px 16px; font-size: 0.85rem;" onclick="document.querySelector('[data-tab=settings]')?.click()">

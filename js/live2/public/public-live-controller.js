@@ -12,3 +12,9 @@ export function createPublicLiveController(repository) {
     },
   };
 }
+
+export function deriveLiveLoadState({ loading = false, events = [], error = null } = {}) {
+  if (loading) return 'loading';
+  if (error) return 'error';
+  return Array.isArray(events) && events.length === 0 ? 'empty' : 'ready';
+}

@@ -42,6 +42,10 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></svg>
         News Automation
       </div>
+      <div class="admin-nav-item" data-tab="live">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        Live Management
+      </div>
       <div class="admin-nav-item" data-tab="authors">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
         Authors
@@ -508,6 +512,132 @@
             </div>
           </form>
         </dialog>
+      </section>
+
+      <section class="admin-tab-pane" id="tab-live" style="display: none;">
+        <div class="news-automation-header">
+          <div>
+            <p class="admin-eyebrow">Official event discovery</p>
+            <h2>Live Events Management</h2>
+            <p>Discovery diagnostics are restricted to administrators. Events are only discovered when an official source provides a verifiable schedule.</p>
+          </div>
+          <button type="button" id="liveDiscoveryRefresh" class="btn-secondary">Refresh Discovery Status</button>
+        </div>
+        <p id="liveDiscoveryStatus" class="news-automation-status" role="status" aria-live="polite">Loading discovery status…</p>
+        <div class="kpi-grid">
+          <div class="kpi-card"><span class="kpi-label">Last attempt</span><strong class="kpi-value" id="liveDiscoveryLastAttempt" style="font-size: .9rem; overflow-wrap: anywhere;">Not recorded</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Last successful</span><strong class="kpi-value" id="liveDiscoveryLastSuccess" style="font-size: .9rem; overflow-wrap: anywhere;">Not recorded</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Sources checked / pending / failed</span><strong class="kpi-value"><span id="liveDiscoverySourcesChecked">0</span> / <span id="liveDiscoverySourcesPending">0</span> / <span id="liveDiscoverySourcesFailed">0</span></strong></div>
+        </div>
+        <div class="data-table-container">
+          <div class="table-toolbar"><h3>Discovery counts</h3></div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead><tr><th>Record type</th><th>Discovered</th><th>Rejected</th><th>Saved</th><th>Published</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Events</th><td id="liveDiscoveryEventsDiscovered">0</td><td id="liveDiscoveryEventsRejected">0</td><td id="liveDiscoveryEventsSaved">0</td><td id="liveDiscoveryEventsPublished">0</td></tr>
+                <tr><th scope="row">Announcements</th><td id="liveDiscoveryAnnouncementsDiscovered">0</td><td id="liveDiscoveryAnnouncementsRejected">0</td><td id="liveDiscoveryAnnouncementsSaved">0</td><td id="liveDiscoveryAnnouncementsPublished">0</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="data-table-container">
+          <div class="table-toolbar"><h3>Official source results</h3></div>
+          <ul id="liveDiscoverySources" aria-live="polite"></ul>
+        </div>
+        <div class="editor-card" style="margin-bottom: 22px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Add a Live event</h3>
+          <form id="liveEventForm">
+            <div class="form-group"><label class="form-label" for="liveEventTitle">Title</label><input id="liveEventTitle" name="title" class="form-input" maxlength="300" required /></div>
+            <div class="form-group"><label class="form-label" for="liveEventSlug">Slug</label><input id="liveEventSlug" name="slug" class="form-input" maxlength="120" required /></div>
+            <div class="form-group"><label class="form-label" for="liveEventDescription">Description</label><textarea id="liveEventDescription" name="description" class="form-textarea" maxlength="3000"></textarea></div>
+            <div class="form-group"><label class="form-label" for="liveEventCategory">Category</label><select id="liveEventCategory" name="category" class="form-input" required><option value="convention">Convention</option><option value="festival">Festival</option><option value="announcement">Announcement</option><option value="trailer_premiere">Trailer premiere</option><option value="livestream">Livestream</option><option value="screening">Screening</option><option value="stage_programme">Stage programme</option></select></div>
+            <div class="form-group"><label class="form-label" for="liveEventStartAt">Start date and time</label><input id="liveEventStartAt" name="startAt" type="datetime-local" class="form-input" required /></div>
+            <div class="form-group"><label class="form-label" for="liveEventEndAt">End date and time (optional)</label><input id="liveEventEndAt" name="endAt" type="datetime-local" class="form-input" /></div>
+            <div class="form-group"><label class="form-label" for="liveEventTimezone">Timezone</label><input id="liveEventTimezone" name="timezone" class="form-input" value="Asia/Kolkata" required /><small>Entered times use this timezone; public event times are displayed in IST.</small></div>
+            <div class="form-group"><label class="form-label" for="liveEventLocation">Location</label><input id="liveEventLocation" name="location" class="form-input" maxlength="500" /></div>
+            <div class="form-group"><label class="form-label" for="liveEventOfficialWebsite">Official website</label><input id="liveEventOfficialWebsite" name="officialWebsite" type="url" class="form-input" required /></div>
+            <div class="form-group"><label class="form-label" for="liveEventBannerUrl">Banner image URL (optional)</label><input id="liveEventBannerUrl" name="bannerUrl" type="url" class="form-input" /></div>
+            <div class="form-group"><label class="form-label" for="liveEventStatus">Status</label><select id="liveEventStatus" name="status" class="form-input"><option value="upcoming">Upcoming</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="rescheduled">Rescheduled</option></select></div>
+            <div class="form-group"><label class="form-label"><input name="featured" type="checkbox" /> Feature this event</label></div>
+            <button type="submit" class="btn-cta">Save and publish event</button>
+          </form>
+        </div>
+        <div class="editor-card" style="margin-bottom: 22px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Event days, stages, and programmes</h3>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;">
+            <form id="liveDayForm">
+              <h4>Event day</h4>
+              <div class="form-group"><label class="form-label">Event ID or slug</label><input name="eventId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Event slug</label><input name="eventSlug" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Day title</label><input name="title" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Date</label><input name="date" type="date" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Order</label><input name="order" type="number" class="form-input" value="0" /></div>
+              <button type="submit" class="btn-secondary">Save event day</button>
+            </form>
+            <form id="liveStageForm">
+              <h4>Event stage</h4>
+              <div class="form-group"><label class="form-label">Event ID or slug</label><input name="eventId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Event slug</label><input name="eventSlug" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Day ID</label><input name="dayId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Stage name</label><input name="name" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Order</label><input name="order" type="number" class="form-input" value="0" /></div>
+              <button type="submit" class="btn-secondary">Save event stage</button>
+            </form>
+            <form id="liveProgrammeForm">
+              <h4>Programme</h4>
+              <div class="form-group"><label class="form-label">Event ID</label><input name="eventId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Event day ID</label><input name="dayId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Stage ID</label><input name="stageId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Anime title</label><input name="animeTitle" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Programme title</label><input name="title" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Description</label><textarea name="description" class="form-textarea"></textarea></div>
+              <div class="form-group"><label class="form-label">Poster URL</label><input name="posterUrl" type="url" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Timezone</label><input name="timezone" class="form-input" value="Asia/Kolkata" /></div>
+              <div class="form-group"><label class="form-label">Start (local)</label><input name="startLocal" type="datetime-local" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">End (local)</label><input name="endLocal" type="datetime-local" class="form-input" /></div>
+              <button type="submit" class="btn-secondary">Save programme</button>
+            </form>
+          </div>
+        </div>
+        <div class="editor-card" style="margin-bottom: 22px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Announcements and streams</h3>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;">
+            <form id="liveAnnouncementForm">
+              <h4>Announcement</h4>
+              <div class="form-group"><label class="form-label">Event ID</label><input name="eventId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Event slug</label><input name="eventSlug" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Headline</label><input name="headline" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Content</label><textarea name="content" class="form-textarea"></textarea></div>
+              <div class="form-group"><label class="form-label">Category</label><input name="category" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Image URL</label><input name="imageUrl" type="url" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">YouTube URL</label><input name="youtubeUrl" type="url" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Official source URL</label><input name="sourceUrl" type="url" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Publication</label><select name="publication" class="form-input"><option value="draft">Draft</option><option value="published">Published</option></select></div>
+              <div class="form-group"><label class="form-label"><input name="pinned" type="checkbox" /> Pin announcement</label></div>
+              <button type="submit" class="btn-secondary">Save announcement</button>
+            </form>
+            <form id="liveStreamForm">
+              <h4>Event stream</h4>
+              <div class="form-group"><label class="form-label">Event ID</label><input name="eventId" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Event slug</label><input name="eventSlug" class="form-input" /></div>
+              <div class="form-group"><label class="form-label">Title</label><input name="title" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Stream URL</label><input name="url" type="url" class="form-input" required /></div>
+              <div class="form-group"><label class="form-label">Type</label><select name="type" class="form-input"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="other">Other</option></select></div>
+              <div class="form-group"><label class="form-label"><input name="primary" type="checkbox" /> Primary stream</label></div>
+              <button type="submit" class="btn-secondary">Save stream</button>
+            </form>
+          </div>
+        </div>
+        <div id="liveAdminLists">
+          <div class="data-table-container"><div class="table-toolbar"><h3>Live events</h3></div><ul id="liveEventList"><li>Loading events…</li></ul></div>
+          <div class="data-table-container"><div class="table-toolbar"><h3>Event days</h3></div><ul id="liveDayList"></ul></div>
+          <div class="data-table-container"><div class="table-toolbar"><h3>Event stages</h3></div><ul id="liveStageList"></ul></div>
+          <div class="data-table-container"><div class="table-toolbar"><h3>Programmes</h3></div><ul id="liveProgrammeList"></ul></div>
+          <div class="data-table-container"><div class="table-toolbar"><h3>Announcements</h3></div><ul id="liveAnnouncementList"></ul></div>
+          <div class="data-table-container"><div class="table-toolbar"><h3>Streams</h3></div><ul id="liveStreamList"></ul></div>
+        </div>
+        <p id="liveAdminStatus" class="news-automation-status" role="status" aria-live="polite"></p>
       </section>
 
       <!-- ============================================================

@@ -266,6 +266,8 @@ export function normalizeAnime(item, kind = 'anime') {
     releaseYear: Number.isInteger(year) && year >= 1900 && year < 2200 ? String(year) : '',
     season,
     rating: Number.isFinite(score) && score > 0 ? score : '',
+    ratingProvider: Number.isFinite(score) && score > 0 ? 'MyAnimeList' : '',
+    ratingScale: Number.isFinite(score) && score > 0 ? 10 : null,
     popularity: Number.isFinite(popularity) && popularity > 0 ? popularity : '',
     scoredBy: Number.isFinite(Number(item?.scored_by)) ? Number(item.scored_by) : 0,
     episodes: item?.episodes ?? '',

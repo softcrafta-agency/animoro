@@ -310,7 +310,7 @@ function isValidBroadcastTime(value) {
 
 function getBroadcastTimezone(schedule, fallbackTimezone) {
   const timezone = String(schedule?.broadcast?.timezone || '').trim();
-  if (!timezone) return fallbackTimezone;
+  if (!timezone) return '';
   try {
     new Intl.DateTimeFormat('en', { timeZone: timezone }).format();
     return timezone;

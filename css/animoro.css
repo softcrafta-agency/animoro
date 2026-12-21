@@ -243,6 +243,8 @@ ul, ol { margin: 0; padding: 0; }
   background: var(--color-primary); border-color: var(--color-primary); color: #fff;
 }
 .chip-sm, .badge-category { min-height: 28px; padding: 0 10px; font-size: 0.78rem; }
+.ranking-period-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ranking-period-tabs .chip { cursor: pointer; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .chip-scroll::-webkit-scrollbar { display: none; }

@@ -1,13 +1,3 @@
-import {
-  collection,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  startAfter,
-  where,
-} from 'firebase/firestore';
-import { db, isConfigured } from './firebase-init.js';
 import { getAnimeDirectory } from './anime-api.js';
 import { getArticleCategories } from './article-editor-fields.js';
 import { getArticlePath } from './article-url.js';
@@ -34,7 +24,12 @@ function isPublishedArticle(post) {
 export async function loadGlobalArticleIndex() {
   if (articleIndexPromise) return articleIndexPromise;
   articleIndexPromise = (async () => {
+    const [{ db, isConfigured }, firestore] = await Promise.all([
+      import('./firebase-init.js'),
+      import('firebase/firestore'),
+    ]);
     if (!isConfigured || !db) return [];
+    const { collection, getDocs, limit, orderBy, query, startAfter, where } = firestore;
     const posts = [];
     let cursor = null;
     let usingFallback = false;

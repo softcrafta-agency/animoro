@@ -163,12 +163,15 @@ function renderAnimeDetails(anime) {
   const cover = typeof anime.coverImage === 'string' && /^https?:\/\//i.test(anime.coverImage)
     ? `<img class="anime-detail-cover" src="${escapeHtml(anime.coverImage)}" alt="${escapeHtml(title)} poster" width="600" height="900" />`
     : '';
+  const scoreSource = anime.source === 'manual'
+    ? 'Animoro editorial'
+    : anime.sourceLabel || 'External catalogue';
   return {
     title: `${title}${anime.releaseYear ? ` (${anime.releaseYear})` : ''} | Animoro`,
     description: description.slice(0, 180),
     content: `${cover}<div class="anime-detail-information"><h2>${escapeHtml(title)}</h2>${anime.synopsis ? `<section class="anime-detail-copy"><h3>Synopsis</h3><p>${escapeHtml(anime.synopsis)}</p></section>` : ''}${renderFacts([
       ['Type', anime.type], ['Status', anime.status], ['Season', anime.season], ['Release year', anime.releaseYear],
-      ['Episodes', anime.episodes], ['Score', anime.rating ? `${anime.rating}${anime.scoredBy ? ` (${anime.scoredBy.toLocaleString()} ratings)` : ''}` : ''],
+      ['Episodes', anime.episodes], ['Score', anime.rating ? `${anime.rating} / 10 (${escapeHtml(scoreSource)}${anime.scoredBy ? `; ${anime.scoredBy.toLocaleString()} ratings` : ''})` : ''],
       ['Studio', anime.studio], ['Producers', anime.producers], ['Source material', anime.sourceMaterial || anime.source], ['Age rating', anime.ageRating],
     ])}</div>`,
   };

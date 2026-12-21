@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHmac } from 'node:crypto';
 import { createAnalyticsEventHandler } from './analytics-event.js';
 
 const visitorId = '0123456789abcdef0123456789abcdef';
@@ -93,7 +94,19 @@ function makeResponse() {
 }
 
 function makeRequest(body, headers = requestHeaders) {
-  return { method: 'POST', headers, body };
+  const visitor = typeof body.visitorId === 'string' ? body.visitorId : visitorId;
+  const session = typeof body.sessionId === 'string' ? body.sessionId : sessionId;
+  const payload = Buffer.from(JSON.stringify({
+    v: visitor,
+    s: session,
+    e: Date.now() + 30 * 60 * 1000,
+  })).toString('base64url');
+  const signature = createHmac('sha256', rateLimitSecret).update(payload).digest('base64url');
+  return {
+    method: 'POST',
+    headers: { cookie: `animoro_analytics_consent_proof=${payload}.${signature}`, ...headers },
+    body,
+  };
 }
 
 test('page-view ingestion writes server-side pseudonymous records and daily aggregates', async () => {
@@ -145,7 +158,8 @@ test('page-view ingestion rejects invalid paths and suppresses bots before write
   await handler(makeRequest({ ...body, pagePath: '/anime' }, { 'user-agent': 'Googlebot/2.1' }), botResponse);
   assert.equal(botResponse.statusCode, 202);
   assert.equal(botResponse.body.accepted, false);
-  assert.equal(writes.length, 0);
+  assert.equal(writes.some(write => write.path.startsWith('analytics_events/')), false);
+  assert.equal(writes.some(write => write.path.startsWith('analytics_quarantine/')), true);
 });
 
 test('page-view ingestion rejects draft articles and throttles rapid session events', async () => {
@@ -290,4 +304,182 @@ test('malformed payloads and missing rate-limit configuration fail closed', asyn
     pageTitle: 'Anime List',
   }), missingSecret);
   assert.equal(missingSecret.statusCode, 503);
+});
+
+test('consent grants and revokes produce server-verifiable cookies', async () => {
+  const { firestore } = makeFirestore();
+  const handler = createAnalyticsEventHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2025-02-03T12:00:00.000Z'),
+    rateLimitSecret,
+    logger: { error() {} },
+  });
+  const grant = makeResponse();
+  await handler(makeRequest({
+    eventType: 'consent_grant',
+    visitorId,
+    sessionId,
+  }), grant);
+  assert.equal(grant.statusCode, 202);
+  assert.equal(grant.body.accepted, true);
+  assert.match(grant.headers['Set-Cookie'], /^animoro_analytics_consent_proof=/);
+  assert.match(grant.headers['Set-Cookie'], /HttpOnly/);
+
+  const revoke = makeResponse();
+  await handler(makeRequest({
+    eventType: 'consent_revoke',
+    visitorId,
+    sessionId,
+  }), revoke);
+  assert.equal(revoke.statusCode, 202);
+  assert.match(revoke.headers['Set-Cookie'], /Max-Age=0/);
+});
+
+test('production consent grant requires same-origin browser headers', async () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const { firestore } = makeFirestore();
+    const handler = createAnalyticsEventHandler({
+      getServices: () => ({ firestore }),
+      clock: () => new Date('2025-02-03T12:00:00.000Z'),
+      rateLimitSecret,
+      logger: { error() {} },
+    });
+    const blocked = makeResponse();
+    await handler(makeRequest({
+      eventType: 'consent_grant',
+      visitorId,
+      sessionId,
+    }, { 'user-agent': requestHeaders['user-agent'] }), blocked);
+    assert.equal(blocked.statusCode, 403);
+
+    const allowed = makeResponse();
+    await handler(makeRequest({
+      eventType: 'consent_grant',
+      visitorId,
+      sessionId,
+    }, { origin: 'https://www.animoro.in', 'user-agent': requestHeaders['user-agent'] }), allowed);
+    assert.equal(allowed.statusCode, 202);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
+test('page views reject missing consent and client-provided anime identity', async () => {
+  const { firestore, writes } = makeFirestore();
+  const handler = createAnalyticsEventHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2025-02-03T12:00:00.000Z'),
+    rateLimitSecret,
+    logger: { error() {} },
+  });
+  const noConsent = makeResponse();
+  await handler({
+    method: 'POST',
+    headers: requestHeaders,
+    body: {
+      eventType: 'page_view',
+      eventId,
+      visitorId,
+      sessionId,
+      pagePath: '/anime/one-piece--21',
+      pageTitle: 'One Piece',
+    },
+  }, noConsent);
+  assert.equal(noConsent.statusCode, 403);
+  assert.equal(writes.length, 0);
+
+  const spoofed = makeResponse();
+  await handler(makeRequest({
+    eventType: 'page_view',
+    eventId,
+    visitorId,
+    sessionId,
+    pagePath: '/anime/one-piece--21',
+    pageTitle: 'One Piece',
+    animeId: 'mal:999',
+    animeSlug: 'fabricated',
+    animeTitle: 'Fabricated',
+  }), spoofed);
+  assert.equal(spoofed.statusCode, 400);
+  assert.equal(writes.length, 0);
+});
+
+test('MAL identities require a matching trusted catalogue record', async () => {
+  const { firestore, writes } = makeFirestore();
+  const handler = createAnalyticsEventHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2025-02-03T12:00:00.000Z'),
+    rateLimitSecret,
+    logger: { error() {} },
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        data: { mal_id: 20, title: 'Naruto', title_english: 'Naruto' },
+      }),
+    }),
+  });
+  const mismatchedId = makeResponse();
+  await handler(makeRequest({
+    eventType: 'page_view',
+    eventId,
+    visitorId,
+    sessionId,
+    pagePath: '/anime/one-piece--21',
+    pageTitle: 'One Piece',
+  }), mismatchedId);
+  assert.equal(mismatchedId.body.reason, 'anime_not_public_or_ambiguous');
+  assert.equal(writes.filter(write => write.path.startsWith('analytics_events/')).length, 0);
+
+  const mismatchedSlug = makeResponse();
+  await handler(makeRequest({
+    eventType: 'page_view',
+    eventId: '22222222222222222222222222222222',
+    visitorId,
+    sessionId,
+    pagePath: '/anime/naruto--20',
+    pageTitle: 'Naruto',
+  }, requestHeaders), mismatchedSlug);
+  assert.equal(mismatchedSlug.body.reason, 'recorded');
+  assert.equal(writes.filter(write => write.path.startsWith('analytics_events/')).length, 1);
+});
+
+test('canonical anime replay and session rotation do not create duplicate rankings', async () => {
+  const { firestore, writes } = makeFirestore();
+  const handler = createAnalyticsEventHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2025-02-03T12:00:00.000Z'),
+    rateLimitSecret,
+    logger: { error() {} },
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        data: { mal_id: 21, title: 'One Piece', title_english: 'One Piece' },
+      }),
+    }),
+  });
+  const first = makeResponse();
+  await handler(makeRequest({
+    eventType: 'page_view',
+    eventId,
+    visitorId,
+    sessionId,
+    pagePath: '/anime/one-piece--21',
+    pageTitle: 'One Piece',
+  }), first);
+  assert.equal(first.body.reason, 'recorded');
+
+  const rotated = makeResponse();
+  await handler(makeRequest({
+    eventType: 'page_view',
+    eventId: '22222222222222222222222222222222',
+    visitorId,
+    sessionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    pagePath: '/anime/one-piece--21',
+    pageTitle: 'One Piece',
+  }), rotated);
+  assert.equal(rotated.body.reason, 'canonical_replay');
+  assert.equal(writes.filter(write => write.path.startsWith('analytics_events/')).length, 1);
 });

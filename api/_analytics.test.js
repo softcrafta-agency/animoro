@@ -275,6 +275,101 @@ test('unauthenticated analytics requests return 401 before querying analytics da
   assert.deepEqual(response.body, { error: 'Authentication required.' });
 });
 
+test('ranking API reads bounded all-time preaggregates and preserves retained-history disclosure', async () => {
+  const firestore = {
+    collection(name) {
+      assert.equal(name, 'anime_ranking_totals');
+      return {
+        orderBy(field, direction) {
+          assert.equal(field, 'views');
+          assert.equal(direction, 'desc');
+          return this;
+        },
+        limit(limit) {
+          assert.equal(limit, 10);
+          return this;
+        },
+        async get() {
+          return {
+            docs: [
+              { data: () => ({ animeId: 'mal:21', slug: 'one-piece--21', views: 12 }) },
+              { data: () => ({ animeId: 'mal:20', slug: 'naruto--20', views: 8 }) },
+            ],
+          };
+        },
+      };
+    },
+  };
+  const handler = createAnalyticsHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2026-12-21T08:50:35.588Z'),
+    logger: { error() {} },
+  });
+  const response = makeResponse();
+  await handler(makeRequest({ mode: 'rankings', period: 'all', limit: '10' }), response);
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.items.map(item => item.slug), ['one-piece--21', 'naruto--20']);
+  assert.match(response.body.source, /post-ranking-aggregation period/);
+  assert.equal(response.body.lastUpdatedAt, null);
+  assert.equal(response.headers['Cache-Control'], 'public, max-age=15, s-maxage=30');
+});
+
+test('weekly ranking API reads only preaggregated UTC day buckets', async () => {
+  const queriedBuckets = [];
+  const firestore = {
+    collectionGroup(name) {
+      assert.equal(name, 'anime');
+      return {
+        where(field, operator, value) {
+          assert.equal(field, 'bucket');
+          assert.equal(operator, '==');
+          queriedBuckets.push(value);
+          return this;
+        },
+        orderBy(field, direction) {
+          assert.equal(field, 'views');
+          assert.equal(direction, 'desc');
+          return this;
+        },
+        limit(limit) {
+          assert.equal(limit, 50);
+          return this;
+        },
+        async get() {
+          return {
+            docs: [
+              { data: () => ({ animeId: 'mal:21', slug: 'one-piece--21', views: 2 }) },
+            ],
+          };
+        },
+      };
+    },
+  };
+  const handler = createAnalyticsHandler({
+    getServices: () => ({ firestore }),
+    clock: () => new Date('2026-12-21T08:50:35.588Z'),
+    logger: { error() {} },
+  });
+  const response = makeResponse();
+  await handler(makeRequest({ mode: 'rankings', period: 'week', limit: '10' }), response);
+  assert.equal(response.statusCode, 200, JSON.stringify(response.body));
+  assert.deepEqual(queriedBuckets, [
+    '2026-12-21',
+  ]);
+  assert.equal(response.body.items[0].views, 2);
+});
+
+test('ranking API rejects unsupported periods', async () => {
+  const handler = createAnalyticsHandler({
+    getServices: () => ({ firestore: {} }),
+    clock: () => new Date('2026-12-21T08:50:35.588Z'),
+    logger: { error() {} },
+  });
+  const response = makeResponse();
+  await handler(makeRequest({ mode: 'rankings', period: 'year' }), response);
+  assert.equal(response.statusCode, 400);
+});
+
 test('analytics dashboard API rejects invalid dates, unsupported modes, and methods', async () => {
   const handler = createAnalyticsHandler({
     authorize: async () => ({

@@ -13,7 +13,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node --test",
-    "test:firestore-rules": "firebase emulators:exec --only firestore --project demo-animoro-live --config firebase.emulator.json \"node scripts/live-publication-emulator.mjs && node scripts/live-firestore-rules-emulator.mjs\"",
+    "test:firestore-rules": "firebase emulators:exec --only firestore,storage --project demo-animoro-live --config firebase.emulator.json \"node scripts/live-publication-emulator.mjs && node scripts/live-firestore-rules-emulator.mjs && node scripts/live-storage-rules-emulator.mjs\"",
+    "test:live-auth": "firebase emulators:exec --only auth,firestore --project demo-animoro-live --config firebase.emulator.json \"node scripts/live-auth-emulator.mjs\"",
     "festivals:sync": "node scripts/sync-festival-calendar.js"
   },
   "dependencies": {

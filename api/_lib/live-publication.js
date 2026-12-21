@@ -1,7 +1,7 @@
 const LIVE_COLLECTIONS = {
   live_events: {
     publicCollection: 'live_public_events',
-    fields: ['title', 'slug', 'description', 'timezone', 'originalTimezone', 'startAt', 'endAt', 'status', 'category', 'bannerUrl', 'location', 'officialWebsite', 'sourceName', 'sourceUrl', 'discoveryMethod', 'verificationStatus', 'featured', 'createdAt', 'updatedAt', 'statusUpdatedAt'],
+    fields: ['title', 'slug', 'description', 'timezone', 'originalTimezone', 'startAt', 'endAt', 'businessStartAt', 'businessEndAt', 'eventStartAt', 'eventEndAt', 'trailerPremiereAt', 'sourcePublicationDate', 'sourcePublishedAt', 'dateDiscovered', 'dateAddedToAnimoro', 'classification', 'classificationReason', 'dateStatus', 'status', 'category', 'bannerUrl', 'location', 'venue', 'organizer', 'coverImageUrl', 'officialWebsite', 'sourceName', 'sourceUrl', 'discoveryMethod', 'verificationStatus', 'featured', 'createdAt', 'updatedAt', 'statusUpdatedAt'],
     required: ['title', 'slug'],
   },
   live_event_days: {
@@ -21,7 +21,7 @@ const LIVE_COLLECTIONS = {
   },
   live_announcements: {
     publicCollection: 'live_public_announcements',
-    fields: ['eventId', 'eventSlug', 'headline', 'content', 'category', 'imageUrl', 'youtubeUrl', 'sourceUrl', 'sourceName', 'officialWebsite', 'discoveryMethod', 'verificationStatus', 'sourcePublishedAt', 'observedAt', 'pinned', 'publishedAt'],
+    fields: ['eventId', 'eventSlug', 'headline', 'content', 'category', 'imageUrl', 'youtubeUrl', 'sourceUrl', 'sourceName', 'officialWebsite', 'discoveryMethod', 'verificationStatus', 'sourcePublishedAt', 'sourcePublicationDate', 'eventStartAt', 'eventEndAt', 'trailerPremiereAt', 'dateDiscovered', 'dateAddedToAnimoro', 'classification', 'classificationReason', 'dateStatus', 'observedAt', 'pinned', 'publishedAt'],
     required: ['headline'],
   },
   live_event_streams: {

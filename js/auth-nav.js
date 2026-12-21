@@ -1,5 +1,3 @@
-import { logoutUser, watchAuthState } from './auth.js';
-
 const ICON = {
   user: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0m8-10a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>',
@@ -120,6 +118,7 @@ export function initializeAuthNavigation() {
     logoutButton.disabled = true;
     feedback.hidden = true;
     try {
+      const { logoutUser } = await import('./auth-session.js');
       await logoutUser();
       setMenuOpen(false);
     } catch (error) {
@@ -131,5 +130,9 @@ export function initializeAuthNavigation() {
     }
   });
 
-  watchAuthState((user) => setAuthenticatedUser(user));
+  void import('./auth-session.js').then(({ watchAuthState }) => {
+    watchAuthState((user) => setAuthenticatedUser(user));
+  }).catch(error => {
+    console.warn('Account state could not be loaded.', error);
+  });
 }

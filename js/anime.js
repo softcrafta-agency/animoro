@@ -90,7 +90,16 @@ function initCatalogue() {
 async function loadManualAnimeDetail(slug) {
   if (!isConfigured || !db) return null;
   const snapshot = await getDocs(query(collection(db, 'anime'), where('visibility', '==', 'published'), where('slug', '==', slug), limit(1)));
-  return snapshot.empty ? null : { id: snapshot.docs[0].id, source: 'manual', ...snapshot.docs[0].data() };
+  if (snapshot.empty) return null;
+  const manual = snapshot.docs[0].data();
+  const rating = Number(manual.rating);
+  return {
+    id: snapshot.docs[0].id,
+    source: 'manual',
+    ...manual,
+    ratingProvider: Number.isFinite(rating) && rating > 0 ? 'Animoro editorial' : '',
+    ratingScale: Number.isFinite(rating) && rating > 0 ? 10 : null,
+  };
 }
 
 function youtubeEmbed(url) {
@@ -139,7 +148,7 @@ function renderDetail(anime) {
             <h1>${escapeHtml(anime.title || 'Anime')}</h1>
             ${altTitles.length ? `<p class="detail-alt">${altTitles.map(escapeHtml).join(' / ')}</p>` : ''}
             <div class="detail-stats">
-              ${score ? `<span class="score">${icon('star')}${escapeHtml(score)}${anime.scoredBy ? `<small>${Number(anime.scoredBy).toLocaleString()} ratings</small>` : ''}</span>` : '<span class="muted">Not yet scored</span>'}
+              ${score ? `<span class="score" title="${escapeHtml(anime.ratingProvider ? `Score supplied by ${anime.ratingProvider}, normalized to a 10-point scale` : 'Rating provider not listed')}">${icon('star')}${escapeHtml(score)}<small>${anime.ratingProvider ? `Source: ${escapeHtml(anime.ratingProvider)}` : 'Source: not listed'}${anime.scoredBy ? ` · ${Number(anime.scoredBy).toLocaleString()} votes` : ''}</small></span>` : '<span class="muted">No supplied rating</span>'}
               ${anime.status ? `<span class="status-dot" data-status="${escapeHtml(anime.status)}">${escapeHtml(statusLabel(anime.status))}</span>` : ''}
               ${[anime.type, anime.releaseYear, anime.episodes ? `${anime.episodes} episodes` : ''].filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join('')}
             </div>

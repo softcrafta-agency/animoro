@@ -1,11 +1,19 @@
 {
   "crons": [
     {
-      "path": "/api/analytics",
-      "schedule": "0 0 * * *"
+      "path": "/api/analytics?service=live-discovery",
+      "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/analytics?service=news-automation",
+      "schedule": "0 1 * * *"
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/ranking",
+      "destination": "/api/analytics?mode=rankings"
+    },
     {
       "source": "/live-discovery.json",
       "destination": "/api/analytics?service=live-discovery"
@@ -163,6 +171,21 @@
     }
   },
   "redirects": [
+    {
+      "source": "/top-anime",
+      "destination": "/anime/top-rated",
+      "statusCode": 308
+    },
+    {
+      "source": "/most-popular-anime",
+      "destination": "/anime/most-popular",
+      "statusCode": 308
+    },
+    {
+      "source": "/most-watched",
+      "destination": "/",
+      "statusCode": 308
+    },
     {
       "source": "/blog/black-clover-spade-kingdom-arc-asta-yuno-noelle-lucifero",
       "destination": "/blog/black-clover-spade-kingdom-arc",
