@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Timestamp } from 'firebase-admin/firestore';
-import { createAnalyticsHandler } from './analytics.js';
+import {
+  createAnalyticsHandler,
+  readPreaggregatedRanking,
+  RANKING_READ_CEILING,
+} from './analytics.js';
 
 function makeResponse() {
   return {
@@ -286,7 +290,7 @@ test('ranking API reads bounded all-time preaggregates and preserves retained-hi
           return this;
         },
         limit(limit) {
-          assert.equal(limit, 10);
+          assert.equal(limit, 50);
           return this;
         },
         async get() {
@@ -357,6 +361,290 @@ test('weekly ranking API reads only preaggregated UTC day buckets', async () => 
     '2026-12-21',
   ]);
   assert.equal(response.body.items[0].views, 2);
+});
+
+function rankingDocument(index, views = 1) {
+  return {
+    id: `rank-${index}`,
+    ref: { path: `anime_ranking_totals/rank-${index}` },
+    data: () => ({
+      animeId: `mal:${index}`,
+      slug: `anime-${index}`,
+      views,
+    }),
+  };
+}
+
+function allTimeFirestore({ pages = [], repeatCursor = false } = {}) {
+  let pageIndex = 0;
+  let previousCursor = '';
+  return {
+    collection(name) {
+      assert.equal(name, 'anime_ranking_totals');
+      return {
+        orderBy() {
+          return this;
+        },
+        limit(size) {
+          assert.equal(size, 50);
+          return this;
+        },
+        startAfter(document) {
+          const identity = document?.ref?.path || document?.id || '';
+          if (repeatCursor && identity === previousCursor) return this;
+          previousCursor = identity;
+          pageIndex += 1;
+          return this;
+        },
+        async get() {
+          const page = pages[pageIndex] || [];
+          return { docs: page };
+        },
+      };
+    },
+  };
+}
+
+test('ranking pagination handles exact page multiples, empty final pages, and duplicate cursors', async () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+  const exactPages = Array.from({ length: 50 }, (_, index) => rankingDocument(index + 1));
+  const exactFirestore = allTimeFirestore({ pages: [exactPages, []] });
+  const exact = await readPreaggregatedRanking(exactFirestore, 'all', now, { maxReads: 100 });
+  assert.equal(exact.complete, true);
+  assert.equal(exact.readCount, 50);
+  assert.equal(exact.items.length, 50);
+
+  const repeated = allTimeFirestore({
+    pages: [exactPages, exactPages],
+    repeatCursor: true,
+  });
+  const duplicate = await readPreaggregatedRanking(repeated, 'all', now, { maxReads: 100 });
+  assert.equal(duplicate.complete, false);
+  assert.equal(duplicate.partial, undefined);
+  assert.equal(duplicate.readCount, 100);
+});
+
+test('ranking pagination aggregates across pages and stops at the configured read ceiling', async () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+  const firstPage = Array.from({ length: 50 }, (_, index) => rankingDocument(index + 1, 2));
+  const secondPage = Array.from({ length: 20 }, (_, index) => rankingDocument(index + 51, 1));
+  const pagedFirestore = allTimeFirestore({ pages: [firstPage, secondPage, []] });
+  const paged = await readPreaggregatedRanking(pagedFirestore, 'all', now, { maxReads: 100 });
+  assert.equal(paged.complete, true);
+  assert.equal(paged.readCount, 70);
+  assert.equal(paged.items.length, 70);
+  assert.equal(paged.items[0].views, 2);
+
+  const ceilingFirestore = allTimeFirestore({
+    pages: [firstPage, Array.from({ length: 50 }, (_, index) => rankingDocument(index + 51, 1))],
+  });
+  const ceiling = await readPreaggregatedRanking(ceilingFirestore, 'all', now, { maxReads: 100 });
+  assert.equal(ceiling.complete, false);
+  assert.equal(ceiling.readCount, 100);
+  assert.equal(ceiling.readCeiling, 100);
+});
+
+test('ranking read ceiling is shared, strictly bounded, and uses the remaining allowance', async () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+  let requestedLimits = [];
+  let reads = 0;
+  const firestore = {
+    collection(name) {
+      assert.equal(name, 'anime_ranking_totals');
+      return {
+        orderBy() { return this; },
+        limit(size) {
+          requestedLimits.push(size);
+          return this;
+        },
+        startAfter() { return this; },
+        async get() {
+          const remaining = 1000 - reads;
+          const requested = requestedLimits[requestedLimits.length - 1];
+          const size = Math.min(requested, remaining);
+          const page = Array.from({ length: size }, (_, index) =>
+            rankingDocument(reads + index + 1, 1)
+          );
+          reads += page.length;
+          return { docs: page };
+        },
+      };
+    },
+  };
+
+  const ranking = await readPreaggregatedRanking(firestore, 'all', now, {
+    maxReads: 1000,
+  });
+  assert.equal(ranking.readCount, 1000);
+  assert.equal(ranking.readCount <= ranking.readCeiling, true);
+  assert.equal(ranking.complete, false);
+  assert.equal(requestedLimits.at(-1), 50);
+  assert.equal(requestedLimits.every(limit => limit <= 50), true);
+  assert.equal(requestedLimits.length, 20);
+});
+
+test('final ranking query requests only remaining read allowance', async () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+  let requestedLimits = [];
+  let reads = 0;
+  const firestore = {
+    collection(name) {
+      assert.equal(name, 'anime_ranking_totals');
+      return {
+        orderBy() { return this; },
+        limit(size) {
+          requestedLimits.push(size);
+          return this;
+        },
+        startAfter() { return this; },
+        async get() {
+          const remaining = 67 - reads;
+          const requested = requestedLimits[requestedLimits.length - 1];
+          const size = Math.min(requested, remaining);
+          const page = Array.from({ length: size }, (_, index) =>
+            rankingDocument(reads + index + 1, 1)
+          );
+          reads += page.length;
+          return { docs: page };
+        },
+      };
+    },
+  };
+
+  const ranking = await readPreaggregatedRanking(firestore, 'all', now, {
+    maxReads: 67,
+  });
+  assert.deepEqual(requestedLimits, [50, 17]);
+  assert.equal(ranking.readCount, 67);
+  assert.equal(ranking.readCount <= 67, true);
+  assert.equal(ranking.complete, false);
+});
+
+test('ranking API exposes incomplete status and preserves available results', async () => {
+  const handler = createAnalyticsHandler({
+    getServices: () => ({
+      firestore: allTimeFirestore({
+        pages: [
+          Array.from({ length: 50 }, (_, index) => rankingDocument(index + 1, 1)),
+          Array.from({ length: 50 }, (_, index) => rankingDocument(index + 51, 1)),
+        ],
+      }),
+    }),
+    clock: () => new Date('2026-12-21T12:00:00.000Z'),
+    logger: { error() {} },
+  });
+  const previousCeiling = process.env.ANIME_RANKING_MAX_READS;
+  process.env.ANIME_RANKING_MAX_READS = '100';
+  try {
+    const response = makeResponse();
+    await handler(makeRequest({ mode: 'rankings', period: 'all' }), response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.complete, false);
+    assert.equal(response.body.partial, true);
+    assert.equal(response.body.readCount, 100);
+    assert.equal(response.body.readCeiling, 100);
+    assert.equal(response.body.items.length, 100);
+  } finally {
+    if (previousCeiling === undefined) delete process.env.ANIME_RANKING_MAX_READS;
+    else process.env.ANIME_RANKING_MAX_READS = previousCeiling;
+  }
+});
+
+test('all four ranking periods return valid period windows and all-time aggregate results', async () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+  for (const period of ['today', 'week', 'month', 'all']) {
+    const firestore = period === 'all'
+      ? allTimeFirestore({ pages: [[rankingDocument(1, 3)]] })
+      : {
+          collectionGroup() {
+            return {
+              where() { return this; },
+              orderBy() { return this; },
+              limit() { return this; },
+              async get() {
+                return { docs: [rankingDocument(1, 3)] };
+              },
+            };
+          },
+        };
+    const ranking = await readPreaggregatedRanking(firestore, period, now, { maxReads: 100 });
+    assert.equal(ranking.complete, true);
+    assert.equal(ranking.items[0].animeId, 'mal:1');
+    assert.ok(ranking.items[0].views >= 3);
+  }
+});
+
+test('Preview ranking falls back to the existing production ranking API when Firebase Admin is unavailable', async () => {
+  const previousEnvironment = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = 'preview';
+  try {
+    let requestedUrl;
+    const handler = createAnalyticsHandler({
+      getServices: () => {
+        throw new Error('Firebase Admin is not configured.');
+      },
+      clock: () => new Date('2026-12-21T12:00:00.000Z'),
+      fetchImpl: async url => {
+        requestedUrl = url.toString();
+        return {
+          ok: true,
+          async json() {
+            return {
+              period: 'week',
+              items: [{ animeId: 'mal:20', slug: 'naruto--20', views: 3 }],
+              complete: true,
+              partial: false,
+            };
+          },
+        };
+      },
+      logger: { error() {}, warn() {} },
+    });
+    const response = makeResponse();
+    await handler(makeRequest({ mode: 'rankings', period: 'week' }), response);
+
+    assert.equal(requestedUrl, 'https://www.animoro.in/api/ranking?period=week');
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.previewFallback, true);
+    assert.equal(response.body.complete, true);
+    assert.equal(response.body.partial, false);
+    assert.equal(response.body.items[0].slug, 'naruto--20');
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previousEnvironment;
+  }
+});
+
+test('Preview ranking fallback preserves partial status', async () => {
+  const previousEnvironment = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = 'preview';
+  try {
+    const handler = createAnalyticsHandler({
+      getServices: () => {
+        throw new Error('Firebase Admin is not configured.');
+      },
+      fetchImpl: async () => ({
+        ok: true,
+        async json() {
+          return {
+            period: 'week',
+            items: [{ animeId: 'mal:20', slug: 'naruto--20', views: 3 }],
+            complete: false,
+            partial: true,
+          };
+        },
+      }),
+      logger: { error() {}, warn() {} },
+    });
+    const response = makeResponse();
+    await handler(makeRequest({ mode: 'rankings', period: 'week' }), response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.complete, false);
+    assert.equal(response.body.partial, true);
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previousEnvironment;
+  }
 });
 
 test('ranking API rejects unsupported periods', async () => {

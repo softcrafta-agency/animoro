@@ -90,12 +90,25 @@ test('homepage metadata and structured data declare the Animoro identity and fun
 });
 
 test('homepage ranking uses the active period parameter and never references an undeclared period', () => {
-  assert.match(homeJs, /function renderHeroFeature\(anime, period = 'week'\)/);
+  assert.match(homeJs, /function renderHeroFeature\(anime, period = 'week', label = ''\)/);
   const renderFunction = homeJs.match(/function renderHeroFeature[\s\S]*?\/\* ---------- Trending/)?.[0] || '';
   assert.doesNotMatch(renderFunction, /activePeriod/);
   assert.match(homeJs, /periodLabels\[period\]/);
   assert.match(homeJs, /periodLabels\[activePeriod\]/);
   assert.match(homeJs, /Most watched \$\{periodLabels\[period\]\.toLowerCase\(\)\}/);
+});
+
+test('homepage full ranking section does not cap full ranking cards', () => {
+  assert.match(homeJs, /loadWeeklyHeroFeature/);
+  assert.doesNotMatch(homeJs, /\/api\/ranking\?period=\$\{[^}]+\}&limit=/);
+  assert.doesNotMatch(homeJs, /fillPosters\(rail, trendingCache, \{ limit: 10/);
+  assert.doesNotMatch(homeJs, /heroFeature[\s\S]*One Piece/i);
+});
+
+test('homepage global popular hero uses AniList/Jikan global popularity rather than visitor rankings', () => {
+  assert.match(homeJs, /resource=global-popular-week/);
+  assert.doesNotMatch(homeJs, /loadWeeklyHeroFeature[\s\S]*fetch\('\/api\/ranking\?period=week'/);
+  assert.match(homeJs, /Most Popular This Week/);
 });
 
 test('About page publisher information and FAQ schema match visible site coverage', () => {

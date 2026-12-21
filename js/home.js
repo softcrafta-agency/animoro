@@ -50,7 +50,7 @@ function renderHeroWall(items) {
   }));
 }
 
-function renderHeroFeature(anime, period = 'week') {
+function renderHeroFeature(anime, period = 'week', label = '') {
   const link = $('heroFeature');
   if (!link) return;
   if (!anime) {
@@ -60,8 +60,73 @@ function renderHeroFeature(anime, period = 'week') {
   const periodLabels = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
   link.href = createPosterCard(anime, { save: false }).querySelector('a').getAttribute('href');
   link.innerHTML = `<img src="${escapeHtml(getSafeImageUrl(anime.coverImage, '/favicon.svg'))}" alt="" width="44" height="62" />
-    <span><small>Most watched ${periodLabels[period].toLowerCase()}</small><strong>${escapeHtml(anime.title)}</strong></span>`;
+    <span><small>${escapeHtml(label || `Most watched ${periodLabels[period].toLowerCase()}`)}</small><strong>${escapeHtml(anime.title)}</strong></span>`;
   link.hidden = false;
+}
+
+export function getFirstRankingItem(ranking) {
+  const items = safeList(ranking?.items);
+  return items.find(item => item && typeof item === 'object' && (item.animeId || item.slug)) || null;
+}
+
+async function hydrateRankingItem(item) {
+  const malMatch = /^mal:(\d+)$/.exec(item?.animeId || '');
+  if (malMatch) {
+    try {
+      const detail = await getAnimeDetails(Number(malMatch[1]));
+      return { ...detail.anime, rankingViews: item.views };
+    } catch {}
+  }
+  const search = await getAnimeDirectory({ query: item?.title || item?.slug, limit: 5 }).catch(() => ({ items: [] }));
+  const match = safeList(search.items).find(anime =>
+    anime.title?.toLowerCase() === item?.title?.toLowerCase() ||
+    anime.slug === item?.slug
+  );
+  return match ? { ...match, rankingViews: item.views } : {
+    id: item.animeId,
+    malId: malMatch ? Number(malMatch[1]) : null,
+    slug: item.slug,
+    title: item.title || '',
+    coverImage: '/favicon.svg',
+    rankingViews: item.views,
+  };
+}
+
+async function loadWeeklyHeroFeature() {
+  const link = $('heroFeature');
+  try {
+    const response = await fetch('/api/jikan?provider=unified&resource=global-popular-week&page=1&limit=20', {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`Global popular anime request failed (${response.status}).`);
+    const ranking = await response.json();
+    const first = safeList(ranking.data)[0];
+    if (!first) {
+      renderHeroFeature(null, 'week');
+      return;
+    }
+    const anime = normalizeGlobalPopularHeroItem(first);
+    if (!anime?.title) {
+      renderHeroFeature(null, 'week');
+      return;
+    }
+    renderHeroFeature(anime, 'week', ranking.label || 'Most Popular This Week');
+  } catch (error) {
+    console.warn('Weekly global popular anime could not be loaded.', error);
+    if (link) link.hidden = true;
+  }
+}
+
+function normalizeGlobalPopularHeroItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const malId = Number(item.malId);
+  const anilistId = Number(item.anilistId);
+  return {
+    ...item,
+    malId: Number.isInteger(malId) && malId > 0 ? malId : null,
+    anilistId: Number.isInteger(anilistId) && anilistId > 0 ? anilistId : null,
+    coverImage: item.coverImage || item.poster || item.image || '',
+  };
 }
 
 /* ---------- Trending, popular, seasonal ---------- */
@@ -69,54 +134,26 @@ async function loadTrending() {
   const rail = $('trendingRail');
   showLoading(rail, 6);
   renderHeroWall([]);
-  const activePeriod = document.querySelector('#rankingPeriodTabs [aria-selected="true"]')?.dataset.rankingPeriod || 'week';
+
   try {
-    const response = await fetch(`/api/ranking?period=${encodeURIComponent(activePeriod)}&limit=10`, {
-      headers: { Accept: 'application/json' },
+    const { items } = await getAnimeDirectory({
+      status: 'airing',
+      orderBy: 'members',
+      sort: 'desc',
+      limit: 25,
     });
-    if (!response.ok) throw new Error(`Ranking request failed (${response.status}).`);
-    const ranking = await response.json();
-    const rankItems = safeList(ranking.items);
-    const hydrated = await Promise.all(rankItems.map(async item => {
-      const malMatch = /^mal:(\d+)$/.exec(item.animeId || '');
-      if (malMatch) {
-        try {
-          const detail = await getAnimeDetails(Number(malMatch[1]));
-          return { ...detail.anime, rankingViews: item.views };
-        } catch {}
-      }
-      const search = await getAnimeDirectory({ query: item.title, limit: 5 }).catch(() => ({ items: [] }));
-      const match = safeList(search.items).find(anime =>
-        anime.title?.toLowerCase() === item.title?.toLowerCase() ||
-        anime.slug === item.slug
-      );
-      return match ? { ...match, rankingViews: item.views } : {
-        id: item.animeId,
-        malId: malMatch ? Number(malMatch[1]) : null,
-        slug: item.slug,
-        title: item.title,
-        coverImage: '/favicon.svg',
-        rankingViews: item.views,
-      };
-    }));
-    trendingCache = hydrated.filter(anime => anime?.title);
-    if (!trendingCache.length) {
-      showState(rail, { title: 'No ranked anime yet', message: 'There are not enough consented detail-page views for this period.' });
-      renderHeroFeature(null, activePeriod);
-      $('trendingPeriodNote').textContent = 'No qualifying view data for this period.';
-    } else {
-      fillPosters(rail, trendingCache, { limit: 10, ranked: true, eager: true });
-      renderHeroWall(trendingCache);
-      renderHeroFeature(trendingCache[0], activePeriod);
-      renderSimilarSeeds(trendingCache);
-    }
-    const periodLabels = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
-    $('trendingHeading').textContent = `Most watched ${periodLabels[activePeriod].toLowerCase()}`;
-    $('trendingPeriodNote').textContent = `${periodLabels[activePeriod]}: real Animoro detail-page views.`;
-    const updated = ranking.lastUpdatedAt ? new Date(ranking.lastUpdatedAt) : null;
-    $('trendingUpdatedAt').textContent = updated && !Number.isNaN(updated.getTime())
-      ? `Last updated ${updated.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC`
-      : 'Last-updated time unavailable';
+
+    trendingCache = safeList(items);
+
+    fillPosters(rail, trendingCache, {
+      limit: 10,
+      ranked: true,
+      eager: true,
+    });
+
+    renderHeroWall(trendingCache);
+    renderSimilarSeeds(trendingCache);
+
     if (similarWaiting) { similarWaiting = false; loadSimilar(trendingCache[0]); }
   } catch (error) {
     console.error('Trending anime failed to load.', error);
@@ -396,36 +433,15 @@ function setupLazySections() {
   sections.forEach(section => observer.observe(section));
 }
 
-function setupRankingTabs() {
-  const tabs = [...document.querySelectorAll('#rankingPeriodTabs [data-ranking-period]')];
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    tabs.forEach(other => {
-      const active = other === tab;
-      other.classList.toggle('is-active', active);
-      other.setAttribute('aria-selected', String(active));
-    });
-    loadTrending();
-  }));
-  document.getElementById('rankingPeriodTabs')?.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    const index = tabs.indexOf(document.activeElement);
-    if (index < 0) return;
-    event.preventDefault();
-    const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
-    next.focus();
-    next.click();
-  });
-}
-
 function init() {
   setupMobileNav();
   attachSuggestions($('homeSearchInput'), { onSubmit: query => window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html') });
   renderMoods();
   renderGenreCloud();
   setupSeasonTabs();
-  setupRankingTabs();
   setupSimilarPicker();
   document.querySelectorAll('.rail').forEach(enhanceRail);
+  loadWeeklyHeroFeature();
   loadTrending().then(() => { loadPopular(); loadSeason('now'); });
   setupLazySections();
 }

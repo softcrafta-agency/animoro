@@ -22,6 +22,7 @@ import {
 } from './_lib/analytics.js';
 
 const PAGE_SIZE = 50;
+export const RANKING_READ_CEILING = 1000;
 const SCAN_SIZE = 150;
 const MAX_SCANNED_EVENTS = 3000;
 const DAY_MS = 86400000;
@@ -412,10 +413,73 @@ async function readEventPage(firestore, range, queryParams, visitorId = '') {
   };
 }
 
-async function readPreaggregatedRanking(firestore, period, now, limit) {
+export async function readPreaggregatedRanking(firestore, period, now, {
+  maxReads = RANKING_READ_CEILING,
+} = {}) {
   const counts = new Map();
   const metadata = new Map();
   let latestUpdatedAt = null;
+  let reads = 0;
+  let incomplete = false;
+
+  function cursorIdentity(document) {
+    if (typeof document?.ref?.path === 'string') return document.ref.path;
+    if (typeof document?.id === 'string') return document.id;
+    const data = document?.data?.();
+    return data?.animeId && data?.bucket
+      ? `${data.bucket}:${data.animeId}`
+      : data?.animeId
+        ? String(data.animeId)
+        : '';
+  }
+
+  async function readAllPages(query) {
+    const documents = [];
+    let cursorId = '';
+    let cursorDocument = null;
+    while (true) {
+      const remainingReads = maxReads - reads;
+      if (remainingReads <= 0) {
+        incomplete = true;
+        break;
+      }
+      const queryAllowance = Math.min(PAGE_SIZE, remainingReads);
+      let pageQuery = query.limit(queryAllowance);
+      if (cursorId) {
+        if (typeof pageQuery.startAfter !== 'function') {
+          incomplete = true;
+          break;
+        }
+        pageQuery = pageQuery.startAfter(cursorDocument);
+      }
+      const snapshot = await pageQuery.get();
+      let page = snapshot.docs || [];
+      if (page.length > queryAllowance) page = page.slice(0, queryAllowance);
+      reads += page.length;
+      documents.push(...page);
+      if (page.length === 0) break;
+
+      const lastDocument = page[page.length - 1];
+      const nextCursorId = cursorIdentity(lastDocument);
+      if (!nextCursorId) {
+        incomplete = true;
+        break;
+      }
+      if (nextCursorId === cursorId) {
+        incomplete = true;
+        break;
+      }
+      cursorId = nextCursorId;
+      cursorDocument = lastDocument;
+
+      if (page.length < queryAllowance) break;
+      if (reads >= maxReads) {
+        incomplete = true;
+        break;
+      }
+    }
+    return documents;
+  }
   let buckets = [];
   if (period === 'today') {
     const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -436,11 +500,10 @@ async function readPreaggregatedRanking(firestore, period, now, limit) {
   }
 
   if (period === 'all') {
-    const snapshot = await firestore.collection('anime_ranking_totals')
-      .orderBy('views', 'desc')
-      .limit(limit)
-      .get();
-    for (const document of snapshot.docs) {
+    const query = firestore.collection('anime_ranking_totals')
+      .orderBy('views', 'desc');
+    const documents = await readAllPages(query);
+    for (const document of documents) {
       const data = document.data();
       if (!data?.animeId || !data?.slug) continue;
       counts.set(data.animeId, Number(data.views || 0));
@@ -452,12 +515,11 @@ async function readPreaggregatedRanking(firestore, period, now, limit) {
   } else {
     const collectionName = period === 'today' ? 'anime_ranking_hourly' : 'anime_ranking_daily';
     for (const bucket of buckets) {
-      let query = firestore.collectionGroup('anime')
+      const query = firestore.collectionGroup('anime')
         .where('bucket', '==', bucket)
-        .orderBy('views', 'desc')
-        .limit(PAGE_SIZE);
-      const snapshot = await query.get();
-      for (const document of snapshot.docs) {
+        .orderBy('views', 'desc');
+      const documents = await readAllPages(query);
+      for (const document of documents) {
         const data = document.data();
         if (!data?.animeId || !data?.slug) continue;
         counts.set(data.animeId, (counts.get(data.animeId) || 0) + Number(data.views || 0));
@@ -477,11 +539,13 @@ async function readPreaggregatedRanking(firestore, period, now, limit) {
     .sort((left, right) =>
       right.views - left.views ||
       left.slug.localeCompare(right.slug)
-    )
-    .slice(0, limit);
+    );
   return {
     items,
     lastUpdatedAt: latestUpdatedAt ? new Date(latestUpdatedAt).toISOString() : null,
+    complete: !incomplete,
+    readCount: reads,
+    readCeiling: maxReads,
   };
 }
 
@@ -490,6 +554,7 @@ export function createAnalyticsHandler({
   getServices = getAdminServices,
   clock = () => new Date(),
   logger = console,
+  fetchImpl = fetch,
 } = {}) {
   return async function analyticsHandler(request, response) {
     if (request.method !== 'GET') {
@@ -504,28 +569,65 @@ export function createAnalyticsHandler({
       if (!RANKING_PERIODS.has(period)) {
         return sendJson(response, 400, { error: 'period must be today, week, month, or all.' });
       }
-      const limit = Math.max(1, Math.min(50, Number.parseInt(params.limit || '10', 10) || 10));
       const window = getUtcRankingWindow(period, now);
       try {
         const { firestore } = getServices();
-        const ranking = await readPreaggregatedRanking(firestore, period, now, limit);
+        const configuredCeiling = Number.parseInt(process.env.ANIME_RANKING_MAX_READS || '', 10);
+        const rankingReadCeiling = Number.isInteger(configuredCeiling) && configuredCeiling >= 50
+          ? configuredCeiling
+          : RANKING_READ_CEILING;
+        const ranking = await readPreaggregatedRanking(firestore, period, now, {
+          maxReads: rankingReadCeiling,
+        });
         response.statusCode = 200;
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
         response.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30');
         response.setHeader('X-Content-Type-Options', 'nosniff');
-        return response.end(JSON.stringify({
+        return         response.end(JSON.stringify({
           period,
           timeZone: 'UTC',
           start: window.start.toISOString(),
           end: window.end.toISOString(),
           lastUpdatedAt: ranking.lastUpdatedAt,
           items: ranking.items,
+          complete: ranking.complete,
+          partial: !ranking.complete,
+          readCount: ranking.readCount,
+          readCeiling: ranking.readCeiling,
           source: period === 'all'
             ? 'Animoro consented detail-page analytics; all-time totals cover the post-ranking-aggregation period'
             : 'Animoro consented detail-page analytics',
         }));
       } catch (error) {
         logger.error('Anime ranking query failed.', error);
+        if (process.env.VERCEL_ENV === 'preview') {
+          try {
+            const productionUrl = new URL('/api/ranking', 'https://www.animoro.in');
+            productionUrl.searchParams.set('period', period);
+            const upstream = await fetchImpl(productionUrl, {
+              headers: { Accept: 'application/json' },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (upstream.ok) {
+              const payload = await upstream.json();
+              if (payload && Array.isArray(payload.items) && typeof payload.period === 'string') {
+                response.statusCode = 200;
+                response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                response.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30');
+                response.setHeader('X-Content-Type-Options', 'nosniff');
+                response.setHeader('X-Ranking-Source', 'production-preview-fallback');
+                return response.end(JSON.stringify({
+                  ...payload,
+                  previewFallback: true,
+                  complete: payload.partial === true ? false : payload.complete !== false,
+                  partial: payload.partial === true,
+                }));
+              }
+            }
+          } catch (fallbackError) {
+            logger.warn?.('Preview ranking fallback failed.', fallbackError?.message || fallbackError);
+          }
+        }
         return sendJson(response, 503, { error: 'Rankings are temporarily unavailable.' });
       }
     }

@@ -4,6 +4,8 @@ import { createJikanProvider } from './_lib/anime-providers/jikan.js';
 import { createAnimeService, ANIME_CACHE_TTL } from './_lib/anime-providers/anime-service.js';
 import { AnimeCache } from './_lib/anime-providers/anime-cache.js';
 import { TENRAI_GENRES } from '../js/tenrai-genres.js';
+import { createGlobalPopularWeekService } from './_lib/anime-providers/global-popular-week.js';
+import { AnimeCache as ProviderAnimeCache } from './_lib/anime-providers/anime-cache.js';
 
 const UPSTREAM_TIMEOUT_MS = 9000;
 const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
@@ -13,6 +15,10 @@ const UNIFIED_SERVICE = createAnimeService({
   jikan: createJikanProvider({ timeoutMs: 3500, requestGapMs: 0 }),
   cache: UNIFIED_CACHE,
   ttl: ANIME_CACHE_TTL,
+});
+const GLOBAL_POPULAR_WEEK_SERVICE = createGlobalPopularWeekService({
+  animeService: UNIFIED_SERVICE,
+  cache: new ProviderAnimeCache(),
 });
 
 function positiveInteger(value, fallback, maximum) {
@@ -62,7 +68,18 @@ async function handleUnifiedAnime(request, response, logger = console) {
 
   try {
     let result;
-    if (resource === 'detail') {
+    if (resource === 'global-popular-week') {
+      result = await GLOBAL_POPULAR_WEEK_SERVICE.get({ page, limit, now: new Date() });
+      return sendJson(response, 200, request.method === 'HEAD' ? {} : {
+        data: (result.items || []).slice(0, limit),
+        source: result.source || '',
+        cached: Boolean(result.cached),
+        stale: Boolean(result.stale),
+        weekKey: result.weekKey,
+        fallbackWeekKey: result.fallbackWeekKey || '',
+        label: result.label,
+      }, 'public, s-maxage=900, stale-while-revalidate=604800');
+    } else if (resource === 'detail') {
       const malId = positiveInteger(query.id || query.mal_id, 0, Number.MAX_SAFE_INTEGER);
       const anilistId = positiveInteger(query.anilist_id, 0, Number.MAX_SAFE_INTEGER);
       result = await UNIFIED_SERVICE.details(anilistId || null, malId || null);
