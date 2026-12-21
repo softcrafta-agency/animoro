@@ -13,7 +13,14 @@ globalThis.window = {
   clearTimeout: id => globalThis.clearTimeout(id),
 };
 
-const { getAnimeDirectory, getAnimeSchedules, getUpcomingAnime, normalizeAnime } = await import('./anime-api.js');
+const {
+  getAnimeDirectory,
+  getAnimeSchedules,
+  getUpcomingAnime,
+  getCurrentSeasonAnime,
+  getSeasonalAnime,
+  normalizeAnime,
+} = await import('./anime-api.js');
 
 function response(status, payload) {
   return {
@@ -37,7 +44,7 @@ function animeRecord(overrides = {}) {
   };
 }
 
-test('Tenrai catalogue responses normalize real catalogue fields and preserve MAL detail IDs', async () => {
+test('unified catalogue responses normalize real catalogue fields and preserve MAL detail IDs', async () => {
   storage.clear();
   let requestUrl;
   globalThis.fetch = async url => {
@@ -50,7 +57,7 @@ test('Tenrai catalogue responses normalize real catalogue fields and preserve MA
 
   const result = await getAnimeDirectory({ query: 'naruto', page: 2, limit: 1 });
 
-  assert.match(requestUrl, /^\/api\/tenrai\?/);
+  assert.match(requestUrl, /^\/api\/jikan\?provider=unified&/);
   assert.equal(new URL(requestUrl, 'https://www.animoro.in').searchParams.get('q'), 'naruto');
   assert.equal(result.items[0].source, 'tenrai');
   assert.equal(result.items[0].malId, 20);
@@ -61,6 +68,38 @@ test('Tenrai catalogue responses normalize real catalogue fields and preserve MA
   assert.equal(result.items[0].ratingProvider, 'MyAnimeList');
   assert.equal(result.items[0].ratingScale, 10);
   assert.equal(result.pagination.has_next_page, true);
+});
+
+test('unified discovery migrates list, seasonal, and upcoming features while deduplicating cards', async () => {
+  storage.clear();
+  const requests = [];
+  globalThis.fetch = async url => {
+    requests.push(new URL(url, 'https://www.animoro.in'));
+    const resource = new URL(url, 'https://www.animoro.in').searchParams.get('resource');
+    const malId = resource === 'season' ? 301 : resource === 'upcoming' ? 302 : 300;
+    return response(200, {
+      data: [
+        { source: 'anilist', anilistId: malId, malId, title: `Anime ${malId}`, slug: `anime-${malId}--${malId}`, coverImage: `https://cdn.example.test/${malId}.jpg` },
+        { source: 'anilist', anilistId: malId, malId, title: `Anime ${malId}`, slug: `anime-${malId}--${malId}`, coverImage: `https://cdn.example.test/${malId}.jpg` },
+      ],
+      pagination: { current_page: 1, last_visible_page: 2, has_next_page: true },
+      source: 'anilist',
+    });
+  };
+
+  const directory = await getAnimeDirectory({ query: 'Anime', page: 1, limit: 24 });
+  const seasonal = await getSeasonalAnime({ season: 'spring', year: '2026', page: 1, limit: 24 });
+  const upcoming = await getUpcomingAnime({ page: 1, limit: 24 });
+  const current = await getCurrentSeasonAnime({ page: 1, limit: 24 });
+
+  assert.equal(directory.items.length, 1);
+  assert.equal(directory.items[0].malId, 300);
+  assert.equal(directory.source, 'anilist');
+  assert.equal(seasonal.items.length, 1);
+  assert.equal(upcoming.items.length, 1);
+  assert.equal(current.items.length, 1);
+  assert.ok(requests.every(url => url.pathname === '/api/jikan'));
+  assert.equal(directory.pagination.has_next_page, true);
 });
 
 test('Tenrai directory sort fields use the correct fields and directions', async () => {
@@ -231,13 +270,14 @@ test('reset filter defaults request the unfiltered popular directory', async () 
   assert.equal(params.get('page'), '1');
 });
 
-test('Tenrai upcoming catalogue falls back to anime marked upcoming when seasonal data is empty', async () => {
+test('unified upcoming catalogue falls back to Tenrai seasonal and status compatibility records', async () => {
   storage.clear();
   const requestedResources = [];
   globalThis.fetch = async url => {
     const params = new URL(url, 'https://www.animoro.in').searchParams;
     const resource = params.get('resource');
     requestedResources.push(resource);
+    if (url.startsWith('/api/jikan?provider=unified&')) return response(503, { error: 'Providers unavailable' });
     if (resource === 'upcoming') return response(200, { data: [], pagination: { has_next_page: false } });
     return response(200, {
       data: [animeRecord({ mal_id: 999, title: 'Upcoming Test', status: 'Not yet aired', aired: { from: null, prop: { from: {} } } })],
@@ -247,7 +287,7 @@ test('Tenrai upcoming catalogue falls back to anime marked upcoming when seasona
 
   const result = await getUpcomingAnime({ page: 1, limit: 5 });
 
-  assert.deepEqual(requestedResources, ['upcoming', 'anime']);
+  assert.deepEqual(requestedResources, ['upcoming', 'upcoming', 'anime']);
   assert.equal(result.fallbackUsed, true);
   assert.equal(result.items[0].title, 'Upcoming Test');
   assert.equal(result.items[0].status, 'upcoming');

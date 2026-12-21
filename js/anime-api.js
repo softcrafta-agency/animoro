@@ -10,6 +10,71 @@ const REQUEST_GAP_MS = 510;
 const VALID_TYPES = new Set(['tv', 'movie', 'ova', 'ona', 'special', 'music', 'cm', 'pv', 'tv_special']);
 const VALID_SEASONS = new Set(['winter', 'spring', 'summer', 'fall']);
 
+async function fetchUnifiedAnime(path) {
+  const response = await fetch(`/api/jikan?provider=unified&${path}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {}
+    const error = new Error(body?.error || `Anime provider request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('Anime provider returned invalid JSON.');
+  }
+  if (!payload || !Array.isArray(payload.data) || (payload.pagination && typeof payload.pagination !== 'object')) {
+    throw new Error('Anime provider returned an invalid anime data response.');
+  }
+  return payload;
+}
+
+function normalizeUnifiedAnime(item, kind = 'anime') {
+  if (!item || typeof item !== 'object') return null;
+  if (item.source === 'tenrai' || item.mal_id) return normalizeAnime(item, kind);
+  const malId = Number(item.malId);
+  const title = String(item.title || item.titleEnglish || item.titleRomaji || 'Untitled anime').trim();
+  const anilistId = Number(item.anilistId);
+  const slug = typeof item.slug === 'string' && item.slug
+    ? item.slug
+    : normalizeAnimeSlug(title);
+  const coverImage = String(item.coverImage || item.poster || item.image || '');
+  return {
+    ...item,
+    id: Number.isInteger(malId) && malId > 0
+      ? `mal-${malId}`
+      : Number.isInteger(anilistId) && anilistId > 0
+        ? `anilist-${anilistId}`
+        : slug,
+    malId: Number.isInteger(malId) && malId > 0 ? malId : null,
+    anilistId: Number.isInteger(anilistId) && anilistId > 0 ? anilistId : null,
+    slug,
+    title,
+    englishTitle: item.titleEnglish || item.englishTitle || '',
+    japaneseTitle: item.titleNative || item.titleRomaji || item.japaneseTitle || '',
+    alternativeTitles: Array.isArray(item.alternativeTitles) ? item.alternativeTitles : [],
+    coverImage,
+    poster: coverImage,
+    bannerImage: item.bannerImage || '',
+    genres: Array.isArray(item.genres) ? item.genres : [],
+    themes: Array.isArray(item.themes) ? item.themes : [],
+    rating: item.rating || item.score || '',
+    ratingProvider: item.ratingProvider || (item.source === 'anilist' ? 'AniList' : item.source === 'jikan' ? 'MyAnimeList' : ''),
+    ratingScale: item.ratingScale || (item.rating || item.score ? 10 : null),
+    releaseYear: item.releaseYear || (item.year ? String(item.year) : ''),
+    season: item.season || '',
+    episodes: item.episodes ?? '',
+    popularity: item.popularity || '',
+  };
+}
+
 let requestChain = Promise.resolve();
 let lastRequestAt = 0;
 const inFlightRequests = new Map();
@@ -360,7 +425,11 @@ function normalizeSort(options = {}) {
 }
 
 function mapItems(payload, kind = 'anime') {
-  return payload.data.map(item => normalizeAnime(item, kind));
+  return payload.data
+    .map(item => item?.source === 'anilist' || item?.source === 'jikan'
+      ? normalizeUnifiedAnime(item, kind)
+      : normalizeAnime(item, kind))
+    .filter(item => item?.title);
 }
 
 function directoryPeriodOptions(options = {}) {
@@ -393,12 +462,40 @@ export async function getAnimeDirectory(options = {}) {
     ...directoryRefinements(options),
     ...normalizeSort(options),
   });
-  const payload = await requestTenrai(params);
-  return {
-    items: mapItems(payload),
-    pagination: payload.pagination || {},
-    stale: Boolean(payload.stale),
-  };
+  try {
+    const payload = await fetchUnifiedAnime(params);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: payload.source || 'providers',
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const payload = await requestTenrai(params);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: 'tenrai',
+    };
+  }
+}
+
+function deduplicateAnimeItems(items) {
+  const seen = new Set();
+  return (Array.isArray(items) ? items : []).filter(item => {
+    const key = item?.malId
+      ? `mal:${item.malId}`
+      : item?.anilistId
+        ? `anilist:${item.anilistId}`
+        : item?.slug
+          ? `slug:${item.slug}`
+          : '';
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export async function getTopAnime(limit = 6) {
@@ -443,12 +540,24 @@ function upcomingQueryOptions(options = {}) {
 
 async function searchUpcomingAnime(options = {}) {
   const path = buildRequestPath('anime', upcomingQueryOptions(options));
-  const payload = await requestTenrai(path);
-  return {
-    items: mapItems(payload, 'upcoming'),
-    pagination: payload.pagination || {},
-    stale: Boolean(payload.stale),
-  };
+  try {
+    const payload = await fetchUnifiedAnime(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload, 'upcoming')),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: payload.source || 'providers',
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const payload = await requestTenrai(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload, 'upcoming')),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: 'tenrai',
+    };
+  }
 }
 
 export async function getUpcomingAnime(options = {}) {
@@ -460,19 +569,35 @@ export async function getUpcomingAnime(options = {}) {
     filter: options.type || '',
     genres: requestGenre(options),
   });
-  const payload = await requestTenrai(path);
-  const items = mapItems(payload, 'upcoming');
-  if (items.length) {
+  try {
+    const payload = await fetchUnifiedAnime(path);
     return {
-      items,
+      items: deduplicateAnimeItems(mapItems(payload, 'upcoming')),
       pagination: payload.pagination || {},
       stale: Boolean(payload.stale),
-      source: 'seasons-upcoming',
+      source: payload.source || 'providers',
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const payload = await requestTenrai(path);
+    const items = mapItems(payload, 'upcoming');
+    if (items.length) {
+      return {
+        items: deduplicateAnimeItems(items),
+        pagination: payload.pagination || {},
+        stale: Boolean(payload.stale),
+        source: 'seasons-upcoming',
+      };
+    }
+    const fallbackPayload = await requestTenrai(buildRequestPath('anime', upcomingQueryOptions(options)));
+    return {
+      items: deduplicateAnimeItems(mapItems(fallbackPayload, 'upcoming')),
+      pagination: fallbackPayload.pagination || {},
+      stale: Boolean(fallbackPayload.stale),
+      source: 'anime-status-upcoming',
+      fallbackUsed: true,
     };
   }
-
-  const fallback = await searchUpcomingAnime(options);
-  return { ...fallback, source: 'anime-status-upcoming', fallbackUsed: true };
 }
 
 export async function getCurrentSeasonAnime(options = {}) {
@@ -483,12 +608,24 @@ export async function getCurrentSeasonAnime(options = {}) {
     genres: requestGenre(options),
     ...normalizeSort(options),
   });
-  const payload = await requestTenrai(path);
-  return {
-    items: mapItems(payload),
-    pagination: payload.pagination || {},
-    stale: Boolean(payload.stale),
-  };
+  try {
+    const payload = await fetchUnifiedAnime(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: payload.source || 'providers',
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const payload = await requestTenrai(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: 'tenrai',
+    };
+  }
 }
 
 export async function getSeasonalAnime(options = {}) {
@@ -506,20 +643,55 @@ export async function getSeasonalAnime(options = {}) {
     genres: requestGenre(options),
     ...normalizeSort(options),
   });
-  const payload = await requestTenrai(path);
-  return {
-    items: mapItems(payload),
-    pagination: payload.pagination || {},
-    stale: Boolean(payload.stale),
-  };
+  try {
+    const payload = await fetchUnifiedAnime(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: payload.source || 'providers',
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const payload = await requestTenrai(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: payload.pagination || {},
+      stale: Boolean(payload.stale),
+      source: 'tenrai',
+    };
+  }
 }
 
 export async function getAnimeDetails(malId) {
   const id = Number.parseInt(String(malId), 10);
   if (!Number.isInteger(id) || id < 1) throw new Error('Invalid anime ID.');
-  const path = buildRequestPath('detail', { id });
-  const payload = await requestTenrai(path, DETAIL_CACHE_MS);
-  return { anime: normalizeAnime(payload.data), stale: Boolean(payload.stale) };
+  const unifiedPath = `resource=detail&id=${encodeURIComponent(id)}`;
+  try {
+    const response = await fetch(`/api/jikan?provider=unified&${unifiedPath}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error(`Unified anime detail request failed (${response.status}).`);
+    const payload = await response.json();
+    const item = payload?.data;
+    if (!item || typeof item !== 'object') throw new Error('Unified anime detail returned invalid data.');
+    const anime = normalizeUnifiedAnime(item);
+    if (!anime.malId || anime.malId !== id) {
+      anime.malId = id;
+      anime.slug = typeof anime.slug === 'string' && anime.slug
+        ? anime.slug
+        : normalizeAnimeSlug(anime.title);
+    }
+    if (anime.slug && !anime.slug.endsWith(`--${id}`)) {
+      anime.slug = `${anime.slug}--${id}`;
+    }
+    return { anime, stale: Boolean(payload.stale) };
+  } catch (error) {
+    const path = buildRequestPath('detail', { id });
+    const payload = await requestTenrai(path, DETAIL_CACHE_MS);
+    return { anime: normalizeAnime(payload.data), stale: Boolean(payload.stale) };
+  }
 }
 
 export async function getAnimeEpisodes(malId, page = 1) {

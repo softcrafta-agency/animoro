@@ -15,6 +15,11 @@ import { getGenre, getGenreSeo, getGenrePath, getRelatedGenres } from '../../js/
 import { getManhwaDetailsBySlug, getManhwaPath, getManhwaSlug } from '../../js/manhwa-service.js';
 import { createManhwaDetailStructuredData } from '../../js/manhwa-seo.js';
 import { renderManhwaCardHtml, renderManhwaDetailsHtml } from '../../js/manhwa-detail-html.js';
+import { createAniListProvider } from './anime-providers/anilist.js';
+import { createJikanProvider } from './anime-providers/jikan.js';
+import { createAnimeService, ANIME_CACHE_TTL } from './anime-providers/anime-service.js';
+import { AnimeCache } from './anime-providers/anime-cache.js';
+import { normalizeAniListAnime, normalizeJikanAnime } from './anime-providers/normalize-anime.js';
 
 const TEMPLATES = {
   anime: resolve(process.cwd(), 'dist', 'anime.html'),
@@ -157,6 +162,36 @@ function renderFacts(facts) {
   return entries ? `<dl class="anime-facts">${entries}</dl>` : '';
 }
 
+function mergeManualAnimeDetail(providerAnime, manualRecord) {
+  if (!manualRecord) return providerAnime;
+  const provider = providerAnime && typeof providerAnime === 'object' ? providerAnime : {};
+  const merged = { ...provider };
+  for (const [key, value] of Object.entries(manualRecord)) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === 'string' && !value.trim()) continue;
+    if (Array.isArray(value) && value.length === 0) continue;
+    merged[key] = value;
+  }
+  merged.id = manualRecord.id || provider.id;
+  merged.source = 'manual';
+  merged.sourceLabel = 'Animoro editorial';
+  merged.anilistId = provider.anilistId || manualRecord.anilistId || null;
+  merged.malId = Number(provider.malId) > 0
+    ? provider.malId
+    : Number(manualRecord.malId) > 0
+      ? Number(manualRecord.malId)
+      : null;
+  merged.slug = provider.malId
+    ? (provider.slug || manualRecord.slug)
+    : (manualRecord.slug || provider.slug);
+  const rating = Number(merged.rating);
+  if (Number.isFinite(rating) && rating > 0) {
+    merged.ratingProvider = manualRecord.ratingProvider || 'Animoro editorial';
+    merged.ratingScale = 10;
+  }
+  return merged;
+}
+
 function renderAnimeDetails(anime) {
   const title = anime.title || 'Anime';
   const description = anime.synopsis || `Details for ${title} on Animoro.`;
@@ -193,41 +228,76 @@ function renderUpcomingDetails(anime) {
 
 async function loadAnimeBySlug(slug, { firestore, fetchImpl }) {
   const match = ANIME_ID_PATTERN.exec(slug);
+  let manual = null;
+  if (firestore) {
+    const snapshot = await firestore.collection('anime')
+      .where('visibility', '==', 'published')
+      .where('slug', '==', slug)
+      .limit(1)
+      .get();
+    const document = snapshot.docs.find(item =>
+      item.data()?.visibility === 'published' && item.data()?.slug === slug
+    );
+    manual = document ? { id: document.id, source: 'manual', sourceLabel: 'Animoro editorial', ...document.data() } : null;
+  }
   if (match) {
-    const url = getTenraiRequestUrl({ resource: 'detail', id: match[1] });
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), TENRAI_TIMEOUT_MS);
+    let providerAnime = null;
+    let providerError = null;
     try {
-      const response = await fetchImpl(url, {
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
+      const cache = new AnimeCache();
+      const service = createAnimeService({
+        anilist: createAniListProvider({ fetchImpl }),
+        jikan: createJikanProvider({ fetchImpl }),
+        cache,
+        ttl: ANIME_CACHE_TTL,
       });
-      if (response.status === 404) return null;
-      if (!response.ok) {
-        const error = new Error(`Tenrai request failed (${response.status}).`);
-        error.status = response.status >= 500 || response.status === 429 ? 503 : 502;
+      const result = await service.details(null, Number(match[1]));
+      providerAnime = result?.item || null;
+    } catch (error) {
+      providerError = error;
+    }
+
+    if (!providerAnime) {
+      try {
+        const url = getTenraiRequestUrl({ resource: 'detail', id: match[1] });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), TENRAI_TIMEOUT_MS);
+        try {
+          const response = await fetchImpl(url, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+          });
+          if (response.status === 404) return manual ? mergeManualAnimeDetail(null, manual) : null;
+          if (!response.ok) {
+            const error = new Error(`Anime provider request failed (${response.status}).`);
+            error.status = response.status >= 500 || response.status === 429 ? 503 : 502;
+            throw error;
+          }
+          const payload = await response.json();
+          if (!isValidTenraiPayload(payload, 'detail')) {
+            throw new Error('Anime provider returned an invalid detail response.');
+          }
+          if (Number(payload.data.mal_id) !== Number(match[1])) return null;
+          providerAnime = normalizeAnime(payload.data);
+        } finally {
+          clearTimeout(timeout);
+        }
+      } catch (error) {
+        if (manual) return mergeManualAnimeDetail(null, manual);
+        if (providerError?.type === 'ProvidersUnavailable' || error.status === 503) {
+          const unavailable = new Error('Anime detail providers are temporarily unavailable.');
+          unavailable.status = 503;
+          throw unavailable;
+        }
         throw error;
       }
-      const payload = await response.json();
-      if (!isValidTenraiPayload(payload, 'detail')) {
-        throw new Error('Tenrai returned an invalid anime detail response.');
-      }
-      if (Number(payload.data.mal_id) !== Number(match[1])) return null;
-      return normalizeAnime(payload.data);
-    } finally {
-      clearTimeout(timeout);
     }
-  }
 
-  const snapshot = await firestore.collection('anime')
-    .where('visibility', '==', 'published')
-    .where('slug', '==', slug)
-    .limit(1)
-    .get();
-  const document = snapshot.docs.find(item =>
-    item.data().visibility === 'published' && item.data().slug === slug
-  );
-  return document ? { id: document.id, ...document.data() } : null;
+    if (!providerAnime) return manual ? mergeManualAnimeDetail(null, manual) : null;
+    if (providerAnime.malId && Number(providerAnime.malId) !== Number(match[1])) return null;
+    return mergeManualAnimeDetail(providerAnime, manual);
+  }
+  return manual;
 }
 
 async function loadUpcomingBySlug(firestore, slug) {

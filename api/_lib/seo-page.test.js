@@ -117,6 +117,43 @@ test('valid Firestore anime profiles render with their stored slug and no synthe
   assert.match(response.body, /Editor-managed profile\./);
 });
 
+test('MAL detail profiles merge Firestore manual fields without replacing the canonical MAL slug', async () => {
+  const handler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        anime: [{
+          title: 'Manually Edited Naruto',
+          slug: 'naruto--20',
+          visibility: 'published',
+          malId: 20,
+          synopsis: 'Manual synopsis must be preserved.',
+          coverImage: 'https://images.example.test/manual-naruto.jpg',
+        }],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async url => ({
+      status: 200,
+      ok: true,
+      async json() {
+        if (String(url).includes('graphql.anilist.co') || String(url).includes('api.jikan')) {
+          return { data: { mal_id: 20, title: 'Naruto', synopsis: 'Provider synopsis', type: 'TV' } };
+        }
+        return { data: { mal_id: 20, title: 'Naruto', synopsis: 'Provider synopsis', type: 'TV' } };
+      },
+    }),
+    logger: { error() { assert.fail('Manual and provider detail data must merge.'); } },
+  });
+  const response = createResponse();
+  await handler(request('anime', { slug: 'naruto--20' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<title>Manually Edited Naruto \| Animoro<\/title>/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto--20"/);
+  assert.match(response.body, /Manual synopsis must be preserved/);
+  assert.match(response.body, /https:\/\/images\.example\.test\/manual-naruto\.jpg/);
+});
+
 test('invalid anime and upcoming detail records return HTTP 404', async () => {
   const handler = createSeoPageHandler({
     getServices: () => ({ firestore: createFirestore() }),

@@ -1,7 +1,136 @@
 import { createJikanError, getJikanRequestUrl, isValidJikanPayload } from './_lib/jikan.js';
+import { createAniListProvider } from './_lib/anime-providers/anilist.js';
+import { createJikanProvider } from './_lib/anime-providers/jikan.js';
+import { createAnimeService, ANIME_CACHE_TTL } from './_lib/anime-providers/anime-service.js';
+import { AnimeCache } from './_lib/anime-providers/anime-cache.js';
+import { TENRAI_GENRES } from '../js/tenrai-genres.js';
 
 const UPSTREAM_TIMEOUT_MS = 9000;
 const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
+const UNIFIED_CACHE = new AnimeCache();
+const UNIFIED_SERVICE = createAnimeService({
+  anilist: createAniListProvider({ timeoutMs: 3500, requestGapMs: 0 }),
+  jikan: createJikanProvider({ timeoutMs: 3500, requestGapMs: 0 }),
+  cache: UNIFIED_CACHE,
+  ttl: ANIME_CACHE_TTL,
+});
+
+function positiveInteger(value, fallback, maximum) {
+  const number = Number.parseInt(String(value || ''), 10);
+  return Number.isInteger(number) && number > 0 && number <= maximum ? number : fallback;
+}
+
+function genreNames(query) {
+  const raw = String(query.genres || query.genre || '').trim();
+  if (!raw) return [];
+  return raw.split(',').map(value => {
+    const id = value.trim();
+    const slug = Object.entries(TENRAI_GENRES).find(([, mappedId]) => String(mappedId) === id)?.[0];
+    if (!slug) return id;
+    const name = slug.split('-').map(part => `${part.charAt(0).toUpperCase()}${part.slice(1)}`).join(' ');
+    return name === 'Sci Fi' ? 'Sci-Fi' : name;
+  }).filter(Boolean);
+}
+
+function currentSeason(date = new Date()) {
+  const month = date.getUTCMonth();
+  return {
+    season: ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'][month],
+    year: String(date.getUTCFullYear()),
+  };
+}
+
+async function handleUnifiedAnime(request, response, logger = console) {
+  const requestStartedAt = Date.now();
+  const query = request.query || {};
+  const resource = String(query.resource || 'anime').trim();
+  const page = positiveInteger(query.page, 1, 1000);
+  const limit = positiveInteger(query.limit, 24, 100);
+  const options = {
+    page,
+    limit,
+    query: String(query.q || query.query || '').trim().slice(0, 100),
+    genre: genreNames(query).join(','),
+    genres: genreNames(query),
+    type: String(query.type || '').trim().toLowerCase(),
+    status: String(query.status || '').trim().toLowerCase(),
+    season: String(query.season || '').trim().toLowerCase(),
+    year: String(query.year || query.season_year || '').trim(),
+    orderBy: String(query.order_by || 'popularity').trim().toLowerCase(),
+    sort: String(query.sort || 'asc').trim().toLowerCase(),
+  };
+
+  try {
+    let result;
+    if (resource === 'detail') {
+      const malId = positiveInteger(query.id || query.mal_id, 0, Number.MAX_SAFE_INTEGER);
+      const anilistId = positiveInteger(query.anilist_id, 0, Number.MAX_SAFE_INTEGER);
+      result = await UNIFIED_SERVICE.details(anilistId || null, malId || null);
+      const detailsDiagnostics = result.diagnostics || {};
+      logger.info?.('Unified anime provider', {
+        resource,
+        attempted: detailsDiagnostics.attempted,
+        selected: detailsDiagnostics.selected,
+        failures: detailsDiagnostics.failures,
+        durationMs: detailsDiagnostics.durationMs,
+        cacheHit: detailsDiagnostics.cacheHit,
+      });
+      return sendJson(response, 200, request.method === 'HEAD' ? {} : {
+        data: result.item,
+        source: result.source || '',
+        cached: Boolean(result.cached),
+        stale: Boolean(result.stale),
+        diagnostics: detailsDiagnostics,
+      }, 'public, s-maxage=21600, stale-while-revalidate=86400');
+    } else if (resource === 'top' || resource === 'trending') result = await UNIFIED_SERVICE.trending(options);
+    else if (resource === 'popular') result = await UNIFIED_SERVICE.popular(options);
+    else if (resource === 'season') result = await UNIFIED_SERVICE.seasonal(options);
+    else if (resource === 'now') {
+      const now = currentSeason();
+      result = await UNIFIED_SERVICE.seasonal({ ...options, season: now.season, year: now.year });
+    } else if (resource === 'upcoming') result = await UNIFIED_SERVICE.upcoming(options);
+    else if (resource === 'anime') result = await UNIFIED_SERVICE.search(options);
+    else return sendJson(response, 400, { error: 'Unsupported anime request.', type: 'InvalidRequest' });
+
+    const aniPagination = result.pagination || {};
+    const lastPage = Number(aniPagination.lastPage || aniPagination.last_visible_page || aniPagination.last_page || 1);
+    return sendJson(response, 200, request.method === 'HEAD' ? {} : {
+      data: (result.items || []).filter(item =>
+        item && (Number.isInteger(Number(item.malId)) && Number(item.malId) > 0 || item.anilistId)
+      ),
+      pagination: {
+        current_page: page,
+        last_visible_page: lastPage,
+        lastPage,
+        has_next_page: aniPagination.hasNextPage === true ||
+          aniPagination.has_next_page === true ||
+          page < lastPage,
+        items: { total: Number(aniPagination.total || aniPagination.items?.total || 0) },
+      },
+      source: result.source || '',
+      cached: Boolean(result.cached),
+      stale: Boolean(result.stale),
+      diagnostics: result.diagnostics || {},
+    }, 'public, s-maxage=900, stale-while-revalidate=86400');
+  } catch (error) {
+    logger.warn?.('Unified anime provider failed', {
+      resource,
+      durationMs: Date.now() - requestStartedAt,
+      failureType: error.type || 'ProviderUnavailable',
+    });
+    const diagnostics = error.diagnostics || {};
+    response.setHeader('X-Anime-Provider-Attempted', (diagnostics.attempted || []).join(','));
+    return sendJson(response, error.status === 400 ? 400 : 503, {
+      error: error.message || 'Anime data is temporarily unavailable.',
+      type: error.type || 'ProviderUnavailable',
+      diagnostics: {
+        attempted: diagnostics.attempted || [],
+        failures: diagnostics.failures || [],
+        durationMs: Date.now() - requestStartedAt,
+      },
+    });
+  }
+}
 
 function sendJson(response, statusCode, payload, cacheControl = 'no-store') {
   response.statusCode = statusCode;
@@ -20,6 +149,7 @@ export function createJikanHandler({ fetchImpl = fetch, logger = console, timeou
     }
 
     const query = request.query || {};
+    if (query.provider === 'unified') return handleUnifiedAnime(request, response, logger);
     const url = getJikanRequestUrl(query);
     if (!url) return sendJson(response, 400, { error: 'Unsupported Jikan request.' });
 
