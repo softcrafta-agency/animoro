@@ -10,6 +10,8 @@ import { createLivePublicApiHandler } from './_lib/live-public-api.js';
 import { createLiveDiscoveryStatusHandler } from './_lib/live-discovery-status.js';
 import { createAdminStatusHandler } from './_lib/admin-status.js';
 import { createLivePublicationHandler } from './_lib/live-publication-handler.js';
+import { createLiveSourceManagementHandler } from './_lib/live-source-management-handler.js';
+import { createLiveReviewHandler } from './_lib/live-review-handler.js';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import { getUtcRankingWindow, RANKING_PERIODS } from './_lib/anime-rankings.js';
 import {
@@ -715,6 +717,8 @@ const scheduledAutomationHandler = createScheduledAutomationHandler({
 });
 const adminStatusHandler = createAdminStatusHandler();
 const livePublicationHandler = createLivePublicationHandler();
+const liveSourceManagementHandler = createLiveSourceManagementHandler();
+const liveReviewHandler = createLiveReviewHandler();
 
 export default function handler(request, response) {
   if (request.query?.service === 'seo-copilot') {
@@ -740,6 +744,12 @@ export default function handler(request, response) {
   }
   if (request.query?.operation === 'live-publication') {
     return livePublicationHandler(request, response);
+  }
+  if (request.query?.operation === 'live-source-management') {
+    return liveSourceManagementHandler(request, response);
+  }
+  if (request.query?.operation === 'live-review') {
+    return liveReviewHandler(request, response);
   }
   if (process.env.CRON_SECRET &&
       request.headers?.authorization === `Bearer ${process.env.CRON_SECRET}`) {

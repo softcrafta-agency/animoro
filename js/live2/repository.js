@@ -6,6 +6,7 @@ const LEGACY_NAMES = {
   live_event_stages: ['live_event_stages', 'liveEventStages'],
   live_event_programmes: ['live_event_programmes', 'liveEventProgrammes'],
   live_event_streams: ['live_event_streams', 'liveEventStreams'],
+  live_official_sources: ['live_official_sources'],
 };
 
 function mergeRecords(records) {
@@ -35,5 +36,6 @@ export function createLiveRepository(adapter) {
     listStages: () => listCanonical('live_event_stages'),
     listProgrammes: () => listCanonical('live_event_programmes'),
     listStreams: () => listCanonical('live_event_streams'),
+    listOfficialSources: () => listCanonical('live_official_sources'),
   };
 }

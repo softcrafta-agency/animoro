@@ -109,6 +109,19 @@ test('admin create validates Live schemas before writes', async () => {
   assert.equal(overrides.created.collectionName, 'live_events');
 });
 
+test('admin official sources are supported and validate before writes', async () => {
+  const overrides = {};
+  const firestore = mockFirestore({}, overrides);
+  const { adminAdapter } = createFirebaseLiveAdapters({ db: {}, firestore, authorization: async () => true });
+  await assert.rejects(adminAdapter.create('live_official_sources', { name: '', url: 'ftp://example.com' }), /Invalid live_official_sources/);
+  await adminAdapter.create('live_official_sources', {
+    name: 'Official source',
+    url: 'https://example.com',
+    kind: 'event',
+  });
+  assert.equal(overrides.created.collectionName, 'live_official_sources');
+});
+
 test('admin update merges existing data and validates before update', async () => {
   const overrides = {};
   const firestore = mockFirestore({

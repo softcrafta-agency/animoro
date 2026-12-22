@@ -8,7 +8,7 @@ const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.
 test('Firebase serves the comics page for landing and direct detail URLs', () => {
   const rewrites = firebaseConfig.hosting.rewrites;
   assert.ok(rewrites.some(route =>
-    route.source === '/manhwa' && route.destination === '/manhwa.html'
+    route.source === '/manhwa/' && route.destination === '/manhwa.html'
   ));
   assert.ok(rewrites.some(route =>
     route.source === '/manhwa/**' && route.destination === '/manhwa.html'
@@ -18,7 +18,7 @@ test('Firebase serves the comics page for landing and direct detail URLs', () =>
 test('Vercel serves the comics page for landing and direct detail URLs', () => {
   const rewrites = vercelConfig.rewrites;
   assert.ok(rewrites.some(route =>
-    route.source === '/manhwa' && route.destination === '/manhwa.html'
+    route.source === '/manhwa/' && route.destination === '/manhwa.html'
   ));
   assert.ok(rewrites.some(route =>
     route.source === '/manhwa/:slug*' &&

@@ -81,6 +81,9 @@ export function createManhwaCard(manhwa) {
     manhwa.originalLanguageName ? `Original language: ${manhwa.originalLanguageName}` : '',
   ].filter(Boolean);
   body.appendChild(element('p', 'manhwa-card-metadata', metadata.join(' · ')));
+  if (Number(manhwa.rating) > 0) {
+    body.appendChild(element('p', 'manhwa-card-status', `Rating: ${Number(manhwa.rating).toFixed(0)}/100`));
+  }
   if (manhwa.synopsis) body.appendChild(element('p', 'manhwa-card-synopsis', manhwa.synopsis));
   if (manhwa.genres.length) body.appendChild(createTagList(manhwa.genres.slice(0, 3)));
   if (manhwa.status) body.appendChild(element('p', 'manhwa-card-status', manhwa.status));

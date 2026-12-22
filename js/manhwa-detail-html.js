@@ -78,7 +78,7 @@ export function renderManhwaDetailsHtml(manhwa) {
       <div class="manhwa-actions">
         <button class="btn-outline" type="button" data-manhwa-my-list aria-label="Add ${escapeHtml(manhwa.title)} to My List">＋ Add to My List</button>
         ${Number(manhwa.id) === FEATURED_MANHWA_ID ? '<a class="btn-cta" href="https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596" target="_blank" rel="noopener noreferrer" aria-label="View The Greatest Estate Developer on the official WEBTOON platform">View on WEBTOON</a>' : ''}
-        <a class="btn-outline" href="/manhwa">Back to Comics &amp; Webcomics</a>
+        <a class="btn-outline" href="/manhwa/">Back to Comics &amp; Webcomics</a>
       </div>
     </div>
   </article>`;

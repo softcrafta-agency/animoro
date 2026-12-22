@@ -49,6 +49,32 @@
   align-items: stretch;
 }
 
+.manhwa-carousel-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.manhwa-carousel-actions .icon-btn {
+  width: 38px;
+  height: 38px;
+  font-size: 1.35rem;
+}
+
+.manhwa-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(170px, 190px);
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.manhwa-carousel .manhwa-card {
+  scroll-snap-align: start;
+}
+
 .manhwa-card {
   min-width: 0;
   overflow: hidden;
@@ -387,6 +413,10 @@
   .manhwa-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  .manhwa-carousel {
+    grid-auto-columns: minmax(150px, 44vw);
   }
 
   .manhwa-card-body {

@@ -4,6 +4,7 @@ import { getCurrentUser } from './auth.js';
 import { escapeHtml } from './html-utils.js';
 import { publishLiveRecord, requestLivePublication, updateLiveRecord } from './live-publication-client.js';
 import { wallTimeToInstant } from './live2/time.js';
+import { assertLiveAdminRecord } from './live-admin-validation.js';
 
 export function setupLiveManager() {
   if (!document.getElementById('liveEventForm')) return;
@@ -69,8 +70,9 @@ export function setupLiveManager() {
       event.preventDefault();
       const form = new FormData(formElement);
       try {
+        const record = assertLiveAdminRecord(collectionName, values(form));
         const saved = await addDoc(collection(db, collectionName), {
-          ...values(form),
+          ...record,
           createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
         });
         if (shouldPublish(form)) {
@@ -179,6 +181,147 @@ export function setupLiveManager() {
   });
   load().catch(error => { console.error(error); setStatus(error.message); });
   setupLiveDiscoveryDiagnostics();
+  setupOfficialSources();
+  setupLiveReview();
+}
+
+function setupLiveReview() {
+  const list = document.getElementById('liveReviewList');
+  const status = document.getElementById('liveReviewStatus');
+  if (!list || !status) return;
+
+  async function request(operation, id) {
+    const user = getCurrentUser();
+    if (!user) throw new Error('Sign in again to review discoveries.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/analytics?operation=live-review', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation, id }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Discovery review operation failed.');
+    return result;
+  }
+
+  async function refresh() {
+    status.textContent = 'Loading pending discoveries…';
+    const result = await request('list');
+    list.replaceChildren();
+    for (const record of (result.records || []).filter(item => item.reviewStatus === 'pending_review')) {
+      const item = document.createElement('article');
+      item.className = 'editor-card';
+      item.style.margin = '12px 0';
+      item.innerHTML = `<h4>${escapeHtml(record.title || record.headline || record.id)}</h4>
+        <p>Source: ${escapeHtml(record.sourceName || record.sourceId || '')}</p>
+        <p><a href="${escapeHtml(record.sourceUrl || '#')}" target="_blank" rel="noopener noreferrer">Open source</a></p>`;
+      for (const [label, operation] of [['Approve', 'approve'], ['Publish', 'publish'], ['Reject', 'reject']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'action-btn-sm';
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+          if (operation === 'reject' && !window.confirm('Reject this discovered record?')) return;
+          try {
+            await request(operation, record.id);
+            status.textContent = `${label} completed.`;
+            await refresh();
+          } catch (error) {
+            status.textContent = error.message || 'Discovery review operation failed.';
+          }
+        });
+        item.append(button);
+      }
+      list.append(item);
+    }
+    status.textContent = list.childElementCount ? 'Pending discoveries loaded.' : 'No pending discoveries.';
+  }
+  void refresh();
+}
+
+function setupOfficialSources() {
+  const form = document.getElementById('liveOfficialSourceForm');
+  const list = document.getElementById('liveOfficialSourcesList');
+  const status = document.getElementById('liveOfficialSourcesStatus');
+  if (!form || !list || !status) return;
+
+  async function request(operation, body = {}) {
+    const user = getCurrentUser();
+    if (!user) throw new Error('Sign in again to manage official sources.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/analytics?operation=live-source-management', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation, ...body }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Official-source operation failed.');
+    return result;
+  }
+
+  async function refresh() {
+    status.textContent = 'Loading official sources…';
+    const result = await request('list');
+    list.replaceChildren();
+    for (const source of result.sources || []) {
+      const item = document.createElement('article');
+      item.className = 'editor-card';
+      item.style.margin = '12px 0';
+      const lifecycle = source.lifecycle || 'pending';
+      item.innerHTML = `<h4>${escapeHtml(source.name || source.id)}</h4>
+        <p>${escapeHtml(source.url || '')}</p>
+        <p><strong>Lifecycle:</strong> ${escapeHtml(lifecycle)} · <strong>Enabled:</strong> ${source.enabled ? 'Yes' : 'No'}</p>`;
+      const actions = [
+        ['Verify', 'verify'],
+        ['Enable', 'enable'],
+        ['Disable', 'disable'],
+        ['Reject', 'reject'],
+      ];
+      for (const [label, operation] of actions) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'action-btn-sm';
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+          if ((operation === 'reject' || operation === 'disable') &&
+              !window.confirm(`${label} official source ${source.name || source.id}?`)) return;
+          try {
+            await request(operation, { id: source.id });
+            status.textContent = `${label} completed.`;
+            await refresh();
+          } catch (error) {
+            status.textContent = error.message || 'Official-source operation failed.';
+          }
+        });
+        item.append(button);
+      }
+      list.append(item);
+    }
+    status.textContent = result.sources?.length ? 'Official sources loaded.' : 'No official sources have been added.';
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    try {
+      await request('create', {
+        id: data.get('id'),
+        name: data.get('name'),
+        url: data.get('url'),
+        officialWebsite: data.get('officialWebsite'),
+        allowedHosts: String(data.get('allowedHosts') || '').split(',').map(value => value.trim()).filter(Boolean),
+        kind: data.get('kind') || 'other',
+        method: data.get('method') || 'website',
+        timezone: data.get('timezone') || '',
+      });
+      form.reset();
+      status.textContent = 'Official source created in pending state.';
+      await refresh();
+    } catch (error) {
+      status.textContent = error.message || 'Could not create official source.';
+    }
+  });
+  void refresh();
 }
 
 function setupLiveDiscoveryDiagnostics() {

@@ -546,6 +546,27 @@
           <ul id="liveDiscoverySources" aria-live="polite"></ul>
         </div>
         <div class="editor-card" style="margin-bottom: 22px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Official Sources</h3>
+          <p id="liveOfficialSourcesStatus" class="news-automation-status" role="status" aria-live="polite">Loading official sources…</p>
+          <form id="liveOfficialSourceForm">
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceId">Source ID</label><input id="liveOfficialSourceId" name="id" class="form-input" maxlength="100" required /></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceName">Name</label><input id="liveOfficialSourceName" name="name" class="form-input" maxlength="200" required /></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceUrl">Source URL</label><input id="liveOfficialSourceUrl" name="url" type="url" class="form-input" required /></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceWebsite">Official website</label><input id="liveOfficialSourceWebsite" name="officialWebsite" type="url" class="form-input" required /></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceHosts">Allowed hostnames (comma separated)</label><input id="liveOfficialSourceHosts" name="allowedHosts" class="form-input" required /></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceKind">Source type</label><select id="liveOfficialSourceKind" name="kind" class="form-input"><option value="anime">Anime</option><option value="event">Event</option><option value="publisher">Publisher</option><option value="broadcaster">Broadcaster</option><option value="youtube">YouTube</option><option value="other">Other</option></select></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceMethod">Method</label><select id="liveOfficialSourceMethod" name="method" class="form-input"><option value="website">Website</option><option value="rss">RSS</option><option value="api">API</option></select></div>
+            <div class="form-group"><label class="form-label" for="liveOfficialSourceTimezone">Timezone</label><input id="liveOfficialSourceTimezone" name="timezone" class="form-input" value="Asia/Tokyo" /></div>
+            <button type="submit" class="btn-cta">Add source</button>
+          </form>
+          <div id="liveOfficialSourcesList" aria-live="polite"></div>
+        </div>
+        <div class="editor-card" style="margin-bottom: 22px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Discovery Review</h3>
+          <p id="liveReviewStatus" class="news-automation-status" role="status" aria-live="polite">Loading pending discoveries…</p>
+          <div id="liveReviewList" aria-live="polite"></div>
+        </div>
+        <div class="editor-card" style="margin-bottom: 22px;">
           <h3 style="font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 16px;">Add a Live event</h3>
           <form id="liveEventForm">
             <div class="form-group"><label class="form-label" for="liveEventTitle">Title</label><input id="liveEventTitle" name="title" class="form-input" maxlength="300" required /></div>

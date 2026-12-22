@@ -22,6 +22,8 @@ const PAGE_SIZE = 24;
 let selectedGenre = '';
 let selectedCountry = '';
 let selectedContentType = '';
+let selectedStatus = '';
+let selectedSort = 'popular';
 let currentPage = 1;
 let currentQuery = '';
 let latestSearchId = 0;
@@ -111,6 +113,22 @@ function updatePagination() {
     : '';
 }
 
+function applyClientResultOptions(items) {
+  let result = selectedStatus
+    ? items.filter(item => String(item.status || '').toLowerCase() === selectedStatus.toLowerCase())
+    : [...items];
+  if (selectedSort === 'rating') {
+    result.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+  } else if (selectedSort === 'popular') {
+    result.sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
+  } else if (selectedSort === 'latest') {
+    result.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+  } else if (selectedSort === 'title') {
+    result.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+  }
+  return result;
+}
+
 function updateCountryOptions(countries = []) {
   const select = byId('manhwaCountryFilter');
   if (!select) return;
@@ -143,10 +161,11 @@ async function runSearch(page = 1) {
     if (requestId !== latestSearchId) return;
     updateCountryOptions(result.countries);
     latestPagination = result.pagination;
-    renderManhwaCards(container, result.items, 'No comics matched this search and filter combination. Try another title or filter.');
+    const items = applyClientResultOptions(result.items);
+    renderManhwaCards(container, items, 'No comics matched this search and filter combination. Try another title or filter.');
     const status = byId('manhwaSearchStatus');
-    if (status) status.textContent = result.items.length
-      ? `${result.items.length} comic recommendations shown.`
+    if (status) status.textContent = items.length
+      ? `${items.length} comic recommendations shown.`
       : 'No results found.';
     setFreshness(getDataNotice(result));
   } catch (error) {
@@ -187,6 +206,16 @@ function setContentType(contentType) {
   runSearch(1);
 }
 
+function setStatus(status) {
+  selectedStatus = status;
+  runSearch(1);
+}
+
+function setSort(sort) {
+  selectedSort = sort;
+  runSearch(1);
+}
+
 function setPageLandingState() {
   const landing = byId('manhwaLanding');
   const details = byId('manhwaDetailPage');
@@ -195,7 +224,7 @@ function setPageLandingState() {
   setPageMeta({
     title: 'Discover Comics, Manga & Webcomics | Animoro',
     description: 'Discover comics and webcomics from Korea, Japan, China, the United States, and beyond. Explore recommendations, genres, and country of origin.',
-    canonical: 'https://www.animoro.in/manhwa',
+    canonical: 'https://www.animoro.in/manhwa/',
   });
 }
 
@@ -300,8 +329,12 @@ function bindSearch() {
   });
   byId('manhwaCountryFilter')?.addEventListener('change', event => setCountry(event.target.value));
   byId('manhwaContentTypeFilter')?.addEventListener('change', event => setContentType(event.target.value));
+  byId('manhwaStatusFilter')?.addEventListener('change', event => setStatus(event.target.value));
+  byId('manhwaSort')?.addEventListener('change', event => setSort(event.target.value));
   byId('manhwaPrevious')?.addEventListener('click', () => runSearch(Math.max(1, currentPage - 1)));
   byId('manhwaNext')?.addEventListener('click', () => runSearch(currentPage + 1));
+  byId('manhwaTrendingPrev')?.addEventListener('click', () => byId('manhwaTrending')?.scrollBy({ left: -360, behavior: 'smooth' }));
+  byId('manhwaTrendingNext')?.addEventListener('click', () => byId('manhwaTrending')?.scrollBy({ left: 360, behavior: 'smooth' }));
 }
 
 async function initManhwaPage() {

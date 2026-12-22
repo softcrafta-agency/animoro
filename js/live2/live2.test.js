@@ -63,6 +63,18 @@ test('public repository merges canonical and legacy collection fallbacks', async
   assert.deepEqual(calls, ['live_events', 'liveEvents']);
 });
 
+test('repository exposes official-source records through their collection', async () => {
+  const repository = createLiveRepository({
+    async listCollection(name) {
+      return name === 'live_official_sources'
+        ? [{ id: 'source-1', name: 'Official source', url: 'https://example.com', kind: 'event', verified: true }]
+        : [];
+    },
+  });
+  const sources = await repository.listOfficialSources();
+  assert.deepEqual(sources.map(source => source.id), ['source-1']);
+});
+
 test('admin repository denies operations for non-admins', async () => {
   const repository = createAdminLiveRepository({
     listCollection: async () => [],

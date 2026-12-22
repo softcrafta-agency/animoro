@@ -2,6 +2,10 @@
 {
   "crons": [
     {
+      "path": "/api/analytics?service=live-discovery",
+      "schedule": "0 */6 * * *"
+    },
+    {
       "path": "/api/analytics?service=news-automation",
       "schedule": "0 1 * * *"
     }
@@ -60,7 +64,7 @@
       "destination": "/manhwa.html"
     },
     {
-      "source": "/manhwa",
+      "source": "/manhwa/",
       "destination": "/manhwa.html"
     },
     {
@@ -169,6 +173,26 @@
   },
   "redirects": [
     {
+      "source": "/manhwa",
+      "destination": "/manhwa/",
+      "statusCode": 301
+    },
+    {
+      "source": "/manhwa.html",
+      "destination": "/manhwa/",
+      "statusCode": 301
+    },
+    {
+      "source": "/manhwa.html/",
+      "destination": "/manhwa/",
+      "statusCode": 301
+    },
+    {
+      "source": "/manhwa.html/:slug*",
+      "destination": "/manhwa/:slug*",
+      "statusCode": 301
+    },
+    {
       "source": "/top-anime",
       "destination": "/anime/top-rated",
       "statusCode": 308
@@ -231,16 +255,6 @@
     {
       "source": "/anime.html",
       "destination": "/anime-list",
-      "statusCode": 301
-    },
-    {
-      "source": "/manhwa.html",
-      "destination": "/manhwa",
-      "statusCode": 301
-    },
-    {
-      "source": "/manhwa.html/:slug*",
-      "destination": "/manhwa/:slug*",
       "statusCode": 301
     },
     {

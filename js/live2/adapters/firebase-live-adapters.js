@@ -8,6 +8,7 @@ const CANONICAL_AND_LEGACY = {
   live_event_stages: ['live_event_stages', 'liveEventStages'],
   live_event_programmes: ['live_event_programmes', 'liveEventProgrammes'],
   live_event_streams: ['live_event_streams', 'liveEventStreams'],
+  live_official_sources: ['live_official_sources'],
 };
 
 const PUBLIC_PROJECTION_COLLECTIONS = {

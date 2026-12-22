@@ -399,6 +399,16 @@ service cloud.firestore {
       allow create, update, delete: if isSuperOrDocAdmin();
     }
 
+    match /live_official_sources/{sourceId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if isSuperOrDocAdmin();
+    }
+
+    match /live_discovery_pending/{recordId} {
+      allow read: if isSuperOrDocAdmin();
+      allow create, update, delete: if false;
+    }
+
     // Public Live projections are sanitized server/admin-maintained copies.
     // Private/internal fields must not be written to these collections.
     match /live_public_events/{recordId} {

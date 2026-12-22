@@ -152,7 +152,7 @@ export function renderShell({ active = '' } = {}) {
           <li><a href="/blogs.html">Articles</a></li>
           <li><a href="/category.html?category=Guides">Guides</a></li>
           <li><a href="/category.html?category=Reviews">Reviews</a></li>
-          <li><a href="/manhwa">Comics &amp; webcomics</a></li>
+          <li><a href="/manhwa/">Comics &amp; webcomics</a></li>
         </ul>
       </div>
       <div class="footer-col">

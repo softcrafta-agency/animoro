@@ -24,7 +24,7 @@
         "destination": "/anime.html"
       },
       {
-        "source": "/manhwa",
+        "source": "/manhwa/",
         "destination": "/manhwa.html"
       },
       {
@@ -165,7 +165,17 @@
       },
       {
         "source": "/manhwa.html",
-        "destination": "/manhwa",
+        "destination": "/manhwa/",
+        "type": 301
+      },
+      {
+        "source": "/manhwa.html/",
+        "destination": "/manhwa/",
+        "type": 301
+      },
+      {
+        "source": "/manhwa",
+        "destination": "/manhwa/",
         "type": 301
       },
       {

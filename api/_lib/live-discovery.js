@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { canonicalNewsUrl, parseRssXml } from './news-discovery.js';
 import { deriveLiveEventStatus as deriveStatus } from '../../js/live-event-status.js';
+import { safeFetchOfficialSource } from './live-safe-fetch.js';
 
 export { deriveLiveEventStatus } from '../../js/live-event-status.js';
 
@@ -549,6 +550,8 @@ export function normalizeDiscoveredRecord(record, source, now = new Date()) {
     : null;
   const normalized = {
     id: `auto_${hash(url)}`,
+    sourceId: source.id,
+    mutableSource: source.mutable === true,
     title: safeText(plainText(record.title), 300),
     slug: `${slugify(record.title) || 'official-event'}-${hash(url, 8)}`,
     description: safeText(record.summary, 3000),
@@ -800,6 +803,37 @@ async function discoverSource(source, { fetchImpl, firestore, now, timeoutMs, re
   };
   if (state.etag) requestHeaders['If-None-Match'] = state.etag;
   if (state.lastModified) requestHeaders['If-Modified-Since'] = state.lastModified;
+  if (source.mutable === true) {
+    const response = await safeFetchOfficialSource(source.url, {
+      allowedHosts: source.allowedHosts || source.officialHosts,
+      timeoutMs,
+    });
+    let records;
+    if (source.method === 'website') {
+      records = extractOfficialWebsiteRecords(response.body, source);
+    } else if (source.method === 'rss') {
+      records = parseRssXml(response.body, source).map(item => ({
+        recordType: 'announcement',
+        title: item.title,
+        url: item.url,
+        summary: item.summary,
+        category: 'announcement',
+        sourcePublishedAt: item.publishedAt,
+      }));
+    } else if (source.method === 'api') {
+      if (!String(response.headers['content-type'] || '').includes('json')) throw new Error('Official API did not return JSON.');
+      records = recordsFromApi(JSON.parse(response.body), source);
+    } else {
+      throw new Error('Unsupported official source discovery method.');
+    }
+    return {
+      records,
+      unchanged: false,
+      contentHash: hash(response.body, 64),
+      etag: '',
+      lastModified: '',
+    };
+  }
   const { response, body } = await fetchWithRetry(source.url, {
     fetchImpl,
     headers: requestHeaders,
@@ -875,6 +909,17 @@ async function publishRecord(firestore, item, { timestampFromDate, now }) {
   const collectionName = type === 'event' ? 'live_events' : 'live_announcements';
   const publicCollection = type === 'event' ? 'live_public_events' : 'live_public_announcements';
   let record = item.record;
+  if (record.mutableSource === true) {
+    const pendingRef = firestore.collection('live_discovery_pending').doc(record.id);
+    await pendingRef.set({
+      ...record,
+      type,
+      reviewStatus: 'pending_review',
+      discoveredAt: toTimestamp(now, timestampFromDate),
+      updatedAt: toTimestamp(now, timestampFromDate),
+    }, { merge: false });
+    return { published: false, pendingReview: true, keptManual: false };
+  }
   if (type === 'event') {
     const collection = firestore.collection(collectionName);
     const sourceMatch = await collection.where('sourceUrl', '==', record.sourceUrl).limit(1).get();
@@ -1001,7 +1046,30 @@ export async function runLiveDiscovery({
   }
   const runRef = firestore.collection('live_discovery_runs').doc(runId);
   const latestStatusRef = firestore.collection('live_discovery_state').doc('latest');
-  const enabledSources = sources.filter(source => source.enabled !== false);
+  let mutableSources = [];
+  try {
+    const snapshot = await firestore.collection('live_official_sources').get();
+    for (const document of snapshot.docs || []) {
+      const record = document.data() || {};
+      if (record.lifecycle !== 'verified' || record.enabled !== true ||
+          record.verified !== true || record.verificationStatus !== 'verified') continue;
+      mutableSources.push({
+        ...record,
+        id: document.id,
+        url: record.url,
+        officialWebsite: record.officialWebsite,
+        officialHosts: record.allowedHosts || record.officialHosts,
+        allowedHosts: record.allowedHosts || record.officialHosts,
+        verified: true,
+        verificationStatus: 'verified',
+        mutable: true,
+      });
+    }
+  } catch {}
+  const enabledSources = [
+    ...sources.filter(source => source.enabled !== false),
+    ...mutableSources,
+  ];
   const counts = {
     eventsDiscovered: 0,
     announcementsDiscovered: 0,
