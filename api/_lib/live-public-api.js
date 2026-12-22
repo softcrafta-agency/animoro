@@ -144,9 +144,10 @@ export function createLivePublicApiHandler({ getServices = getAdminServices, now
         response.status(400).json({ error: 'Unsupported Live event filter.' });
         return;
       }
-      const [events, announcements] = await Promise.all([
+      const [events, announcements, streams] = await Promise.all([
         listPublicCollection(firestore, 'live_public_events', EVENT_FIELDS),
         listPublicCollection(firestore, 'live_public_announcements', ANNOUNCEMENT_FIELDS),
+        listPublicCollection(firestore, 'live_public_event_streams', ['eventId', 'eventSlug', 'title', 'url', 'type', 'primary', 'publicationStatus', 'visibility']),
       ]);
       const currentTime = now();
       const filteredEvents = filterLiveEvents(events, filter, currentTime);
@@ -180,6 +181,7 @@ export function createLivePublicApiHandler({ getServices = getAdminServices, now
       response.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       response.status(200).json({
         events: filteredEvents,
+        streams,
         announcements: announcements.sort((left, right) =>
           (valueAsDate(right.sourcePublishedAt || right.publishedAt || right.observedAt)?.getTime() || 0) -
           (valueAsDate(left.sourcePublishedAt || left.publishedAt || left.observedAt)?.getTime() || 0)),

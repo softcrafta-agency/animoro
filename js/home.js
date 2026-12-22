@@ -21,6 +21,7 @@ import { formatDate } from './ui.js';
 const $ = id => document.getElementById(id);
 let trendingCache = [];
 let similarWaiting = false;
+const periodLabels = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
 
 /* ---------- Season helpers (pure) ---------- */
 const SEASONS = ['winter', 'spring', 'summer', 'fall'];
@@ -57,7 +58,6 @@ function renderHeroFeature(anime, period = 'week', label = '') {
     link.hidden = true;
     return;
   }
-  const periodLabels = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
   link.href = createPosterCard(anime, { save: false }).querySelector('a').getAttribute('href');
   link.innerHTML = `<img src="${escapeHtml(getSafeImageUrl(anime.coverImage, '/favicon.svg'))}" alt="" width="44" height="62" />
     <span><small>${escapeHtml(label || `Most watched ${periodLabels[period].toLowerCase()}`)}</small><strong>${escapeHtml(anime.title)}</strong></span>`;
@@ -94,6 +94,7 @@ async function hydrateRankingItem(item) {
 
 async function loadWeeklyHeroFeature() {
   const link = $('heroFeature');
+  const activePeriod = 'week';
   try {
     const response = await fetch('/api/jikan?provider=unified&resource=global-popular-week&page=1&limit=20', {
       headers: { Accept: 'application/json' },
@@ -102,15 +103,15 @@ async function loadWeeklyHeroFeature() {
     const ranking = await response.json();
     const first = safeList(ranking.data)[0];
     if (!first) {
-      renderHeroFeature(null, 'week');
+      renderHeroFeature(null, activePeriod);
       return;
     }
     const anime = normalizeGlobalPopularHeroItem(first);
     if (!anime?.title) {
-      renderHeroFeature(null, 'week');
+      renderHeroFeature(null, activePeriod);
       return;
     }
-    renderHeroFeature(anime, 'week', ranking.label || 'Most Popular This Week');
+    renderHeroFeature(anime, activePeriod, ranking.label || `Most Popular ${periodLabels[activePeriod]}`);
   } catch (error) {
     console.warn('Weekly global popular anime could not be loaded.', error);
     if (link) link.hidden = true;

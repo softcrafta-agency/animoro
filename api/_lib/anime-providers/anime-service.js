@@ -91,8 +91,12 @@ export function createAnimeService({
         }
         throw { status: 502, type: 'NoUsableData', message: 'AniList returned unusable data.' };
       } catch (error) {
-        circuitBreaker.recordFailure('anilist');
-        diagnostics.failures.push(`anilist:${error?.type || error?.name || (error?.status ? `http-${error.status}` : 'request')}`);
+        if (error?.status !== 400) {
+          circuitBreaker.recordFailure('anilist');
+          diagnostics.failures.push(`anilist:${error?.type || error?.name || (error?.status ? `http-${error.status}` : 'request')}`);
+        } else {
+          diagnostics.failures.push(`anilist:http-400`);
+        }
         if (error?.status !== 400) {
           try {
             if (circuitBreaker.isOpen('jikan')) {
@@ -110,8 +114,13 @@ export function createAnimeService({
             }
             throw { status: 502, type: 'NoUsableData', message: 'Jikan returned unusable data.' };
           } catch (fallbackError) {
-            circuitBreaker.recordFailure('jikan');
-            diagnostics.failures.push(`jikan:${fallbackError?.type || fallbackError?.name || (fallbackError?.status ? `http-${fallbackError.status}` : 'request')}`);
+            if (fallbackError?.status !== 400) {
+              circuitBreaker.recordFailure('jikan');
+              diagnostics.failures.push(`jikan:${fallbackError?.type || fallbackError?.name || (fallbackError?.status ? `http-${fallbackError.status}` : 'request')}`);
+            } else {
+              diagnostics.failures.push('jikan:http-400');
+              throw fallbackError;
+            }
           }
         } else {
           throw error;

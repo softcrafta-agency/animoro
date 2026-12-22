@@ -25,6 +25,12 @@ test('anime collection structured data omits ItemList until visible results exis
   assert.equal(data['@graph'][0].publisher['@id'], 'https://www.animoro.in/#organization');
 });
 
+test('anime detail merge helper is module-scoped and imported by the page', () => {
+  assert.match(animeJs, /from '\.\/anime-detail-core\.js'/);
+  assert.doesNotMatch(animeJs, /function mergeManualAnimeDetail\(/);
+  assert.match(animeJs, /mergeManualAnimeDetail\(anime, manual\)/);
+});
+
 test('anime ItemList mirrors actual directory entries and links to their detail URLs', () => {
   const data = createAnimeListStructuredData([
     { title: 'Cowboy Bebop', slug: 'cowboy-bebop', malId: 1 },
@@ -91,7 +97,18 @@ test('homepage metadata and structured data declare the Animoro identity and fun
 
 test('homepage ranking uses the active period parameter and never references an undeclared period', () => {
   assert.match(homeJs, /function renderHeroFeature\(anime, period = 'week', label = ''\)/);
-  const renderFunction = homeJs.match(/function renderHeroFeature[\s\S]*?\/\* ---------- Trending/)?.[0] || '';
+  const renderStart = homeJs.indexOf('function renderHeroFeature');
+  const renderBrace = homeJs.indexOf('{', renderStart);
+  let depth = 0;
+  let renderEnd = renderBrace;
+  for (; renderEnd < homeJs.length; renderEnd += 1) {
+    if (homeJs[renderEnd] === '{') depth += 1;
+    if (homeJs[renderEnd] === '}') {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  const renderFunction = homeJs.slice(renderStart, renderEnd + 1);
   assert.doesNotMatch(renderFunction, /activePeriod/);
   assert.match(homeJs, /periodLabels\[period\]/);
   assert.match(homeJs, /periodLabels\[activePeriod\]/);
@@ -108,7 +125,7 @@ test('homepage full ranking section does not cap full ranking cards', () => {
 test('homepage global popular hero uses AniList/Jikan global popularity rather than visitor rankings', () => {
   assert.match(homeJs, /resource=global-popular-week/);
   assert.doesNotMatch(homeJs, /loadWeeklyHeroFeature[\s\S]*fetch\('\/api\/ranking\?period=week'/);
-  assert.match(homeJs, /Most Popular This Week/);
+  assert.match(homeJs, /Most Popular \$\{periodLabels\[activePeriod\]\}/);
 });
 
 test('About page publisher information and FAQ schema match visible site coverage', () => {

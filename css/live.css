@@ -40,6 +40,9 @@
 .youtube-lazy button { position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:64px;height:44px;border:0;border-radius:10px;background:#e6212d;color:white;font-size:20px;cursor:pointer; }
 .youtube-lazy iframe { width:100%;height:100%;border:0; }
 .live-empty { grid-column:1/-1;padding:28px;border:1px dashed #35353d;border-radius:12px;color:#92929d;text-align:center; }
+.live-browse-controls { display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(150px,1fr));gap:12px;margin-bottom:18px; }
+.live-browse-controls label { display:grid;gap:6px;color:#aaaab3;font-size:.85rem; }
+.live-browse-controls input,.live-browse-controls select { width:100%;min-height:42px;border:1px solid #35353d;border-radius:10px;background:#111116;color:#f7f7f8;padding:8px 10px; }
 .detail-banner { width:100%;max-height:480px;object-fit:cover;border-radius:14px; }
 .detail-meta { padding:28px 0; }
 .detail-meta h2 { font-size:clamp(1.2rem,3vw,2rem); }
@@ -66,5 +69,5 @@
 .announcement-list article h3 { margin:.35em 0; }
 .pinned-label { color:#ff3347;display:block;margin-bottom:6px; }
 .live-update-toast { position:fixed;right:20px;bottom:20px;z-index:50;background:#e6212d;color:white;border-radius:99px;padding:10px 16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35); }
-@media(max-width:900px){ .live-feature{grid-template-columns:1fr}.featured-copy{background:#111116}.featured-banner{max-height:360px}.event-grid,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-columns{grid-template-columns:1fr}.live-layout{padding-inline:16px}.live-hero{padding-top:48px} }
-@media(max-width:620px){ .event-grid,.video-grid{grid-template-columns:1fr}.live-feature{min-height:0}.featured-banner{min-height:230px}.live-hero h1{font-size:2.55rem}.main-nav{display:none} }
+@media(max-width:900px){ .live-feature{grid-template-columns:1fr}.featured-copy{background:#111116}.featured-banner{max-height:360px}.event-grid,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-columns{grid-template-columns:1fr}.live-layout{padding-inline:16px}.live-hero{padding-top:48px}.live-browse-controls{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media(max-width:620px){ .event-grid,.video-grid{grid-template-columns:1fr}.live-feature{min-height:0}.featured-banner{min-height:230px}.live-hero h1{font-size:2.55rem}.main-nav{display:none}.live-browse-controls{grid-template-columns:1fr} }

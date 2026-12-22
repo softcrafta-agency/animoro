@@ -11,6 +11,9 @@ const eventSlug = pathParts[0] === 'live' ? pathParts[1] : null;
 let pendingLoad = null;
 let selectedArchiveYear = 'all';
 let archiveRecords = [];
+let dashboardState = { events: [], announcements: [], streams: [] };
+let pastVisibleCount = 12;
+let archiveVisibleCount = 12;
 
 function timestampValue(value) {
   if (!value) return null;
@@ -71,7 +74,7 @@ function getWeekStart(now) {
 function statusLabel(status) {
   return ({
     upcoming: 'UPCOMING',
-    ongoing: 'HAPPENING NOW',
+    ongoing: 'LIVE',
     completed: 'COMPLETED',
     cancelled: 'CANCELLED',
     rescheduled: 'RESCHEDULED',
@@ -141,7 +144,7 @@ function historicalEventCard(event) {
     <div class="event-card-body">
       <span class="status status-completed">COMPLETED</span>
       ${event.category ? `<span class="status">${escapeHtml(event.category.replaceAll('_', ' '))}</span>` : ''}
-      <h3>${escapeHtml(event.title || 'Historical event')}</h3>
+      <h3>${event.slug ? `<a href="/live/${encodeURIComponent(event.slug)}">${escapeHtml(event.title || 'Historical event')}</a>` : escapeHtml(event.title || 'Historical event')}</h3>
       ${dateRange ? `<time>${dateRange} (India time)</time>` : ''}
       ${businessStart && businessEnd ? `<time>Business days: ${escapeHtml(formatArchiveDate(businessStart))} — ${escapeHtml(formatArchiveDate(businessEnd))}</time>` : ''}
       ${event.venue || event.location ? `<p class="event-location">${escapeHtml([event.venue, event.location].filter(Boolean).join(' · '))}</p>` : ''}
@@ -150,7 +153,7 @@ function historicalEventCard(event) {
       ${sourceUrl ? `<span class="source-attribution">Official source: <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(event.sourceName || 'Official source')}</a></span>` : ''}
       ${sourcePublishedAt ? `<time>Source published: ${escapeHtml(formatInIndia(sourcePublishedAt))} (India time)</time>` : ''}
       ${addedAt ? `<time>Added to Animoro: ${escapeHtml(formatInIndia(addedAt))} (India time)</time>` : ''}
-      ${sourceUrl ? `<a class="live-button compact" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open official source</a>` : ''}
+      ${event.slug ? `<a class="live-button compact" href="/live/${encodeURIComponent(event.slug)}">Event details</a>` : sourceUrl ? `<a class="live-button compact" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open official source</a>` : ''}
     </div>
   </article>`;
 }
@@ -202,6 +205,7 @@ function renderArchive(records) {
     filters.querySelectorAll('[data-archive-year]').forEach(button => {
       button.addEventListener('click', () => {
         selectedArchiveYear = button.dataset.archiveYear;
+        archiveVisibleCount = 12;
         renderArchive(archiveRecords);
       });
     });
@@ -214,18 +218,38 @@ function renderArchive(records) {
       return date && date.getUTCFullYear() === Number(selectedArchiveYear);
     });
   $('#reportGrid').innerHTML = visible.length
-    ? visible.map(historicalEventCard).join('')
+    ? visible.slice(0, archiveVisibleCount).map(historicalEventCard).join('')
     : empty(selectedArchiveYear === 'all'
       ? 'No verified historical event reports are available yet.'
       : `No verified historical events are available for ${escapeHtml(selectedArchiveYear)}.`);
+  const archiveLoadMore = $('#archiveLoadMore');
+  if (archiveLoadMore) {
+    archiveLoadMore.hidden = visible.length <= archiveVisibleCount;
+    archiveLoadMore.onclick = () => {
+      archiveVisibleCount += 12;
+      renderArchive(archiveRecords);
+    };
+  }
 }
 
-function renderDashboard({ events = [], announcements = [] }) {
+function renderDashboard({ events = [], announcements = [], streams = [] }) {
+  dashboardState = { events, announcements, streams };
   const now = new Date();
   const statuses = events.map(event => ({ ...event, currentStatus: deriveLiveEventStatus(event, now) }));
   const happening = statuses.filter(event =>
     event.classification === 'happening_now' ||
     (event.classification !== 'trailer_premiere' && event.currentStatus === 'ongoing'));
+  const recentCompleted = statuses
+    .filter(event => event.currentStatus === 'completed')
+    .sort((left, right) =>
+      (timestampValue(right.endAt || right.startAt)?.getTime() || 0) -
+      (timestampValue(left.endAt || left.startAt)?.getTime() || 0))
+    .slice(0, 12);
+  const past = statuses
+    .filter(event => event.currentStatus === 'completed')
+    .sort((left, right) =>
+      (timestampValue(right.endAt || right.startAt)?.getTime() || 0) -
+      (timestampValue(left.endAt || left.startAt)?.getTime() || 0));
   const upcoming = statuses.filter(event =>
     event.startAt && event.classification !== 'trailer_premiere' &&
     (event.classification === 'upcoming_event' || ['upcoming', 'rescheduled'].includes(event.currentStatus)) &&
@@ -250,14 +274,40 @@ function renderDashboard({ events = [], announcements = [] }) {
   const featured = statuses.find(event => event.featured) || happening[0] || upcoming.find(event => event.currentStatus !== 'cancelled');
   const featuredBanner = safeHttpUrl(featured?.bannerUrl);
 
-  $('#liveNowCount').textContent = String(happening.length);
-  $('#liveNowGrid').innerHTML = happening.length ? happening.map(eventCard).join('') : empty('No official anime events are happening right now.');
+  const featuredRecent = [...happening, ...recentCompleted.filter(event => !happening.includes(event))];
+  $('#liveNowCount').textContent = String(featuredRecent.length);
+  $('#liveNowGrid').innerHTML = featuredRecent.length ? featuredRecent.map(eventCard).join('') : empty('No verified featured or recent anime events are available.');
+  $('#pastGrid').innerHTML = past.length ? past.slice(0, pastVisibleCount).map(eventCard).join('') : empty('No past official anime events are available.');
+  const pastLoadMore = $('#pastLoadMore');
+  if (pastLoadMore) {
+    pastLoadMore.hidden = past.length <= pastVisibleCount;
+    pastLoadMore.onclick = () => {
+      pastVisibleCount += 12;
+      renderDashboard(dashboardState);
+    };
+  }
   $('#upcomingGrid').innerHTML = upcoming.length ? upcoming.map(eventCard).join('') : empty('No upcoming official events have been announced.');
   $('#tomorrowGrid').innerHTML = tomorrow.length ? tomorrow.map(eventCard).join('') : empty('No official events are listed for tomorrow.');
   $('#weekGrid').innerHTML = week.length ? week.map(eventCard).join('') : empty('No official events are listed for the rest of this week.');
   $('#premiereGrid').innerHTML = premieres.length
     ? premieres.map(item => item.startAt ? eventCard(item) : announcementCard(item)).join('')
     : empty('No upcoming trailer premieres have been officially announced.');
+  const eventById = new Map(events.map(event => [event.id, event]));
+  const eventBySlug = new Map(events.map(event => [event.slug, event]));
+  const publicStreams = streams.filter(stream => safeHttpUrl(stream.url));
+  $('#streamGrid').innerHTML = publicStreams.length
+    ? publicStreams.map(stream => {
+      const event = eventById.get(stream.eventId) || eventBySlug.get(stream.eventSlug);
+      const title = stream.title || event?.title || 'Official livestream';
+      const source = safeHttpUrl(stream.url);
+      return `<article class="event-card"><div class="event-card-body">
+        <span class="status">${escapeHtml(stream.type || (stream.url?.includes('youtu') ? 'livestream' : 'official video'))}</span>
+        <h3>${escapeHtml(title)}</h3>
+        ${event?.slug ? `<p><a href="/live/${encodeURIComponent(event.slug)}">Event details</a></p>` : ''}
+        <a class="live-button compact" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Watch / replay</a>
+      </div></article>`;
+    }).join('')
+    : empty('No verified official livestreams or replays are available.');
   const sortedAnnouncements = [...announcements]
     .filter(item => ['event_announcement', 'opportunity'].includes(item.classification || item.category))
     .sort((left, right) =>
@@ -283,6 +333,51 @@ function renderDashboard({ events = [], announcements = [] }) {
       ${sourceAttribution(featured)}
       <a class="live-button" href="/live/${encodeURIComponent(featured.slug)}">Event details</a>
     </div>` : empty('No verified official events have been announced yet.');
+  setupLiveBrowserControls();
+}
+
+function setupLiveBrowserControls() {
+  const search = $('#liveSearch');
+  const category = $('#liveCategory');
+  const date = $('#liveDate');
+  const sort = $('#liveSort');
+  if (!search || !category || !date || !sort) return;
+
+  const categories = [...new Set(dashboardState.events.map(event => event.category).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right));
+  const currentCategory = category.value || 'all';
+  category.innerHTML = `<option value="all">All categories</option>${categories.map(value =>
+    `<option value="${escapeHtml(value)}">${escapeHtml(value.replaceAll('_', ' '))}</option>`).join('')}`;
+  if (categories.includes(currentCategory)) category.value = currentCategory;
+
+  if (category.dataset.liveBound === 'true') return;
+  category.dataset.liveBound = 'true';
+  const apply = () => {
+    const query = search.value.trim().toLowerCase();
+    const categoryValue = category.value;
+    const dateValue = date.value;
+    let filtered = dashboardState.events.filter(event => {
+      const searchable = `${event.title || ''} ${event.category || ''} ${event.description || ''}`.toLowerCase();
+      if (query && !searchable.includes(query)) return false;
+      if (categoryValue !== 'all' && event.category !== categoryValue) return false;
+      if (dateValue) {
+        const start = timestampValue(event.startAt);
+        if (!start || dateKey(start) !== dateValue) return false;
+      }
+      return true;
+    });
+    filtered = [...filtered].sort((left, right) => {
+      if (sort.value === 'title') return String(left.title || '').localeCompare(String(right.title || ''));
+      const leftTime = timestampValue(left.startAt)?.getTime() || 0;
+      const rightTime = timestampValue(right.startAt)?.getTime() || 0;
+      return sort.value === 'latest' ? rightTime - leftTime : leftTime - rightTime;
+    });
+    renderDashboard({ events: filtered, announcements: dashboardState.announcements, streams: dashboardState.streams });
+  };
+  search.addEventListener('input', apply);
+  category.addEventListener('change', apply);
+  date.addEventListener('change', apply);
+  sort.addEventListener('change', apply);
 }
 
 function youtubeId(url = '') {
@@ -508,6 +603,7 @@ async function loadLiveData() {
         : !Array.isArray(payload.events) || !Array.isArray(payload.announcements)) {
         throw new Error('Live service returned incomplete event data. Please retry.');
       }
+      if (!eventSlug && !Array.isArray(payload.streams)) payload.streams = [];
       if (!eventSlug) {
         const seed = await loadHistoricalSeed();
         const seenUrls = new Set(payload.events.map(item => safeHttpUrl(item.sourceUrl)).filter(Boolean));

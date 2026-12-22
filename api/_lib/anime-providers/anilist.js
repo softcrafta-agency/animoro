@@ -168,7 +168,7 @@ export function createAniListProvider({
     async search({
       query = '',
       page = 1,
-      limit = 24,
+      limit = 50,
       genre = '',
       genres = [],
       type = '',
@@ -186,7 +186,7 @@ export function createAniListProvider({
       const formatMap = { tv: 'TV', movie: 'MOVIE', ova: 'OVA', ona: 'ONA', special: 'SPECIAL', music: 'MUSIC' };
       const statusMap = { airing: 'RELEASING', currently_airing: 'RELEASING', completed: 'FINISHED', complete: 'FINISHED', finished: 'FINISHED', upcoming: 'NOT_YET_RELEASED' };
       const sortMap = {
-        popularity: sort === 'desc' ? 'POPULARITY_DESC' : 'POPULARITY',
+        popularity: 'POPULARITY_DESC',
         score: sort === 'asc' ? 'SCORE' : 'SCORE_DESC',
         title: sort === 'desc' ? 'TITLE_ENGLISH_DESC' : 'TITLE_ENGLISH',
         start_date: sort === 'asc' ? 'START_DATE' : 'START_DATE_DESC',
@@ -217,15 +217,15 @@ export function createAniListProvider({
       if (!anime) throw providerError(502, 'AniList returned unusable anime detail data.');
       return { item: anime };
     },
-    async trending({ page = 1, limit = 24 } = {}) {
+    async trending({ page = 1, limit = 50 } = {}) {
       const data = await execute('trending', { page, perPage: limit });
       return listResult(data);
     },
-    async popular({ page = 1, limit = 24 } = {}) {
+    async popular({ page = 1, limit = 50 } = {}) {
       const data = await execute('popular', { page, perPage: limit });
       return listResult(data);
     },
-    async seasonal({ season, year, page = 1, limit = 24 } = {}) {
+    async seasonal({ season, year, page = 1, limit = 50 } = {}) {
       const normalizedSeason = String(season || '').trim().toUpperCase();
       const seasonYear = positiveInteger(year);
       if (!['WINTER', 'SPRING', 'SUMMER', 'FALL'].includes(normalizedSeason) || !seasonYear) {
@@ -234,7 +234,7 @@ export function createAniListProvider({
       const data = await execute('season', { season: normalizedSeason, seasonYear, page, perPage: limit });
       return listResult(data);
     },
-    async upcoming({ page = 1, limit = 24 } = {}) {
+    async upcoming({ page = 1, limit = 50 } = {}) {
       const data = await execute('upcoming', { page, perPage: limit });
       return listResult(data, 'upcoming');
     },

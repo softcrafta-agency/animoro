@@ -20,6 +20,7 @@ import { createJikanProvider } from './anime-providers/jikan.js';
 import { createAnimeService, ANIME_CACHE_TTL } from './anime-providers/anime-service.js';
 import { AnimeCache } from './anime-providers/anime-cache.js';
 import { normalizeAniListAnime, normalizeJikanAnime } from './anime-providers/normalize-anime.js';
+import { mergeManualAnimeDetail } from '../../js/anime-detail-core.js';
 
 const TEMPLATES = {
   anime: resolve(process.cwd(), 'dist', 'anime.html'),
@@ -160,36 +161,6 @@ function renderFacts(facts) {
     .map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`)
     .join('');
   return entries ? `<dl class="anime-facts">${entries}</dl>` : '';
-}
-
-function mergeManualAnimeDetail(providerAnime, manualRecord) {
-  if (!manualRecord) return providerAnime;
-  const provider = providerAnime && typeof providerAnime === 'object' ? providerAnime : {};
-  const merged = { ...provider };
-  for (const [key, value] of Object.entries(manualRecord)) {
-    if (value === undefined || value === null) continue;
-    if (typeof value === 'string' && !value.trim()) continue;
-    if (Array.isArray(value) && value.length === 0) continue;
-    merged[key] = value;
-  }
-  merged.id = manualRecord.id || provider.id;
-  merged.source = 'manual';
-  merged.sourceLabel = 'Animoro editorial';
-  merged.anilistId = provider.anilistId || manualRecord.anilistId || null;
-  merged.malId = Number(provider.malId) > 0
-    ? provider.malId
-    : Number(manualRecord.malId) > 0
-      ? Number(manualRecord.malId)
-      : null;
-  merged.slug = provider.malId
-    ? (provider.slug || manualRecord.slug)
-    : (manualRecord.slug || provider.slug);
-  const rating = Number(merged.rating);
-  if (Number.isFinite(rating) && rating > 0) {
-    merged.ratingProvider = manualRecord.ratingProvider || 'Animoro editorial';
-    merged.ratingScale = 10;
-  }
-  return merged;
 }
 
 function renderAnimeDetails(anime) {

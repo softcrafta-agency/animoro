@@ -206,6 +206,25 @@ test('Both providers failing produces a structured provider error', async () => 
   );
 });
 
+test('A genuine AniList bad request is not recorded as a provider outage', async () => {
+  const breaker = new ProviderCircuitBreaker({ failureThreshold: 2, recoveryMs: 100 });
+  const badRequest = () => {
+    const error = new Error('AniList request failed (400).');
+    error.status = 400;
+    error.type = 'ProviderRequestError';
+    throw error;
+  };
+  const service = createAnimeService({
+    anilist: { search: badRequest },
+    jikan: { search: async () => ({ items: [] }) },
+    circuitBreaker: breaker,
+  });
+
+  await assert.rejects(() => service.search({}), error => error.status === 400);
+  assert.equal(breaker.isOpen('anilist'), false);
+  assert.equal(breaker.failures.get('anilist'), undefined);
+});
+
 test('Circuit breaker stops repeated calls and allows a later recovery attempt', async () => {
   const breaker = new ProviderCircuitBreaker({ failureThreshold: 2, recoveryMs: 100 });
   breaker.recordFailure('anilist', 1000);

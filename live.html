@@ -102,10 +102,24 @@
     </section>
     <div class="container live-layout" id="liveDashboard">
       <div class="live-state" id="liveState" role="status" aria-live="polite"></div>
+      <section class="live-section live-browser" aria-label="Browse live events">
+        <div class="section-heading"><h2>Browse anime events</h2></div>
+        <div class="live-browse-controls">
+          <label for="liveSearch">Search events<input id="liveSearch" type="search" placeholder="Search title or category" /></label>
+          <label for="liveCategory">Category<select id="liveCategory"><option value="all">All categories</option></select></label>
+          <label for="liveDate">Date<input id="liveDate" type="date" /></label>
+          <label for="liveSort">Sort<select id="liveSort"><option value="soonest">Soonest</option><option value="latest">Latest</option><option value="title">Title</option></select></label>
+        </div>
+      </section>
       <section class="live-feature" id="featuredEvent" aria-label="Featured live event"></section>
       <section class="live-section" aria-labelledby="liveNowHeading">
-        <div class="section-heading"><h2 id="liveNowHeading">Happening now</h2><span id="liveNowCount" class="count-badge">0</span></div>
+        <div class="section-heading"><h2 id="liveNowHeading">Featured &amp; Recent Events</h2><span id="liveNowCount" class="count-badge">0</span></div>
         <div class="event-grid" id="liveNowGrid"></div>
+      </section>
+      <section class="live-section" aria-labelledby="pastHeading">
+        <div class="section-heading"><h2 id="pastHeading">Past Anime Events</h2></div>
+        <div class="event-grid" id="pastGrid"></div>
+        <button class="live-button" id="pastLoadMore" type="button" hidden>Load more past events</button>
       </section>
       <section class="live-section" aria-labelledby="upcomingHeading">
         <div class="section-heading"><h2 id="upcomingHeading">Upcoming events</h2></div>
@@ -127,10 +141,15 @@
         <div class="section-heading"><h2 id="announcementsHeading">Latest official announcements</h2></div>
         <div class="event-grid" id="announcementGrid"></div>
       </section>
+      <section class="live-section" aria-labelledby="streamsHeading">
+        <div class="section-heading"><h2 id="streamsHeading">Official Livestreams &amp; Replays</h2></div>
+        <div class="event-grid" id="streamGrid"></div>
+      </section>
       <section class="live-section" aria-labelledby="reportsHeading">
         <div class="section-heading"><h2 id="reportsHeading">Event reports and archive</h2></div>
         <div class="archive-year-filters" id="archiveYearFilters" aria-label="Filter past events by year"></div>
         <div class="event-grid" id="reportGrid"></div>
+        <button class="live-button" id="archiveLoadMore" type="button" hidden>Load more archive events</button>
       </section>
     </div>
   </main>

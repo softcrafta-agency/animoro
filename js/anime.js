@@ -22,6 +22,7 @@ import { loadPublishedPosts, postsAboutAnime } from './editorial-data.js';
 import { getGenre, getGenrePath } from './genre-data.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { attachSuggestions } from './shell.js';
+import { mergeManualAnimeDetail } from './anime-detail-core.js';
 
 const ANIME_ID_PATTERN = /^(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)--(?<id>[1-9]\d*)$/i;
 const $ = id => document.getElementById(id);
@@ -109,36 +110,6 @@ function youtubeEmbed(url) {
     return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : '';
   } catch {
     return '';
-  }
-
-  function mergeManualAnimeDetail(providerAnime, manualRecord) {
-    if (!manualRecord || typeof manualRecord !== 'object') return providerAnime;
-    const provider = providerAnime && typeof providerAnime === 'object' ? providerAnime : {};
-    const merged = { ...provider };
-    for (const [key, value] of Object.entries(manualRecord)) {
-      if (value === undefined || value === null) continue;
-      if (typeof value === 'string' && !value.trim()) continue;
-      if (Array.isArray(value) && value.length === 0) continue;
-      merged[key] = value;
-    }
-    merged.id = manualRecord.id || provider.id;
-    merged.source = 'manual';
-    merged.sourceLabel = 'Animoro editorial';
-    merged.anilistId = provider.anilistId || manualRecord.anilistId || null;
-    merged.malId = Number(provider.malId) > 0
-      ? provider.malId
-      : Number(manualRecord.malId) > 0
-        ? Number(manualRecord.malId)
-        : null;
-    merged.slug = provider.malId
-      ? (provider.slug || manualRecord.slug)
-      : (manualRecord.slug || provider.slug);
-    const rating = Number(merged.rating);
-    if (Number.isFinite(rating) && rating > 0) {
-      merged.ratingProvider = manualRecord.ratingProvider || 'Animoro editorial';
-      merged.ratingScale = 10;
-    }
-    return merged;
   }
 }
 
@@ -290,9 +261,9 @@ function renderDetail(anime) {
   });
 
   enhanceRail(app.querySelector('#similarSection .rail'));
-  if (anime.malId) loadPeople(anime);
-  loadSimilar(anime);
-  loadRelatedArticles(anime);
+  if (anime.malId) void loadPeople(anime).catch(error => console.warn('Character/staff data unavailable.', error));
+  void loadSimilar(anime).catch(error => console.warn('Similar anime unavailable.', error));
+  void loadRelatedArticles(anime).catch(error => console.warn('Related articles unavailable.', error));
 }
 
 function personCard(image, name, role, href) {
@@ -379,12 +350,32 @@ async function loadDetail(slug) {
       anime = manual;
     }
     if (!anime) { window.location.replace('/404.html'); return; }
-    renderDetail(anime);
+    try {
+      renderDetail(anime);
+    } catch (renderError) {
+      console.warn('Could not enhance anime detail.', renderError);
+      $('animeDetailApp').hidden = true;
+      $('animeCatalogue').hidden = false;
+      const detail = $('animeDetail');
+      if (detail) detail.hidden = false;
+    }
   } catch (error) {
     console.warn('Could not load anime detail.', error);
     let fallback = null;
     try { fallback = await loadManualAnimeDetail(slug); } catch (manualError) { handleFirestoreError(manualError, 'fetch', `anime/${slug}`); }
-    if (fallback) { renderDetail(fallback); return; }
+    if (fallback) {
+      try {
+        renderDetail(fallback);
+        return;
+      } catch (renderError) {
+        console.warn('Could not render fallback anime detail.', renderError);
+        $('animeDetailApp').hidden = true;
+        $('animeCatalogue').hidden = false;
+        const detail = $('animeDetail');
+        if (detail) detail.hidden = false;
+        return;
+      }
+    }
     if (Number(error?.status) === 404) { window.location.replace('/404.html'); return; }
     // Keep the server-rendered facts visible and offer a retry.
     const detail = $('animeDetail');
