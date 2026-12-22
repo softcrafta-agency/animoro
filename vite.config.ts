@@ -19,6 +19,14 @@ export default defineConfig(() => {
             next();
           });
         },
+        configurePreviewServer(server) {
+          server.middlewares.use((request, _response, next) => {
+            const pathname = (request.url || '').split('?')[0];
+            if (pathname === '/live' || pathname.startsWith('/live/')) request.url = '/live.html';
+            if (pathname === '/manhwa' || pathname === '/manhwa/') request.url = '/manhwa.html';
+            next();
+          });
+        },
       },
       {
         name: 'animoro-festival-theme',
