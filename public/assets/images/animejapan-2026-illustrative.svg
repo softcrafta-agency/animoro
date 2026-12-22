@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#dff7ff"/><stop offset=".55" stop-color="#86d7ee"/><stop offset=".56" stop-color="#344b79"/><stop offset="1" stop-color="#151a3a"/></linearGradient></defs>
-  <rect width="1600" height="900" fill="url(#bg)"/>
-  <circle cx="1340" cy="180" r="105" fill="#fff" opacity=".9"/>
-  <g transform="translate(120 290)" fill="#f5f7ff" stroke="#53618f" stroke-width="8"><path d="M0 330V120l180-90 180 90v210Z"/><path d="M360 330V120l180-90 180 90v210Z"/><path d="M720 330V120l180-90 180 90v210Z"/><path d="M1080 330V120l180-90 180 90v210Z"/></g>
-  <g fill="#ef5ba1"><rect x="260" y="410" width="110" height="210"/><rect x="620" y="410" width="110" height="210"/><rect x="980" y="410" width="110" height="210"/><rect x="1340" y="410" width="110" height="210"/></g>
-  <text x="90" y="790" fill="#fff" font-family="Arial,sans-serif" font-weight="800" font-size="82">ANIMEJAPAN 2026</text>
-  <text x="94" y="845" fill="#ffcf3f" font-family="Arial,sans-serif" font-weight="700" font-size="30">ANIMORO ILLUSTRATIVE THUMBNAIL • NOT OFFICIAL ARTWORK</text>
-</svg>

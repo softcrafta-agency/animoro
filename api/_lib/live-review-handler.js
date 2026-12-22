@@ -1,5 +1,5 @@
 import { getAdminServices } from './firebase-admin.js';
-import { isServerDocumentAdmin, isServerSuperAdmin } from './admin-status.js';
+import { isServerDocumentAdmin } from './admin-status.js';
 import { executeLivePublicationOperation } from './live-publication.js';
 
 function send(res, status, payload) {
@@ -26,7 +26,7 @@ export function createLiveReviewHandler({ getServices = getAdminServices } = {})
     try { documentAdmin = await isServerDocumentAdmin(services.firestore, principal.uid); } catch {
       return send(res, 500, { error: 'Could not verify admin authorization.' });
     }
-    if (!isServerSuperAdmin(principal) && !documentAdmin) return send(res, 403, { error: 'Admin access required.' });
+    if (!documentAdmin) return send(res, 403, { error: 'Admin access required.' });
 
     const body = req.body || {};
     const operation = String(body.operation || 'list');

@@ -1,5 +1,5 @@
 import { getAdminServices } from './firebase-admin.js';
-import { isServerDocumentAdmin, isServerSuperAdmin } from './admin-status.js';
+import { isServerDocumentAdmin } from './admin-status.js';
 import { executeLivePublicationOperation } from './live-publication.js';
 
 export function createLivePublicationHandler({ getServices = getAdminServices } = {}) {
@@ -33,7 +33,7 @@ export function createLivePublicationHandler({ getServices = getAdminServices } 
       res.status(500).json({ error: 'Could not verify admin authorization.' });
       return;
     }
-    if (!isServerSuperAdmin(decodedToken) && !documentAdmin) {
+    if (!documentAdmin) {
       res.status(403).json({ error: 'Admin access required.' });
       return;
     }

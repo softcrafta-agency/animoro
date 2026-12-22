@@ -13,14 +13,18 @@ function response() {
   };
 }
 
-function firestoreFor(doc = null) {
+function firestoreFor(doc = null, adminUid = null) {
   const ref = {
     get: async () => doc ? { exists: true, id: doc.id, data: () => doc.data } : { exists: false },
     set: async () => {},
   };
   return {
     collection(name) {
-      if (name === 'admins') return { doc: () => ({ get: async () => ({ exists: false }) }) };
+      if (name === 'admins') return {
+        doc: uid => ({
+          get: async () => ({ exists: uid === adminUid, data: () => ({ role: 'admin' }) }),
+        }),
+      };
       if (name === 'live_official_sources') return {
         doc: () => ref,
         orderBy: () => ({ get: async () => ({ docs: doc ? [{ id: doc.id, data: () => doc.data }] : [] }) }),
@@ -52,7 +56,7 @@ test('authorized admin can list private sources', async () => {
   const handler = createLiveSourceManagementHandler({
     getServices: () => ({
       auth: { verifyIdToken: async () => ({ uid: 'X5WFM4C88cecVqry3wr4luIIVAv1' }) },
-      firestore: firestoreFor({ id: 'source-1', data: { name: 'Official' } }),
+      firestore: firestoreFor({ id: 'source-1', data: { name: 'Official' } }, 'X5WFM4C88cecVqry3wr4luIIVAv1'),
     }),
   });
   const res = response();
@@ -65,7 +69,7 @@ test('create rejects malformed source URLs', async () => {
   const handler = createLiveSourceManagementHandler({
     getServices: () => ({
       auth: { verifyIdToken: async () => ({ uid: 'X5WFM4C88cecVqry3wr4luIIVAv1' }) },
-      firestore: firestoreFor(),
+      firestore: firestoreFor(null, 'X5WFM4C88cecVqry3wr4luIIVAv1'),
     }),
   });
   const res = response();

@@ -21,7 +21,7 @@ Scope: source/config audit only. No Vercel configuration, `.env.local`, database
 | Analytics/IP rate limit | `ANALYTICS_RATE_LIMIT_SECRET` | `api/analytics-event.js` | Required for analytics ingestion | Server secret | Already wired; rejects secrets shorter than 32 bytes |
 | Vercel Cron | `CRON_SECRET` | `api/analytics.js`, `api/_lib/live-discovery-handler.js`, `api/_lib/news-automation-handler.js` | Required for protected cron/scheduled operations | Server secret | Already wired |
 | Anime ranking ceiling | `ANIME_RANKING_MAX_READS` | `api/analytics.js`, tests | Optional | Server configuration | Already referenced |
-| Additional server super-admins | `SUPER_ADMIN_UIDS`, `SUPER_ADMIN_EMAILS` | `api/_lib/admin-status.js`, scripts | Optional | Server config | Defaults exist in code |
+| Server admin authorization | No override variable | `api/_lib/admin-auth.js`, `api/_lib/admin-status.js` | Required for admin APIs | Firebase ID token plus `admins/{uid}` role document | Server APIs require `role: admin`; no UID/email bypass |
 | Live official-source synchronization | No dedicated key env var observed | `api/_lib/live-*`, RSS/HTTP official-source modules | Depends on source; often public HTTP/RSS | Source credentials should remain server-only if later introduced | No evidence of a currently required live API key |
 | News RSS/Jikan/AniList discovery | No dedicated keys for public Jikan/AniList/RSS observed | `api/_lib/news-discovery.js` | Conditional feature | Public read endpoints; Groq key is separate for draft generation | Groq and public providers; no new provider key indicated |
 | Vite/local development | `DISABLE_HMR` | `vite.config.ts` | Optional | Public/build config | Already wired |
@@ -36,7 +36,7 @@ The `.env.example` now includes project-defined variables referenced in source:
 
 - Firebase: `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_STORAGE_BUCKET`
 - Server/jobs: `CRON_SECRET`, `ANALYTICS_RATE_LIMIT_SECRET`, `ANIME_RANKING_MAX_READS`
-- Admin: `SUPER_ADMIN_UIDS`, `SUPER_ADMIN_EMAILS`
+- Admin: Firebase service account and `admins/{uid}` role document; no override variables
 - Groq: `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_INPUT_COST_PER_MILLION`, `GROQ_OUTPUT_COST_PER_MILLION`, `SEO_COPILOT_RATE_LIMIT`
 - Search Console: `GSC_SERVICE_ACCOUNT_JSON`, `GSC_SITE_URL`
 - R2: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL`, `R2_PUBLIC_URL`

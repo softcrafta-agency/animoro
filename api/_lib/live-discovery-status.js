@@ -1,5 +1,5 @@
 import { getAdminServices } from './firebase-admin.js';
-import { isServerDocumentAdmin, isServerSuperAdmin } from './admin-status.js';
+import { isServerDocumentAdmin } from './admin-status.js';
 import { LIVE_DISCOVERY_SOURCES } from './live-discovery.js';
 
 function sendJson(response, statusCode, payload) {
@@ -88,13 +88,11 @@ export function createLiveDiscoveryStatusHandler({ getServices = getAdminService
       return sendJson(response, 401, { error: 'Authentication required.' });
     }
 
-    let authorized = isServerSuperAdmin(decodedToken);
-    if (!authorized) {
-      try {
-        authorized = await isServerDocumentAdmin(services.firestore, decodedToken.uid);
-      } catch {
-        return sendJson(response, 500, { error: 'Could not verify admin authorization.' });
-      }
+    let authorized;
+    try {
+      authorized = await isServerDocumentAdmin(services.firestore, decodedToken.uid);
+    } catch {
+      return sendJson(response, 500, { error: 'Could not verify admin authorization.' });
     }
     if (!authorized) return sendJson(response, 403, { error: 'Admin access required.' });
 

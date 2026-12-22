@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminServices } from './firebase-admin.js';
-import { isServerDocumentAdmin, isServerSuperAdmin } from './admin-status.js';
+import { isServerDocumentAdmin } from './admin-status.js';
 import { validateOfficialSourcePolicy, validateResolvedOfficialSource } from './live-official-source-policy.js';
 import { safeFetchOfficialSource } from './live-safe-fetch.js';
 
@@ -54,7 +54,7 @@ export function createLiveSourceManagementHandler({ getServices = getAdminServic
     try { documentAdmin = await isServerDocumentAdmin(services.firestore, principal.uid); } catch {
       return sendJson(res, 500, { error: 'Could not verify admin authorization.' });
     }
-    if (!isServerSuperAdmin(principal) && !documentAdmin) return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!documentAdmin) return sendJson(res, 403, { error: 'Admin access required.' });
 
     const operation = String(req.query?.sourceOperation || req.body?.operation || 'list');
     const now = Timestamp.now();

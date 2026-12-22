@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <rect width="1600" height="900" fill="#edf8ff"/>
-  <rect y="520" width="1600" height="380" fill="#17204d"/>
-  <circle cx="1320" cy="190" r="120" fill="#ffd447"/>
-  <g transform="translate(110 250)" fill="#fff" stroke="#5c6fa9" stroke-width="8"><path d="M0 300V110l180-90 180 90v190Z"/><path d="M360 300V110l180-90 180 90v190Z"/><path d="M720 300V110l180-90 180 90v190Z"/><path d="M1080 300V110l180-90 180 90v190Z"/></g>
-  <g fill="#56b8d8" opacity=".9"><rect x="250" y="370" width="120" height="150"/><rect x="610" y="370" width="120" height="150"/><rect x="970" y="370" width="120" height="150"/><rect x="1330" y="370" width="120" height="150"/></g>
-  <text x="90" y="790" fill="#fff" font-family="Arial,sans-serif" font-weight="800" font-size="82">ANIMEJAPAN 2025</text>
-  <text x="94" y="845" fill="#ffcf3f" font-family="Arial,sans-serif" font-weight="700" font-size="30">ANIMORO ILLUSTRATIVE THUMBNAIL • NOT OFFICIAL ARTWORK</text>
-</svg>
