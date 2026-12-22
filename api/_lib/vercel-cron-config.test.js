@@ -6,7 +6,7 @@ test('Live and news scheduled automation use independent Vercel Cron routes', as
   const vercel = JSON.parse(await readFile(new URL('../../vercel.json', import.meta.url), 'utf8'));
 
   assert.deepEqual(vercel.crons, [
-    { path: '/api/analytics?service=live-discovery', schedule: '0 */6 * * *' },
-    { path: '/api/analytics?service=news-automation', schedule: '0 1 * * *' },
+    { path: '/api/analytics?service=live-discovery', schedule: '0 1 * * *' },
+    { path: '/api/analytics?service=news-automation', schedule: '0 2 * * *' },
   ]);
 });
