@@ -12,18 +12,20 @@ import {
   linkWithCredential,
   EmailAuthProvider,
 } from 'firebase/auth';
-import { isConfigured } from './firebase-app-init.js';
+import { app as firebaseApp, isConfigured } from './firebase-app-init.js';
 import { auth } from './auth-init.js';
 import { getCurrentUser } from './auth-session.js';
+import { EXPECTED_FIREBASE_PROJECT_ID } from './firebase-config.js';
+import { evaluateAdminDocument } from './admin-auth-core.js';
 
 export { getCurrentUser, watchAuthState, logoutUser } from './auth-session.js';
 
 async function getProfileFirestore() {
-  const [{ doc, getDoc, setDoc, serverTimestamp, updateDoc }, { db }] = await Promise.all([
+  const [{ doc, getDoc, getDocFromServer, setDoc, serverTimestamp }, { db }] = await Promise.all([
     import('firebase/firestore'),
     import('./firebase-init.js'),
   ]);
-  return { doc, getDoc, setDoc, serverTimestamp, updateDoc, db };
+  return { doc, getDoc, getDocFromServer, setDoc, serverTimestamp, db };
 }
 
 export async function ensureUserRecord(user, overrides = {}) {
@@ -172,42 +174,66 @@ export async function syncUserProfile(user = getCurrentUser()) {
  * Access is granted only when the Firestore admins/{uid} document exists
  * and contains role: 'admin'.
  */
-export async function verifyAdminStatus(user) {
-  if (!user || !isConfigured) return false;
-
+async function getAdminAuthorizationStatus(user, { forceServerRead = false } = {}) {
+  const firebaseProjectId = auth?.app?.options?.projectId || null;
+  let diagnostic = {
+    firebaseProjectId,
+    firestoreProjectId: null,
+    authenticatedUid: user?.uid || null,
+    adminDocumentExists: null,
+    adminRoleIsAdmin: null,
+    authorizationFailureReason: null,
+  };
+  const deny = authorizationFailureReason => {
+    console.warn('[admin-auth] Browser authorization check', {
+      ...diagnostic,
+      authorizationFailureReason,
+    });
+    return { ...diagnostic, authorized: false, authorizationFailureReason };
+  };
+  if (!user || !isConfigured || !auth) return deny('firebase_auth_unavailable');
+  if (firebaseProjectId !== EXPECTED_FIREBASE_PROJECT_ID) return deny('firebase_project_mismatch');
   try {
-    const isConfiguredSuperAdmin =
-      user.uid === 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
-      (user.emailVerified === true &&
-       String(user.email || '').trim().toLowerCase() === 'softcrafta@gmail.com');
-    if (isConfiguredSuperAdmin) return true;
-
-    const [{ doc, getDoc }, { db }] = await getProfileFirestore();
-    if (!db) return false;
-    const adminDoc = await getDoc(doc(db, 'admins', user.uid));
-    return adminDoc.exists() && adminDoc.data()?.role === 'admin';
-  } catch (e) {
-    console.warn('Error checking admin doc:', e);
-    return false;
+    const { doc, getDoc, getDocFromServer, db } = await getProfileFirestore();
+    if (!db) return deny('firestore_unavailable');
+    const firestoreProjectId = firebaseApp?.options?.projectId || null;
+    diagnostic = { ...diagnostic, firestoreProjectId };
+    if (firestoreProjectId !== EXPECTED_FIREBASE_PROJECT_ID || firestoreProjectId !== firebaseProjectId) {
+      return deny('firebase_project_mismatch');
+    }
+    const getAdminDocument = forceServerRead ? getDocFromServer : getDoc;
+    const adminDoc = await getAdminDocument(doc(db, 'admins', user.uid));
+    const status = evaluateAdminDocument({
+      exists: adminDoc.exists(),
+      role: adminDoc.exists() ? adminDoc.data()?.role : null,
+    });
+    if (!status.authorized) {
+      return deny(status.authorizationFailureReason);
+    }
+    return { ...diagnostic, ...status };
+  } catch (error) {
+    const errorCode = typeof error?.code === 'string' ? error.code : 'unknown';
+    return deny(`admin_document_read_failed:${errorCode}`);
   }
 }
 
-/**
- * Ensures the admin document exists in Firestore for the authorized admin.
- */
-export async function ensureAdminRecord(user) {
-  if (!isConfigured || !user) return;
-  try {
-    const { doc, setDoc, serverTimestamp, db } = await getProfileFirestore();
-    if (!db) return;
-    await setDoc(doc(db, 'admins', user.uid), {
-      email: user.email,
-      role: 'admin',
-      lastLoginAt: serverTimestamp()
-    }, { merge: true });
-  } catch (err) {
-    console.warn("Could not sync admin document in Firestore:", err);
+export async function verifyAdminStatus(user) {
+  const status = await getAdminAuthorizationStatus(user);
+  return status.authorized;
+}
+
+function adminAuthorizationError(user, status) {
+  const uid = user.uid;
+  if (status.authorizationFailureReason === 'admin_document_missing') {
+    return new Error(`No admin document was found for Firebase UID ${uid} in project ${status.firebaseProjectId}.`);
   }
+  if (status.authorizationFailureReason === 'admin_role_not_admin') {
+    return new Error(`The admins/${uid} document exists in project ${status.firebaseProjectId}, but role is not 'admin'.`);
+  }
+  if (status.authorizationFailureReason === 'firebase_project_mismatch') {
+    return new Error(`Admin login uses Auth project ${status.firebaseProjectId || 'unknown'} and Firestore project ${status.firestoreProjectId || 'unknown'}; both must be ${EXPECTED_FIREBASE_PROJECT_ID}.`);
+  }
+  return new Error(`Could not verify admin authorization for Firebase UID ${uid} in project ${status.firebaseProjectId || 'unknown'} (${status.authorizationFailureReason}).`);
 }
 
 /**
@@ -231,11 +257,8 @@ export function requireAdminAuth(onAuthorized = () => {}) {
 
   onAuthStateChanged(auth, async (user) => {
     if (user) {
-      const isAdmin = await verifyAdminStatus(user);
-      if (isAdmin) {
-        // Ensure Firestore admin record exists before proceeding with queries
-        await ensureAdminRecord(user);
-
+      const status = await getAdminAuthorizationStatus(user, { forceServerRead: true });
+      if (status.authorized) {
         if (isLoginPage) {
           window.location.href = 'admin.html';
         } else {
@@ -244,7 +267,7 @@ export function requireAdminAuth(onAuthorized = () => {}) {
       } else {
         console.warn("User signed in but not authorized as admin:", user.email);
         if (!isLoginPage) {
-          alert("Unauthorized: Your account (" + user.email + ") is not registered as an administrator in the Firestore 'admins' collection.");
+          alert(adminAuthorizationError(user, status).message);
           await signOut(auth);
           window.location.href = 'admin-login.html';
         }
@@ -265,14 +288,11 @@ export async function loginAdmin(email, password) {
     throw new Error('Firebase is not configured yet. Add the VITE_FIREBASE_* values in your environment and redeploy.');
   }
   const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-  const isAdmin = await verifyAdminStatus(cred.user);
-  if (!isAdmin) {
+  const status = await getAdminAuthorizationStatus(cred.user, { forceServerRead: true });
+  if (!status.authorized) {
     await signOut(auth);
-    throw new Error(`This account (${cred.user.email}) is not authorized as an administrator. Add an 'admins/${cred.user.uid}' document with { role: 'admin' } in Firestore.`);
+    throw adminAuthorizationError(cred.user, status);
   }
-
-  // Ensure the admin document is synced in Firestore
-  await ensureAdminRecord(cred.user);
   return cred.user;
 }
 
