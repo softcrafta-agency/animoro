@@ -22,3 +22,12 @@ test('event status preserves upcoming, ongoing, explicit completion, cancellatio
   assert.equal(deriveLiveEventStatus({ status: 'cancelled' }, now), 'cancelled');
   assert.equal(deriveLiveEventStatus({ status: 'rescheduled' }, now), 'rescheduled');
 });
+
+test('an event without verified schedule data is never marked ongoing', () => {
+  const now = new Date('2027-01-02T12:00:00Z');
+  assert.equal(deriveLiveEventStatus({
+    startAt: '2027-01-02T10:00:00Z',
+    endAt: '2027-01-02T14:00:00Z',
+    verificationStatus: 'unverified',
+  }, now), 'upcoming');
+});

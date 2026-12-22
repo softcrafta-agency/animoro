@@ -1,6 +1,7 @@
 import { initShell } from './shell.js';
 import { escapeHtml } from './html-utils.js';
 import { deriveLiveEventStatus } from './live-event-status.js';
+import { setLiveDataContainerVisibility } from './live-section-core.js';
 
 initShell();
 
@@ -217,14 +218,13 @@ function renderArchive(records) {
       const date = timestampValue(record.endAt || record.eventEndAt || record.startAt || record.eventStartAt);
       return date && date.getUTCFullYear() === Number(selectedArchiveYear);
     });
-  $('#reportGrid').innerHTML = visible.length
-    ? visible.slice(0, archiveVisibleCount).map(historicalEventCard).join('')
-    : empty(selectedArchiveYear === 'all'
-      ? 'No verified historical event reports are available yet.'
-      : `No verified historical events are available for ${escapeHtml(selectedArchiveYear)}.`);
+  const reportGrid = $('#reportGrid');
+  if (setLiveDataContainerVisibility(reportGrid, visible)) {
+    reportGrid.innerHTML = visible.slice(0, archiveVisibleCount).map(historicalEventCard).join('');
+  }
   const archiveLoadMore = $('#archiveLoadMore');
   if (archiveLoadMore) {
-    archiveLoadMore.hidden = visible.length <= archiveVisibleCount;
+    archiveLoadMore.hidden = !visible.length || visible.length <= archiveVisibleCount;
     archiveLoadMore.onclick = () => {
       archiveVisibleCount += 12;
       renderArchive(archiveRecords);
@@ -232,19 +232,33 @@ function renderArchive(records) {
   }
 }
 
+function renderOptionalGrid(selector, records, render) {
+  const grid = $(selector);
+  if (!grid) return;
+  if (!setLiveDataContainerVisibility(grid, records)) return;
+  grid.innerHTML = records.map(render).join('');
+}
+
+function deduplicateLiveRecords(records) {
+  const seen = new Set();
+  return (Array.isArray(records) ? records : []).filter(record => {
+    if (!record) return false;
+    const key = String(record.id || record.slug || record.sourceUrl || '');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function renderDashboard({ events = [], announcements = [], streams = [] }) {
+  events = deduplicateLiveRecords(events);
+  announcements = deduplicateLiveRecords(announcements);
+  streams = deduplicateLiveRecords(streams);
   dashboardState = { events, announcements, streams };
   const now = new Date();
   const statuses = events.map(event => ({ ...event, currentStatus: deriveLiveEventStatus(event, now) }));
   const happening = statuses.filter(event =>
-    event.classification === 'happening_now' ||
-    (event.classification !== 'trailer_premiere' && event.currentStatus === 'ongoing'));
-  const recentCompleted = statuses
-    .filter(event => event.currentStatus === 'completed')
-    .sort((left, right) =>
-      (timestampValue(right.endAt || right.startAt)?.getTime() || 0) -
-      (timestampValue(left.endAt || left.startAt)?.getTime() || 0))
-    .slice(0, 12);
+    event.classification !== 'trailer_premiere' && event.currentStatus === 'ongoing');
   const past = statuses
     .filter(event => event.currentStatus === 'completed')
     .sort((left, right) =>
@@ -252,17 +266,25 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
       (timestampValue(left.endAt || left.startAt)?.getTime() || 0));
   const upcoming = statuses.filter(event =>
     event.startAt && event.classification !== 'trailer_premiere' &&
-    (event.classification === 'upcoming_event' || ['upcoming', 'rescheduled'].includes(event.currentStatus)) &&
+    ['upcoming', 'rescheduled'].includes(event.currentStatus) &&
     timestampValue(event.startAt)?.getTime() > now.getTime());
   const tomorrowKey = addDays(dateKey(now), 1);
+  const todayKey = dateKey(now);
   const weekStart = getWeekStart(now);
   const weekEnd = addDays(weekStart, 6);
+  const today = statuses.filter(event =>
+    dateKey(event.startAt) === todayKey &&
+    !happening.includes(event) &&
+    ['upcoming', 'rescheduled'].includes(event.currentStatus));
   const tomorrow = upcoming.filter(event => dateKey(event.startAt) === tomorrowKey);
   const week = statuses.filter(event => {
     const key = dateKey(event.startAt);
-    return key >= dateKey(now) && key <= weekEnd &&
+    return key > tomorrowKey && key <= weekEnd &&
       upcoming.includes(event) && dateKey(event.startAt) !== tomorrowKey;
   });
+  const upcomingBeyondWeek = upcoming.filter(event =>
+    dateKey(event.startAt) > weekEnd &&
+    dateKey(event.startAt) !== tomorrowKey);
   const allPremiereItems = [
     ...statuses.filter(event => event.classification === 'trailer_premiere' ||
       event.category === 'trailer_premiere'),
@@ -274,10 +296,14 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
   const featured = statuses.find(event => event.featured) || happening[0] || upcoming.find(event => event.currentStatus !== 'cancelled');
   const featuredBanner = safeHttpUrl(featured?.bannerUrl);
 
-  const featuredRecent = [...happening, ...recentCompleted.filter(event => !happening.includes(event))];
-  $('#liveNowCount').textContent = String(featuredRecent.length);
-  $('#liveNowGrid').innerHTML = featuredRecent.length ? featuredRecent.map(eventCard).join('') : empty('No verified featured or recent anime events are available.');
-  $('#pastGrid').innerHTML = past.length ? past.slice(0, pastVisibleCount).map(eventCard).join('') : empty('No past official anime events are available.');
+  const featuredRecent = happening;
+  const liveNowCount = $('#liveNowCount');
+  if (liveNowCount) {
+    liveNowCount.textContent = String(featuredRecent.length);
+    liveNowCount.hidden = !featuredRecent.length;
+  }
+  renderOptionalGrid('#liveNowGrid', featuredRecent, eventCard);
+  renderOptionalGrid('#pastGrid', past.slice(0, pastVisibleCount), eventCard);
   const pastLoadMore = $('#pastLoadMore');
   if (pastLoadMore) {
     pastLoadMore.hidden = past.length <= pastVisibleCount;
@@ -286,17 +312,15 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
       renderDashboard(dashboardState);
     };
   }
-  $('#upcomingGrid').innerHTML = upcoming.length ? upcoming.map(eventCard).join('') : empty('No upcoming official events have been announced.');
-  $('#tomorrowGrid').innerHTML = tomorrow.length ? tomorrow.map(eventCard).join('') : empty('No official events are listed for tomorrow.');
-  $('#weekGrid').innerHTML = week.length ? week.map(eventCard).join('') : empty('No official events are listed for the rest of this week.');
-  $('#premiereGrid').innerHTML = premieres.length
-    ? premieres.map(item => item.startAt ? eventCard(item) : announcementCard(item)).join('')
-    : empty('No upcoming trailer premieres have been officially announced.');
+  renderOptionalGrid('#upcomingGrid', upcomingBeyondWeek, eventCard);
+  renderOptionalGrid('#todayGrid', today, eventCard);
+  renderOptionalGrid('#tomorrowGrid', tomorrow, eventCard);
+  renderOptionalGrid('#weekGrid', week, eventCard);
+  renderOptionalGrid('#premiereGrid', premieres, item => item.startAt ? eventCard(item) : announcementCard(item));
   const eventById = new Map(events.map(event => [event.id, event]));
   const eventBySlug = new Map(events.map(event => [event.slug, event]));
   const publicStreams = streams.filter(stream => safeHttpUrl(stream.url));
-  $('#streamGrid').innerHTML = publicStreams.length
-    ? publicStreams.map(stream => {
+  renderOptionalGrid('#streamGrid', publicStreams, stream => {
       const event = eventById.get(stream.eventId) || eventBySlug.get(stream.eventSlug);
       const title = stream.title || event?.title || 'Official livestream';
       const source = safeHttpUrl(stream.url);
@@ -306,16 +330,13 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
         ${event?.slug ? `<p><a href="/live/${encodeURIComponent(event.slug)}">Event details</a></p>` : ''}
         <a class="live-button compact" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Watch / replay</a>
       </div></article>`;
-    }).join('')
-    : empty('No verified official livestreams or replays are available.');
+    });
   const sortedAnnouncements = [...announcements]
     .filter(item => ['event_announcement', 'opportunity'].includes(item.classification || item.category))
     .sort((left, right) =>
     (timestampValue(right.sourcePublishedAt || right.publishedAt || right.observedAt)?.getTime() || 0) -
     (timestampValue(left.sourcePublishedAt || left.publishedAt || left.observedAt)?.getTime() || 0));
-  $('#announcementGrid').innerHTML = sortedAnnouncements.length
-    ? sortedAnnouncements.slice(0, 12).map(announcementCard).join('')
-    : empty('No official announcements are available yet.');
+  renderOptionalGrid('#announcementGrid', sortedAnnouncements.slice(0, 12), announcementCard);
   renderArchive([
     ...statuses.filter(event =>
       ['event_report', 'archive'].includes(event.classification) ||
@@ -324,7 +345,9 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
       ['event_report', 'archive'].includes(item.classification || item.category)),
   ]);
 
-  $('#featuredEvent').innerHTML = featured ? `
+  const featuredContainer = $('#featuredEvent');
+  if (setLiveDataContainerVisibility(featuredContainer, featured ? [featured] : [])) {
+    featuredContainer.innerHTML = `
     ${featuredBanner ? `<img class="featured-banner" src="${escapeHtml(featuredBanner)}" alt="" />` : ''}
     <div class="featured-copy">
       <span class="status ${featured.currentStatus === 'ongoing' ? 'status-live' : ''}">${escapeHtml(statusLabel(featured.currentStatus))}</span>
@@ -332,7 +355,8 @@ function renderDashboard({ events = [], announcements = [], streams = [] }) {
       ${featured.description ? `<p>${escapeHtml(featured.description)}</p>` : ''}
       ${sourceAttribution(featured)}
       <a class="live-button" href="/live/${encodeURIComponent(featured.slug)}">Event details</a>
-    </div>` : empty('No verified official events have been announced yet.');
+    </div>`;
+  }
   setupLiveBrowserControls();
 }
 
@@ -513,12 +537,12 @@ function renderDetail(data) {
         ${officialWebsite ? `<p><a href="${escapeHtml(officialWebsite)}" target="_blank" rel="noopener noreferrer">Official event website</a></p>` : ''}
         ${sourceAttribution(event)}
       </div>
-      ${primaryStream && safeHttpUrl(primaryStream.url) ? `<div class="livestream-links"><a href="${escapeHtml(safeHttpUrl(primaryStream.url))}" target="_blank" rel="noopener noreferrer">Watch verified official livestream</a></div>${videoEmbed(primaryStream)}` : empty('No verified official livestream has been announced for this event.')}
+      ${primaryStream && safeHttpUrl(primaryStream.url) ? `<div class="livestream-links"><a href="${escapeHtml(safeHttpUrl(primaryStream.url))}" target="_blank" rel="noopener noreferrer">Watch verified official livestream</a></div>${videoEmbed(primaryStream)}` : ''}
       ${verifiedStreams.length > 1 ? `<div class="livestream-links">${verifiedStreams.filter(item => item !== primaryStream && safeHttpUrl(item.url)).map(item => `<a href="${escapeHtml(safeHttpUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || 'Official livestream')}</a>`).join('')}</div>` : ''}
       ${sortedDays.length ? `<div class="coverage-tabs" role="tablist">${sortedDays.map((day, index) => `<button type="button" data-detail-day="${escapeHtml(day.id)}" class="${day.id === activeDay?.id ? 'active' : ''}">${escapeHtml(day.title || `Day ${index + 1}`)}</button>`).join('')}</div>` : ''}
       ${dayStages.length ? `<div class="stage-tabs" aria-label="Stages">${dayStages.map(stage => `<button type="button" data-stage-target="${escapeHtml(stage.id)}">${escapeHtml(stage.name || 'Stage')}</button>`).join('')}</div>` : ''}
-      <div class="detail-columns">
-        <section><h2>Official stage programme</h2>${dayStages.length ? dayStages.map(stage => {
+      ${dayStages.length || eventAnnouncements.length ? `<div class="detail-columns">
+        ${dayStages.length ? `<section><h2>Official stage programme</h2>${dayStages.map(stage => {
           const stageProgrammes = programmes
             .filter(item => item.stageId === stage.id)
             .sort((left, right) => (timestampValue(left.startAt)?.getTime() || 0) - (timestampValue(right.startAt)?.getTime() || 0));
@@ -533,12 +557,10 @@ function renderDetail(data) {
                 ${programme.description ? `<p>${escapeHtml(programme.description)}</p>` : ''}
                 ${programmeStart ? `<time>${escapeHtml(formatInIndia(programmeStart))} — ${escapeHtml(formatInIndia(programmeEnd))} (India time)</time>` : ''}
               </div>`;
-            }).join('') : empty('No stage programmes have been listed.')}</article>`;
-        }).join('') : empty('No official stage programme has been announced.')}</section>
-        <section><h2>Official announcements</h2><div class="announcement-list">
-          ${eventAnnouncements.length ? eventAnnouncements.map(announcementCard).join('') : empty('No official event announcements are available.')}
-        </div></section>
-      </div>
+            }).join('') : ''}</article>`;
+        }).join('')}</section>` : ''}
+        ${eventAnnouncements.length ? `<section><h2>Official announcements</h2><div class="announcement-list">${eventAnnouncements.map(announcementCard).join('')}</div></section>` : ''}
+      </div>` : ''}
     </section>`;
     bindLazyPlayers($('#liveDashboard'));
     document.querySelectorAll('[data-detail-day]').forEach(button => button.addEventListener('click', () => {
@@ -643,4 +665,10 @@ setInterval(() => {
     const date = new Date(element.dataset.countdown);
     if (!Number.isNaN(date.getTime())) element.textContent = countdown(date);
   });
+  if (!eventSlug && dashboardState.events.length) {
+    renderDashboard(dashboardState);
+  }
 }, 30_000);
+setInterval(() => {
+  if (!eventSlug) loadLiveData();
+}, 60_000);

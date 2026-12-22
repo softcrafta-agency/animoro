@@ -16,5 +16,11 @@ export function deriveLiveEventStatus(event, now = new Date()) {
   }
   if (start.getTime() > now.getTime()) return 'upcoming';
   if (!end || end.getTime() < now.getTime()) return 'completed';
-  return 'ongoing';
+  const verificationStatus = event.verificationStatus;
+  const scheduleVerified = verificationStatus === undefined
+    ? true
+    : ['verified', 'admin_verified'].includes(verificationStatus) ||
+      event.verified === true ||
+      event.scheduleVerified === true;
+  return scheduleVerified && end.getTime() >= now.getTime() ? 'ongoing' : 'upcoming';
 }

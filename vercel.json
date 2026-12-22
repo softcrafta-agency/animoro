@@ -415,5 +415,15 @@
         }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/analytics?service=live-discovery",
+      "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/analytics?service=news-automation",
+      "schedule": "0 1 * * *"
+    }
   ]
 }
