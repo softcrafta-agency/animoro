@@ -82,7 +82,7 @@ export function serializeState(state, { fixed = {} } = {}) {
 }
 
 /** Translate UI state into getAnimeDirectory() options. */
-export function toDirectoryOptions(state, { limit = 24 } = {}) {
+export function toDirectoryOptions(state, { limit = 25 } = {}) {
   const sort = SORTS.find(item => item.id === state.sort) || SORTS[0];
   return {
     page: state.page,

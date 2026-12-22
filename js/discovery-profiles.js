@@ -72,7 +72,7 @@ export function explainMatch(anime, profile) {
   return parts.length ? `Matched on ${parts.join('; ')}.` : `Fits the ${profile.label.toLowerCase()} profile.`;
 }
 
-export function rankForProfile(items, profile, limit = 24) {
+export function rankForProfile(items, profile, limit = 25) {
   return safeList(items)
     .map((anime, index) => ({ anime, score: scoreAgainstProfile(anime, profile), index }))
     .filter(entry => entry.score > 0)
@@ -90,7 +90,7 @@ export function isHiddenGem(anime, { minScore = 7.6, minPopularityRank = 900 } =
  * Fetch and rank recommendations for a profile from the live catalogue.
  * Uses existing cached Tenrai requests; never invents records.
  */
-export async function getProfileRecommendations(profile, { limit = 24 } = {}) {
+export async function getProfileRecommendations(profile, { limit = 25 } = {}) {
   if (profile.hidden) {
     const start = profile.pageOffset || 2;
     const pages = await Promise.allSettled([start, start + 1, start + 2].map(page =>
