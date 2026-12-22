@@ -35,6 +35,7 @@ function retryDelay(response) {
 function providerError(status, message) {
   const error = new Error(message);
   error.status = status;
+  error.type = status === 400 ? 'ProviderRequestError' : '';
   return error;
 }
 
@@ -42,7 +43,7 @@ export function isValidAniListPayload(payload) {
   return Boolean(payload && typeof payload === 'object' && !Array.isArray(payload));
 }
 
-export function buildAniListQuery(operation) {
+export function buildAniListQuery(operation, variables = {}) {
   if (operation === 'detail') {
     return `query AnimeDetail($id: Int, $idMal: Int) {
       Media(id: $id, idMal: $idMal, type: ANIME) { ${MEDIA_FIELDS} }
@@ -80,10 +81,37 @@ export function buildAniListQuery(operation) {
       }
     }`;
   }
-  return `query SearchAnime($search: String, $page: Int, $perPage: Int, $genreIn: [Genre], $formatIn: [MediaFormat], $status: MediaStatus, $season: MediaSeason, $seasonYear: Int, $sort: [MediaSort]) {
-    Page(page: $page, perPage: $perPage) {
+  const definitions = ['$page: Int', '$perPage: Int', '$sort: [MediaSort]'];
+  const argumentsList = ['page: $page', 'perPage: $perPage'];
+  const mediaArguments = ['type: ANIME', 'sort: $sort'];
+  if (variables.search) {
+    definitions.push('$search: String');
+    mediaArguments.unshift('search: $search');
+  }
+  if (Array.isArray(variables.genreIn) && variables.genreIn.length) {
+    definitions.push('$genreIn: [String]');
+    mediaArguments.push('genre_in: $genreIn');
+  }
+  if (variables.formatIn) {
+    definitions.push('$formatIn: [MediaFormat]');
+    mediaArguments.push('format_in: $formatIn');
+  }
+  if (variables.status) {
+    definitions.push('$status: MediaStatus');
+    mediaArguments.push('status: $status');
+  }
+  if (variables.season) {
+    definitions.push('$season: MediaSeason');
+    mediaArguments.push('season: $season');
+  }
+  if (variables.seasonYear) {
+    definitions.push('$seasonYear: Int');
+    mediaArguments.push('seasonYear: $seasonYear');
+  }
+  return `query SearchAnime(${definitions.join(', ')}) {
+    Page(${argumentsList.join(', ')}) {
       pageInfo { total currentPage lastPage hasNextPage perPage }
-      media(search: $search, genre_in: $genreIn, format_in: $formatIn, status: $status, season: $season, seasonYear: $seasonYear, type: ANIME, sort: $sort) { ${MEDIA_FIELDS} }
+      media(${mediaArguments.join(', ')}) { ${MEDIA_FIELDS} }
     }
   }`;
 }
@@ -147,7 +175,7 @@ export function createAniListProvider({
   }
 
   async function execute(operation, variables) {
-    return post(buildAniListQuery(operation), variables);
+    return post(buildAniListQuery(operation, variables), variables);
   }
 
   function listResult(data, kind = 'anime') {

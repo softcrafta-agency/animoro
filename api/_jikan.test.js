@@ -16,6 +16,18 @@ function createResponse() {
   };
 }
 
+test('unified anime rejects invalid sort and order parameters', async () => {
+  const handler = createJikanHandler({ fetchImpl: async () => {
+    throw new Error('fetch should not be called');
+  } });
+  const response = createResponse();
+
+  await handler({ method: 'GET', query: { provider: 'unified', resource: 'anime', order_by: 'wat', sort: 'sideways' } }, response);
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(JSON.parse(response.body).type, 'InvalidRequest');
+});
+
 test('proxies supported Jikan requests and enables shared caching', async () => {
   let requestedUrl;
   const handler = createJikanHandler({

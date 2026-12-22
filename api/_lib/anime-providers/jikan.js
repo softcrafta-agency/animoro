@@ -4,6 +4,7 @@ import { normalizeJikanAnime, deduplicateAnime } from './normalize-anime.js';
 function providerError(status, message) {
   const error = new Error(message);
   error.status = status;
+  error.type = status === 400 ? 'ProviderRequestError' : '';
   return error;
 }
 
@@ -105,7 +106,7 @@ export function createJikanProvider({
     async search({
       query = '',
       page = 1,
-      limit = 25,
+      limit = 24,
       type = '',
       status = '',
       orderBy = '',
@@ -132,15 +133,15 @@ export function createJikanProvider({
       if (!item) throw providerError(502, 'Jikan returned unusable anime detail data.');
       return { item };
     },
-    async trending({ page = 1, limit = 25 } = {}) {
+    async trending({ page = 1, limit = 24 } = {}) {
       const payload = await fetchPayload({ resource: 'top', page, limit });
       return listResult(payload);
     },
-    async popular({ page = 1, limit = 25 } = {}) {
+    async popular({ page = 1, limit = 24 } = {}) {
       const payload = await fetchPayload({ resource: 'top', page, limit });
       return listResult(payload);
     },
-    async seasonal({ season, year, page = 1, limit = 25 } = {}) {
+    async seasonal({ season, year, page = 1, limit = 24 } = {}) {
       const normalizedSeason = String(season || '').trim().toLowerCase();
       const seasonYear = Number(year);
       if (!['winter', 'spring', 'summer', 'fall'].includes(normalizedSeason) ||
@@ -150,7 +151,7 @@ export function createJikanProvider({
       const payload = await fetchSeasonal(normalizedSeason, seasonYear, page, limit);
       return listResult(payload);
     },
-    async upcoming({ page = 1, limit = 25 } = {}) {
+    async upcoming({ page = 1, limit = 24 } = {}) {
       const payload = await fetchPayload({ resource: 'upcoming', page, limit });
       return listResult(payload, 'upcoming');
     },

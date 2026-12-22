@@ -1,7 +1,7 @@
 const JIKAN_ORIGIN = 'https://api.jikan.moe/v4';
-const LIST_LIMIT = 25;
+const LIST_LIMIT = 24;
 const TOP_LIMIT = 12;
-const UPCOMING_LIMIT = 25;
+const UPCOMING_LIMIT = 24;
 const VALID_TYPES = new Set(['tv', 'movie', 'ova', 'ona', 'special', 'music', 'cm', 'pv', 'tv_special']);
 const VALID_STATUSES = new Set(['airing', 'complete', 'upcoming']);
 const VALID_ORDER_BY = new Set(['mal_id', 'title', 'start_date', 'end_date', 'episodes', 'score', 'scored_by', 'rank', 'popularity', 'members', 'favorites']);

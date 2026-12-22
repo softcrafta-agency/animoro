@@ -21,6 +21,8 @@ const GLOBAL_POPULAR_WEEK_SERVICE = createGlobalPopularWeekService({
   cache: new ProviderAnimeCache(),
 });
 
+const VALID_UNIFIED_ORDER_BY = new Set(['popularity', 'score', 'title', 'start_date', 'members']);
+
 function positiveInteger(value, fallback, maximum) {
   const number = Number.parseInt(String(value || ''), 10);
   return Number.isInteger(number) && number > 0 && number <= maximum ? number : fallback;
@@ -52,6 +54,11 @@ async function handleUnifiedAnime(request, response, logger = console) {
   const resource = String(query.resource || 'anime').trim();
   const page = positiveInteger(query.page, 1, 1000);
   const limit = positiveInteger(query.limit, 24, 100);
+  const orderBy = String(query.order_by || 'popularity').trim().toLowerCase();
+  const sort = String(query.sort || 'asc').trim().toLowerCase();
+  if (!VALID_UNIFIED_ORDER_BY.has(orderBy) || !['asc', 'desc'].includes(sort)) {
+    return sendJson(response, 400, { error: 'Invalid unified anime request parameters.', type: 'InvalidRequest' });
+  }
   const options = {
     page,
     limit,
@@ -62,8 +69,8 @@ async function handleUnifiedAnime(request, response, logger = console) {
     status: String(query.status || '').trim().toLowerCase(),
     season: String(query.season || '').trim().toLowerCase(),
     year: String(query.year || query.season_year || '').trim(),
-    orderBy: String(query.order_by || 'popularity').trim().toLowerCase(),
-    sort: String(query.sort || 'asc').trim().toLowerCase(),
+    orderBy,
+    sort,
   };
 
   try {

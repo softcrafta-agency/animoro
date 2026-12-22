@@ -91,39 +91,35 @@ export function createAnimeService({
         }
         throw { status: 502, type: 'NoUsableData', message: 'AniList returned unusable data.' };
       } catch (error) {
+        if (error?.type === 'InvalidRequest') throw error;
         if (error?.status !== 400) {
           circuitBreaker.recordFailure('anilist');
           diagnostics.failures.push(`anilist:${error?.type || error?.name || (error?.status ? `http-${error.status}` : 'request')}`);
         } else {
           diagnostics.failures.push(`anilist:http-400`);
         }
-        if (error?.status !== 400) {
-          try {
-            if (circuitBreaker.isOpen('jikan')) {
-              throw { status: 503, type: 'CircuitOpen', message: 'Jikan circuit is open.' };
-            }
-            diagnostics.attempted.push('jikan');
-            const fallback = await bounded(callFallback);
-            const usable = operation === 'details'
-              ? Boolean(fallback?.item?.malId || fallback?.item?.anilistId)
-              : !unusableList(fallback);
-            if (usable) {
-              circuitBreaker.recordSuccess('jikan');
-              diagnostics.selected = 'jikan';
-              return { ...fallback, source: 'jikan', stale: false };
-            }
-            throw { status: 502, type: 'NoUsableData', message: 'Jikan returned unusable data.' };
-          } catch (fallbackError) {
-            if (fallbackError?.status !== 400) {
-              circuitBreaker.recordFailure('jikan');
-              diagnostics.failures.push(`jikan:${fallbackError?.type || fallbackError?.name || (fallbackError?.status ? `http-${fallbackError.status}` : 'request')}`);
-            } else {
-              diagnostics.failures.push('jikan:http-400');
-              throw fallbackError;
-            }
+        try {
+          if (circuitBreaker.isOpen('jikan')) {
+            throw { status: 503, type: 'CircuitOpen', message: 'Jikan circuit is open.' };
           }
-        } else {
-          throw error;
+          diagnostics.attempted.push('jikan');
+          const fallback = await bounded(callFallback);
+          const usable = operation === 'details'
+            ? Boolean(fallback?.item?.malId || fallback?.item?.anilistId)
+            : !unusableList(fallback);
+          if (usable) {
+            circuitBreaker.recordSuccess('jikan');
+            diagnostics.selected = 'jikan';
+            return { ...fallback, source: 'jikan', stale: false };
+          }
+          throw { status: 502, type: 'NoUsableData', message: 'Jikan returned unusable data.' };
+        } catch (fallbackError) {
+          if (fallbackError?.status !== 400) {
+            circuitBreaker.recordFailure('jikan');
+            diagnostics.failures.push(`jikan:${fallbackError?.type || fallbackError?.name || (fallbackError?.status ? `http-${fallbackError.status}` : 'request')}`);
+          } else {
+            diagnostics.failures.push('jikan:http-400');
+          }
         }
       }
       const unavailable = new Error('AniList and Jikan are temporarily unavailable.');

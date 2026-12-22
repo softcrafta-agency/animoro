@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAniListProvider } from './anilist.js';
+import { buildAniListQuery } from './anilist.js';
 import { createJikanProvider } from './jikan.js';
 import { AnimeCache } from './anime-cache.js';
 import { createAnimeService } from './anime-service.js';
@@ -10,6 +11,12 @@ import {
   normalizeJikanAnime,
   deduplicateAnime,
 } from './normalize-anime.js';
+
+test('AniList search query declares genre filters with the supported String type', () => {
+  const query = buildAniListQuery('search', { genreIn: ['Action'] });
+  assert.match(query, /\$genreIn: \[String\]/);
+  assert.doesNotMatch(query, /\$genreIn: \[Genre\]/);
+});
 
 function response(status, payload, headers = {}) {
   return {
@@ -206,7 +213,7 @@ test('Both providers failing produces a structured provider error', async () => 
   );
 });
 
-test('A genuine AniList bad request is not recorded as a provider outage', async () => {
+test('A provider bad request is not recorded as an outage and can fall back to Jikan', async () => {
   const breaker = new ProviderCircuitBreaker({ failureThreshold: 2, recoveryMs: 100 });
   const badRequest = () => {
     const error = new Error('AniList request failed (400).');
@@ -216,12 +223,34 @@ test('A genuine AniList bad request is not recorded as a provider outage', async
   };
   const service = createAnimeService({
     anilist: { search: badRequest },
-    jikan: { search: async () => ({ items: [] }) },
+    jikan: { search: async () => ({ items: [{ malId: 20, title: 'Naruto' }] }) },
     circuitBreaker: breaker,
   });
 
-  await assert.rejects(() => service.search({}), error => error.status === 400);
+  const result = await service.search({});
+  assert.equal(result.source, 'jikan');
+  assert.equal(result.items[0].title, 'Naruto');
   assert.equal(breaker.isOpen('anilist'), false);
+  assert.equal(breaker.failures.get('anilist'), undefined);
+});
+
+test('Client validation errors are returned without provider fallback or circuit failures', async () => {
+  const breaker = new ProviderCircuitBreaker({ failureThreshold: 2, recoveryMs: 100 });
+  const invalidRequest = () => {
+    const error = new Error('Invalid request.');
+    error.status = 400;
+    error.type = 'InvalidRequest';
+    throw error;
+  };
+  let jikanCalls = 0;
+  const service = createAnimeService({
+    anilist: { search: invalidRequest },
+    jikan: { search: async () => { jikanCalls += 1; return { items: [] }; } },
+    circuitBreaker: breaker,
+  });
+
+  await assert.rejects(() => service.search({}), error => error.type === 'InvalidRequest');
+  assert.equal(jikanCalls, 0);
   assert.equal(breaker.failures.get('anilist'), undefined);
 });
 
