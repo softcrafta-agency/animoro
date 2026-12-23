@@ -103,7 +103,7 @@ test('renders published news cards in the initial news HTML', async () => {
         title: 'News Story',
         slug: 'news-story',
         status: 'published',
-        category: 'Anime News',
+        category: 'anime-news',
         publishedAt: new Date('2026-12-08T12:00:00Z'),
       },
       {
@@ -172,15 +172,15 @@ test('rejects invalid archive page numbers instead of silently serving page one'
 test('renders category-filtered results from current and legacy category fields', async () => {
   const handler = createBlogsHandler({
     getServices: () => createServices([
-      { id: 'array-category', title: 'Array Category', slug: 'array-category', status: 'published', categories: ['Reviews'] },
-      { id: 'legacy-category', title: 'Legacy Category', slug: 'legacy-category', status: 'published', category: 'Reviews' },
+      { id: 'array-category', title: 'Array Category', slug: 'array-category', status: 'published', categories: ['reviews'] },
+      { id: 'legacy-category', title: 'Legacy Category', slug: 'legacy-category', status: 'published', category: ' Reviews ' },
       { id: 'other-category', title: 'Other Category', slug: 'other-category', status: 'published', category: 'Guides' },
     ]),
     loadTemplate: async () => template,
   });
   const response = createResponse();
 
-  await handler({ method: 'GET', query: { category: 'Reviews' } }, response);
+  await handler({ method: 'GET', query: { category: 'reviews' } }, response);
 
   assert.equal(response.statusCode, 200);
   assert.match(response.body, /Array Category/);
@@ -190,6 +190,22 @@ test('renders category-filtered results from current and legacy category fields'
   assert.match(response.body, /<h1 class="section-title" id="blogArchiveTitle">Reviews<\/h1>/);
   assert.match(response.body, /href="https:\/\/www\.animoro\.in\/category\.html\?category=Reviews"/);
   assert.match(response.body, /<meta name="twitter:title" content="Reviews — Animoro"/);
+});
+
+test('falls back to all articles for an unknown category parameter', async () => {
+  const handler = createBlogsHandler({
+    getServices: () => createServices([
+      { title: 'Uncategorized Story', slug: 'uncategorized-story', status: 'published' },
+    ]),
+    loadTemplate: async () => template,
+  });
+  const response = createResponse();
+
+  await handler({ method: 'GET', query: { category: 'not-a-category' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /Uncategorized Story/);
+  assert.match(response.body, /<title>Anime News, Reviews &amp; Guides \| Animoro<\/title>/);
 });
 
 test('returns an explicit 503 response when published articles cannot be read', async () => {

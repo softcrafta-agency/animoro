@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import { isValidArticleSlug } from '../js/article-url.js';
-import { getArticleCategories } from '../js/article-editor-fields.js';
+import {
+  articleMatchesCategory,
+  normalizeBlogCategory,
+  sortBlogArticles,
+} from '../js/article-listing-core.js';
 import { getCategoryMetadata } from '../js/category-seo.js';
 import { escapeHtml } from '../js/html-utils.js';
 import { renderArticleList } from './_lib/article-list-html.js';
@@ -28,9 +32,9 @@ function getRequestedCategory(request) {
   const queryCategory = typeof request.query?.category === 'string'
     ? request.query.category
     : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('category');
-  return typeof queryCategory === 'string' && queryCategory.trim()
-    ? queryCategory.trim().slice(0, 100)
-    : 'all';
+  if (typeof queryCategory !== 'string' || !queryCategory.trim()) return 'all';
+  const requested = queryCategory.trim().slice(0, 100);
+  return normalizeBlogCategory(requested) || 'all';
 }
 
 function getRequestedPage(request) {
@@ -47,36 +51,20 @@ function getRequestedPage(request) {
 }
 
 async function loadPublishedPosts(firestore, category, page) {
-  const collection = firestore.collection('posts');
-  const baseQuery = collection.where('status', '==', 'published');
-  const windowSize = (page - 1) * PAGE_SIZE + PAGE_SIZE + 1;
-  const queries = category === 'all'
-    ? [baseQuery.orderBy('publishedAt', 'desc').limit(windowSize).get()]
-    : [
-        baseQuery.where('categories', 'array-contains', category).orderBy('publishedAt', 'desc').limit(windowSize).get(),
-        baseQuery.where('category', '==', category).orderBy('publishedAt', 'desc').limit(windowSize).get(),
-      ];
-  const snapshots = await Promise.all(queries);
-  const postsById = new Map();
-  for (const snapshot of snapshots) {
-    if (!Array.isArray(snapshot?.docs)) {
-      throw new TypeError('Firestore returned an invalid article-list query result.');
-    }
-    for (const document of snapshot.docs) {
-      const post = document.data();
-      if (post.status !== 'published' ||
-          !isValidArticleSlug(post.slug) ||
-          (category !== 'all' && !getArticleCategories(post).includes(category))) {
-        continue;
-      }
-      postsById.set(document.id, post);
-    }
+  let postsQuery = firestore.collection('posts').where('status', '==', 'published');
+  if (category === 'all') {
+    postsQuery = postsQuery.orderBy('publishedAt', 'desc')
+      .limit((page - 1) * PAGE_SIZE + PAGE_SIZE + 1);
   }
-  const orderedPosts = [...postsById.values()]
-    .sort((left, right) =>
-      new Date(right.publishedAt?.toDate?.() || right.publishedAt || 0) -
-      new Date(left.publishedAt?.toDate?.() || left.publishedAt || 0)
-    );
+  const snapshot = await postsQuery.get();
+  if (!Array.isArray(snapshot?.docs)) {
+    throw new TypeError('Firestore returned an invalid article-list query result.');
+  }
+  const orderedPosts = sortBlogArticles(snapshot.docs
+    .map(document => document.data())
+    .filter(post => post.status === 'published' &&
+      isValidArticleSlug(post.slug) &&
+      articleMatchesCategory(post, category)), 'latest');
   const start = (page - 1) * PAGE_SIZE;
   return {
     posts: orderedPosts.slice(start, start + PAGE_SIZE),
@@ -252,7 +240,7 @@ export function createBlogsHandler({
         if (!template.includes(NEWS_LEAD_MARKER) || !template.includes(NEWS_LATEST_MARKER)) {
           throw new TypeError('News template is missing server-render markers.');
         }
-        const news = posts.filter(post => getArticleCategories(post).includes('Anime News'));
+        const news = posts.filter(post => articleMatchesCategory(post, 'Anime News'));
         const leadPool = news.length >= 3 ? news : posts;
         const usedIds = new Set(leadPool.slice(0, 5).map(post => post.id));
         const latestPool = (news.length ? news : posts)
@@ -290,7 +278,7 @@ export function createBlogsHandler({
           throw new TypeError('Homepage template is missing the article render marker.');
         }
         const news = posts
-          .filter(post => getArticleCategories(post).includes('Anime News'))
+          .filter(post => articleMatchesCategory(post, 'Anime News'))
           .slice(0, 5);
         const usedIds = new Set(news.map(post => post.id));
         const editorial = posts.filter(post => !usedIds.has(post.id)).slice(0, 6);

@@ -205,7 +205,6 @@ function renderDetail(anime) {
             ${fact('Popularity', anime.popularity ? `#${Number(anime.popularity).toLocaleString()}` : '')}
             ${fact('Watch', (anime.streaming || []).slice(0, 4).map(stream => `<a href="${escapeHtml(stream.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(stream.name)}</a>`).join(', '))}
           </dl></div>
-          ${anime.malUrl ? `<p class="anime-data-note">Catalogue data from <a href="${escapeHtml(anime.malUrl)}" target="_blank" rel="noopener noreferrer">MyAnimeList</a> via Tenrai.</p>` : ''}
         </aside>
       </div>
 
