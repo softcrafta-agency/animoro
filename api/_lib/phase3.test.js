@@ -7,7 +7,6 @@ test('Live and news Vercel Cron jobs run on independent schedules', async () => 
   assert.deepEqual(vercel.crons, [
     { path: '/api/analytics?service=live-discovery', schedule: '0 1 * * *' },
     { path: '/api/analytics?service=news-automation', schedule: '0 2 * * *' },
-    { path: '/api/analytics?service=news-automation&mode=scheduled', schedule: '*/15 * * * *' },
   ]);
 
   const apiFiles = (await import('node:fs/promises').then(fs => fs.readdir(new URL('../../api/', import.meta.url))))
