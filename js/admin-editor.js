@@ -2,6 +2,7 @@ import {
   collection, 
   doc, 
   getDoc, 
+  getDocFromServer,
   addDoc, 
   updateDoc, 
   serverTimestamp,
@@ -30,6 +31,7 @@ import { sanitizeArticleEditorHtml } from './article-content.js';
 import { ImageUploadField } from './image-upload-field.js';
 import {
   getArticleCategories,
+  getArticlePostRuleViolations,
   isValidArticleCategories,
   isValidFeaturedOrder,
   isValidSearchIntent,
@@ -58,6 +60,7 @@ import {
 
 let currentAdminUser = null;
 let editingPostId = null;
+let originalPostData = {};
 let duplicateDraftKey = '';
 let originalPostSlug = '';
 let originalPostStatus = 'draft';
@@ -3067,6 +3070,7 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
     }
 
     const post = snap.data();
+    originalPostData = duplicate ? {} : post;
     originalRevisionSnapshot = duplicate ? null : {
       title: post.title || '',
       slug: post.slug || '',
@@ -3756,11 +3760,34 @@ async function submitArticle(e) {
     return;
   }
 
+  const validationPayload = {
+    ...(editingPostId ? originalPostData : {}),
+    ...finalDocumentPayload,
+  };
+  if (selectedCover.mode === 'remove') delete validationPayload.coverImage;
+  const ruleViolations = getArticlePostRuleViolations(validationPayload, {
+    isCreate: !editingPostId,
+  });
+  if (ruleViolations.length) {
+    showFeedback(
+      feedbackEl,
+      `Save blocked by firestore.rules validation: ${ruleViolations.join(' ')} Your editor content has been kept.`,
+      'error'
+    );
+    submitBtn.disabled = false;
+    submitBtn.textContent = editingPostId ? 'Save Changes' : 'Publish Article';
+    return;
+  }
+
+  let writeOperation = editingPostId ? 'update' : 'create';
+  let writePath = editingPostId ? `posts/${editingPostId}` : 'posts';
   try {
     editorSaveInProgress = true;
     let draftLinkWarning = '';
     if (editingPostId) {
       if (originalRevisionSnapshot) {
+        writeOperation = 'create';
+        writePath = `posts/${editingPostId}/revisions`;
         await addDoc(collection(db, 'posts', editingPostId, 'revisions'), {
           action: status === 'published' ? 'publish' : status === 'draft' ? 'draft' : 'schedule',
           editorUid: currentAdminUser?.uid || currentUser.uid,
@@ -3769,9 +3796,13 @@ async function submitArticle(e) {
           createdAt: serverTimestamp(),
         });
       }
+      writeOperation = 'update';
+      writePath = `posts/${editingPostId}`;
       await updateDoc(doc(db, 'posts', editingPostId), finalDocumentPayload);
       showFeedback(feedbackEl, "Changes saved successfully.", "success");
     } else {
+      writeOperation = 'create';
+      writePath = 'posts';
       const newDoc = await addDoc(collection(db, 'posts'), finalDocumentPayload);
       editingPostId = newDoc.id;
       const copilotDraftKey = sessionStorage.getItem('animoro-seo-copilot-draft-key');
@@ -3811,15 +3842,35 @@ async function submitArticle(e) {
     console.error('Article database write failed:', {
       code: error?.code || 'unknown',
       message: error?.message || String(error),
-      operation: editingPostId ? 'update' : 'create',
+      operation: writeOperation,
+      path: writePath,
     });
-    handleFirestoreError(error, editingPostId ? 'update' : 'create', 'posts');
+    handleFirestoreError(error, writeOperation, writePath);
     const isPerm = error?.message?.toLowerCase().includes('permission') || error?.code === 'permission-denied';
     if (isPerm) {
       const errorCode = error?.code ? ` [${error.code}]` : '';
+      let authDiagnostic = '';
+      if (currentUser?.uid) {
+        let tokenEmailVerified = 'unknown';
+        try {
+          tokenEmailVerified = String((await currentUser.getIdTokenResult()).claims.email_verified === true);
+        } catch (diagnosticError) {
+          tokenEmailVerified = `unavailable (${diagnosticError?.code || 'unknown'})`;
+        }
+        let adminDocumentStatus = 'unavailable';
+        try {
+          const adminSnapshot = await getDocFromServer(doc(db, 'admins', currentUser.uid));
+          adminDocumentStatus = adminSnapshot.exists()
+            ? `exists, role=${String(adminSnapshot.data()?.role || 'unset')}`
+            : 'missing';
+        } catch (diagnosticError) {
+          adminDocumentStatus = `unavailable (${diagnosticError?.code || 'unknown'})`;
+        }
+        authDiagnostic = ` Auth: uid=${currentUser.uid}; email=${currentUser.email || 'none'}; token email_verified=${tokenEmailVerified}; admins/{uid}=${adminDocumentStatus}.`;
+      }
       showFeedback(
         feedbackEl,
-        `Firestore denied the article save${errorCode}: ${error.message || 'Check the signed-in admin account and the deployed Firestore rules.'} Your editor content has been kept.`,
+        `Firestore denied ${writeOperation} at ${writePath}${errorCode}: ${error.message || 'Check the signed-in admin account and the deployed Firestore rules.'}${authDiagnostic} Your editor content has been kept.`,
         'error'
       );
     } else {

@@ -40,6 +40,90 @@ export function isValidArticleCategories(values, registeredCategories, savedCate
     categories.every(category => registeredCategories.includes(category) || saved.has(category));
 }
 
+export function getArticlePostRuleViolations(data, { isCreate = false } = {}) {
+  const violations = [];
+  data = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  const has = key => Object.prototype.hasOwnProperty.call(data, key);
+  const checkString = (key, { min = 0, max, required = false } = {}) => {
+    if (!has(key)) {
+      if (required) violations.push(`${key} is required.`);
+      return;
+    }
+    const value = data[key];
+    if (typeof value !== 'string' || value.length < min ||
+        (max !== undefined && value.length > max)) {
+      violations.push(`${key} must be a string${min > 0 ? ' with at least one character' : ''}${max !== undefined ? ` no longer than ${max} characters` : ''}.`);
+    }
+  };
+  const checkOptionalType = (key, predicate, expected) => {
+    if (has(key) && !predicate(data[key])) violations.push(`${key} must be ${expected}.`);
+  };
+
+  checkString('title', { min: 1, max: 200, required: true });
+  checkString('slug', { min: 1, max: 200, required: true });
+  checkString('content', { min: 1, required: true });
+  if (typeof data.content === 'string' && /data:image\//i.test(data.content)) {
+    violations.push('content must not contain inline data:image content.');
+  }
+  checkString('category', { max: 100, required: true });
+  if (!has('status') || !['draft', 'published'].includes(data.status)) {
+    violations.push('status must be draft or published.');
+  }
+  checkString('excerpt', { max: 1000 });
+  checkString('coverImage', { max: 2000 });
+  if (typeof data.coverImage === 'string' && /^data:image\//i.test(data.coverImage)) {
+    violations.push('coverImage must not be a Base64 data:image URL.');
+  }
+  checkOptionalType('tags', Array.isArray, 'an array');
+  checkOptionalType('featured', value => typeof value === 'boolean', 'a boolean');
+  checkOptionalType('featuredOrder', value => typeof value === 'number', 'a number');
+  checkOptionalType('views', value => typeof value === 'number', 'a number');
+  checkString('authorId', { min: isCreate ? 1 : 0, max: 128, required: isCreate });
+  checkString('authorSlug', { min: isCreate ? 1 : 0, max: 100, required: isCreate });
+  checkString('authorUid', { max: 128 });
+  checkString('authorEmail', { max: 200 });
+  checkString('authorName', { min: isCreate ? 1 : 0, max: 100, required: isCreate });
+
+  if (has('seo')) {
+    const seo = data.seo;
+    if (!seo || typeof seo !== 'object' || Array.isArray(seo)) {
+      violations.push('seo must be an object.');
+    } else {
+      for (const [key, max] of [
+        ['metaTitle', 200],
+        ['metaDescription', 1000],
+        ['focusKeyword', 200],
+        ['canonicalUrl', 2048],
+        ['ogTitle', 200],
+        ['ogDescription', 1000],
+        ['ogImage', 2048],
+        ['twitterTitle', 200],
+        ['twitterDescription', 1000],
+        ['twitterImage', 2048],
+      ]) {
+        if (Object.prototype.hasOwnProperty.call(seo, key) &&
+            (typeof seo[key] !== 'string' || seo[key].length > max)) {
+          violations.push(`seo.${key} must be a string no longer than ${max} characters.`);
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(seo, 'secondaryKeywords') &&
+          !Array.isArray(seo.secondaryKeywords)) {
+        violations.push('seo.secondaryKeywords must be an array.');
+      }
+      if (Object.prototype.hasOwnProperty.call(seo, 'robots') &&
+          !['index,follow', 'noindex,follow', 'index,nofollow', 'noindex,nofollow'].includes(seo.robots)) {
+        violations.push('seo.robots must be a supported robots directive.');
+      }
+      if (Object.prototype.hasOwnProperty.call(seo, 'schemaType') &&
+          !['NewsArticle', 'Article', 'BlogPosting'].includes(seo.schemaType)) {
+        violations.push('seo.schemaType must be NewsArticle, Article, or BlogPosting.');
+      }
+    }
+  }
+
+  return violations;
+}
+
 export function isValidSearchIntent(value) {
   return ARTICLE_SEARCH_INTENTS.includes(value);
 }

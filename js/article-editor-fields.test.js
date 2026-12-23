@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getArticlePostRuleViolations,
   getArticleCategories,
   isValidArticleCategory,
   isValidArticleCategories,
@@ -13,6 +14,42 @@ import {
   getArticleKeywordFields,
   getArticleSecondaryKeywords,
 } from './article-editor-fields.js';
+
+test('accepts a valid article payload under Firestore post rules', () => {
+  assert.deepEqual(getArticlePostRuleViolations({
+    title: 'Article',
+    slug: 'article',
+    content: '<p>Article body</p>',
+    category: 'Guides',
+    status: 'draft',
+    authorName: 'Author',
+    authorId: 'author-id',
+    authorSlug: 'author',
+    authorUid: 'admin-uid',
+    authorEmail: 'admin@example.test',
+    tags: [],
+    featured: false,
+    featuredOrder: 1,
+  }, { isCreate: true }), []);
+});
+
+test('reports post rule violations before attempting a Firestore write', () => {
+  const violations = getArticlePostRuleViolations({
+    title: 'Article',
+    slug: 'article',
+    content: '<p>data:image/png;base64,AAAA</p>',
+    category: 'Guides',
+    status: 'scheduled',
+    coverImage: null,
+    authorName: 'Author',
+    authorId: 'author-id',
+  }, { isCreate: true });
+
+  assert.ok(violations.includes('content must not contain inline data:image content.'));
+  assert.ok(violations.includes('status must be draft or published.'));
+  assert.ok(violations.some(violation => violation.startsWith('coverImage must be a string')));
+  assert.ok(violations.includes('authorSlug is required.'));
+});
 
 test('normalizes tags and prevents case-insensitive duplicates', () => {
   assert.deepEqual(
