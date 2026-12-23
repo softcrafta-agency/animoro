@@ -147,7 +147,10 @@ async function loadTrending() {
       const timestamp = ranking.lastUpdatedAt
         ? new Date(ranking.lastUpdatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
         : 'provider snapshot';
-      subtitle.textContent = `Estimated Indian popularity — ${timestamp}. ${ranking.methodology?.[0] || 'Based on available provider and community signals.'}`;
+      const label = ranking.estimatedRegionalRanking === false
+        ? ranking.label || 'Global provider fallback'
+        : 'Estimated Indian popularity';
+      subtitle.textContent = `${label} — ${timestamp}${ranking.stale ? ' (cached results)' : ''}. ${ranking.methodology?.[0] || 'Based on available provider and community signals.'}`;
     }
 
     fillPosters(rail, trendingCache, {
@@ -162,7 +165,7 @@ async function loadTrending() {
     if (similarWaiting) { similarWaiting = false; loadSimilar(trendingCache[0]); }
   } catch (error) {
     console.error('Trending anime failed to load.', error);
-    showError(rail, null, loadTrending);
+    showError(rail, error?.message || null, loadTrending);
   }
 }
 
@@ -397,7 +400,7 @@ async function loadToday() {
 async function loadEditorial() {
   const split = $('newsSplit');
   const grid = $('articlesGrid');
-  showLoading(grid, 3, 'article');
+  if (!grid.querySelector('.article-card')) showLoading(grid, 3, 'article');
   try {
     const posts = await loadPublishedPosts(100);
     const news = postsInCategory(posts, 'Anime News').slice(0, 5);
@@ -409,14 +412,19 @@ async function loadEditorial() {
       side.append(...news.slice(1).map(createSideStory));
       split.replaceChildren(lead, side);
     } else {
-      $('homeNewsSection').hidden = true;
+      showState(split, { title: 'No anime news yet', message: 'New announcements and release updates will appear here when published.' });
     }
     const editorial = posts.filter(post => !used.has(post.id)).slice(0, 6);
     if (editorial.length) grid.replaceChildren(...editorial.map(post => createArticleCard(post.id, post)));
     else showState(grid, { title: 'No articles yet', message: 'New reviews and guides appear here as soon as they are published.' });
   } catch (error) {
     console.error('Editorial sections failed to load.', error);
-    showError(grid, 'Articles could not be loaded. Check your connection and try again.', loadEditorial);
+    if (!split.querySelector('.article-card')) {
+      showError(split, 'Published anime news could not be loaded. Check the connection and try again.', loadEditorial);
+    }
+    if (!grid.querySelector('.article-card')) {
+      showError(grid, 'Published editorial articles could not be loaded. Check the connection and try again.', loadEditorial);
+    }
   }
 }
 

@@ -181,40 +181,42 @@
         <div class="kpi-grid">
           <div class="kpi-card highlight">
             <span class="kpi-label">Total Articles</span>
-            <div class="kpi-value" id="kpiTotalPosts">0</div>
+            <div class="kpi-value" id="kpiTotalPosts">--</div>
             <span class="kpi-hint">Created in Firestore</span>
           </div>
 
           <div class="kpi-card highlight">
             <span class="kpi-label">Total Reader Views</span>
-            <div class="kpi-value" id="kpiTotalViews">0</div>
+            <div class="kpi-value" id="kpiTotalViews">--</div>
             <span class="kpi-hint">Summed across all stories</span>
           </div>
 
           <div class="kpi-card">
             <span class="kpi-label">Published</span>
-            <div class="kpi-value" id="kpiPublished" style="color: #34d399;">0</div>
+            <div class="kpi-value" id="kpiPublished" style="color: #34d399;">--</div>
             <span class="kpi-hint">Live on site</span>
           </div>
 
           <div class="kpi-card">
             <span class="kpi-label">Drafts</span>
-            <div class="kpi-value" id="kpiDrafts" style="color: #fbbf24;">0</div>
+            <div class="kpi-value" id="kpiDrafts" style="color: #fbbf24;">--</div>
             <span class="kpi-hint">Unpublished work</span>
           </div>
 
           <div class="kpi-card">
             <span class="kpi-label">Hero Featured</span>
-            <div class="kpi-value" id="kpiFeatured" style="color: var(--accent-crimson);">0</div>
+            <div class="kpi-value" id="kpiFeatured" style="color: var(--accent-crimson);">--</div>
             <span class="kpi-hint">Active in slider</span>
           </div>
 
           <div class="kpi-card">
             <span class="kpi-label">Categories</span>
-            <div class="kpi-value" id="kpiCategories">0</div>
+            <div class="kpi-value" id="kpiCategories">--</div>
             <span class="kpi-hint">Content verticals</span>
           </div>
         </div>
+
+        <p id="dashboardArticlesError" class="dashboard-data-error" role="alert" hidden></p>
 
         <!-- Real Analytics Performance Chart -->
         <div class="analytics-card">

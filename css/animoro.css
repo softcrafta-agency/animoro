@@ -251,8 +251,8 @@ ul, ol { margin: 0; padding: 0; }
 
 .score {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
-  border: 1px solid var(--color-primary-border); border-radius: 8px;
-  background: rgba(7, 7, 10, .88); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .28); border-radius: 8px;
+  background: transparent; color: #fff;
   font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .28);
 }
@@ -421,8 +421,8 @@ ul, ol { margin: 0; padding: 0; }
 }
 .poster-badge.score {
   flex: none; gap: 5px; height: 26px; padding: 0 9px;
-  border: 1px solid var(--color-primary-border); border-radius: var(--radius-control);
-  background: rgba(7, 7, 10, .9); color: var(--color-text);
+  border: 1px solid rgba(255, 255, 255, .28); border-radius: var(--radius-control);
+  background: transparent; color: #fff;
   font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
   white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .32);
 }

@@ -23,6 +23,13 @@ export function isPublicPost(post) {
     post.isPublic !== false && post.public !== false;
 }
 
+export function requireConfiguredFirestore(runtime) {
+  if (!runtime?.isConfigured || !runtime.db) {
+    throw new Error('Firebase is not configured; published articles cannot be loaded.');
+  }
+  return runtime;
+}
+
 export function getPublishedTime(value) {
   const date = value?.toDate ? value.toDate() : new Date(value || 0);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
@@ -32,8 +39,7 @@ export function getPublishedTime(value) {
 export function loadPublishedPosts(max = 100) {
   if (!postsPromise) {
     postsPromise = (async () => {
-      const fs = await getFirestoreRuntime();
-      if (!fs.isConfigured || !fs.db) return [];
+      const fs = requireConfiguredFirestore(await getFirestoreRuntime());
       let snapshot;
       try {
         snapshot = await fs.getDocs(fs.query(fs.collection(fs.db, 'posts'), fs.where('status', '==', 'published'), fs.orderBy('publishedAt', 'desc'), fs.limit(max)));

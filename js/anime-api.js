@@ -436,47 +436,90 @@ export async function getRegionalTrending(options = {}) {
   const region = String(options.region || 'IN').trim().toUpperCase() === 'IN' ? 'IN' : 'GLOBAL';
   const page = options.page || 1;
   const limit = options.limit || 24;
-  const path = `provider=unified&resource=regional-trending&region=${encodeURIComponent(region)}&page=${encodeURIComponent(page)}&limit=${encodeURIComponent(limit)}`;
-  try {
-    const payload = await fetchUnifiedAnime(path);
-    return {
-      items: deduplicateAnimeItems(mapItems(payload)),
-      pagination: {
-        current_page: page,
-        last_visible_page: page,
-        has_next_page: payload.data.length === limit,
-      },
-      stale: Boolean(payload.stale),
-      cached: Boolean(payload.cached),
-      source: payload.source || 'providers',
-      region,
-      estimatedRegionalRanking: Boolean(payload.estimatedRegionalRanking),
-      methodology: Array.isArray(payload.methodology) ? payload.methodology : [],
-      lastUpdatedAt: payload.lastUpdatedAt || '',
-      analyticsSource: payload.analyticsSource || '',
-      label: payload.label || (region === 'IN' ? 'Trending in India — estimated' : 'Global trending'),
-    };
-  } catch (error) {
-    if (error?.status === 400) throw error;
-    const fallback = await getAnimeDirectory({
-      status: 'airing',
-      orderBy: 'members',
-      sort: 'desc',
-      page,
-      limit,
-    });
-    return {
-      ...fallback,
-      region,
-      estimatedRegionalRanking: false,
-      methodology: [
-        'Estimated popularity for India could not be calculated; this fallback is a global provider catalogue ordered by members.',
-        'Provider fallback is not provider-native Indian regional data.',
-      ],
-      lastUpdatedAt: '',
-      label: region === 'IN' ? 'Airings — provider fallback' : 'Global trending',
-    };
-  }
+  const path = `resource=regional-trending&region=${encodeURIComponent(region)}&page=${encodeURIComponent(page)}&limit=${encodeURIComponent(limit)}`;
+  const cached = getCached(path);
+  if (cached) return { ...cached, cached: true, stale: false };
+  const pendingRequest = inFlightRequests.get(path);
+  if (pendingRequest) return pendingRequest;
+
+  const request = (async () => {
+    try {
+      const payload = await fetchUnifiedAnime(path);
+      const items = deduplicateAnimeItems(mapItems(payload));
+      if (!items.length) {
+        throw Object.assign(new Error('The regional ranking provider returned no usable anime.'), {
+          status: 502,
+          type: 'NoUsableData',
+        });
+      }
+      const result = {
+        items,
+        pagination: {
+          current_page: page,
+          last_visible_page: page,
+          has_next_page: payload.data.length === limit,
+        },
+        source: payload.source || 'providers',
+        region,
+        estimatedRegionalRanking: Boolean(payload.estimatedRegionalRanking),
+        methodology: Array.isArray(payload.methodology) ? payload.methodology : [],
+        lastUpdatedAt: payload.lastUpdatedAt || '',
+        analyticsSource: payload.analyticsSource || '',
+        label: payload.label || (region === 'IN' ? 'Trending in India — estimated' : 'Global trending'),
+      };
+      setCached(path, result, LIST_CACHE_MS);
+      return { ...result, cached: false, stale: Boolean(payload.stale) };
+    } catch (error) {
+      if (error?.status === 400) throw error;
+      const stale = getCached(path, true);
+      if (stale) return { ...stale, cached: true, stale: true };
+
+      try {
+        const fallback = await getAnimeDirectory({
+          status: 'airing',
+          orderBy: 'members',
+          sort: 'desc',
+          page,
+          limit,
+        });
+        if (!fallback.items.length) {
+          const fallbackPath = buildRequestPath('anime', {
+            page,
+            limit,
+            status: 'airing',
+            ...normalizeSort({ orderBy: 'members', sort: 'desc' }),
+          });
+          const tenrai = await requestTenrai(fallbackPath);
+          fallback.items = deduplicateAnimeItems(mapItems(tenrai));
+          fallback.pagination = tenrai.pagination || {};
+          fallback.source = 'tenrai';
+          fallback.stale = Boolean(tenrai.stale);
+          fallback.cached = Boolean(tenrai.cached);
+        }
+        if (!fallback.items.length) throw new Error('Tenrai returned no usable anime.');
+        return {
+          ...fallback,
+          region,
+          estimatedRegionalRanking: false,
+          methodology: [
+            'Estimated popularity for India could not be calculated; this fallback is a global provider catalogue ordered by members.',
+            'Provider fallback is not provider-native Indian regional data.',
+          ],
+          lastUpdatedAt: '',
+          label: region === 'IN' ? 'Airings — provider fallback' : 'Global trending',
+        };
+      } catch (fallbackError) {
+        const unavailable = new Error('Regional ranking and anime provider fallback are temporarily unavailable.');
+        unavailable.type = 'ProvidersUnavailable';
+        unavailable.cause = new AggregateError([error, fallbackError], unavailable.message);
+        throw unavailable;
+      }
+    }
+  })().finally(() => {
+    inFlightRequests.delete(path);
+  });
+  inFlightRequests.set(path, request);
+  return request;
 }
 
 function directoryPeriodOptions(options = {}) {

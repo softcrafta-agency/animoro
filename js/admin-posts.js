@@ -26,6 +26,7 @@ import {
   isValidSearchIntent,
   normalizeArticleTags,
 } from './article-editor-fields.js';
+import { calculateAdminPostStats } from './admin-posts-core.js';
 import { setupAdminBulkEdit } from './admin-bulk-edit.js';
 import { createAdminTableSelection, openBulkDeleteConfirmation } from './admin-table-selection.js';
 
@@ -90,19 +91,20 @@ const POST_BULK_EDIT_FIELDS = [
 ];
 
 function notifyPostsStats() {
-  postsStatsCallback({
-    total: adminPostsList.length,
-    published: adminPostsList.filter(post => post.status === 'published').length,
-    draft: adminPostsList.filter(post => post.status === 'draft').length,
-    featured: adminPostsList.filter(post => post.featured === true).length,
-    totalViews: adminPostsList.reduce((sum, post) => sum + (Number(post.views) || 0), 0),
-  }, adminPostsList);
+  postsStatsCallback(calculateAdminPostStats(adminPostsList), adminPostsList);
 }
 
 export async function loadAdminPosts(onStatsLoaded = () => {}) {
   postsStatsCallback = onStatsLoaded;
   const tbody = document.getElementById('adminPostsTableBody');
-  if (!tbody) return;
+  if (!tbody) {
+    onStatsLoaded(
+      { total: 0, published: 0, draft: 0, featured: 0, totalViews: 0 },
+      [],
+      { error: 'The admin article table is not available on this page.' }
+    );
+    return;
+  }
 
   if (!isConfigured || !db) {
     tbody.innerHTML = `
@@ -163,13 +165,7 @@ export async function loadAdminPosts(onStatsLoaded = () => {}) {
     populatePostsFilters();
 
     // Calculate real stats
-    const stats = {
-      total: adminPostsList.length,
-      published: adminPostsList.filter(p => p.status === 'published').length,
-      draft: adminPostsList.filter(p => p.status === 'draft').length,
-      featured: adminPostsList.filter(p => p.featured === true).length,
-      totalViews: adminPostsList.reduce((sum, p) => sum + (p.views || 0), 0)
-    };
+    const stats = calculateAdminPostStats(adminPostsList);
 
     onStatsLoaded(stats, adminPostsList);
     renderPostsTable();

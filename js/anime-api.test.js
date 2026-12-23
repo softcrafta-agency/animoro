@@ -19,6 +19,7 @@ const {
   getUpcomingAnime,
   getCurrentSeasonAnime,
   getSeasonalAnime,
+  getRegionalTrending,
   normalizeAnime,
 } = await import('./anime-api.js');
 
@@ -118,10 +119,10 @@ test('India ranking uses a separate regional API and preserves fallback compatib
     });
   };
 
-  const regional = await import('./anime-api.js').then(module => module.getRegionalTrending({ region: 'IN', page: 1, limit: 24 }));
+  const regional = await getRegionalTrending({ region: 'IN', page: 1, limit: 24 });
 
   const params = new URL(requestUrl, 'https://www.animoro.in').searchParams;
-  assert.equal(params.get('provider'), 'unified');
+  assert.deepEqual(params.getAll('provider'), ['unified']);
   assert.equal(params.get('resource'), 'regional-trending');
   assert.equal(params.get('region'), 'IN');
   assert.equal(regional.items[0].title, 'Estimated Indian Pick');
@@ -138,10 +139,90 @@ test('India ranking uses a separate regional API and preserves fallback compatib
       pagination: { has_next_page: false },
     });
   };
-  const fallback = await import('./anime-api.js').then(module => module.getRegionalTrending({ region: 'IN', page: 1, limit: 24 }));
+  const fallback = await getRegionalTrending({ region: 'IN', page: 1, limit: 24 });
   assert.equal(fallback.region, 'IN');
   assert.equal(fallback.estimatedRegionalRanking, false);
   assert.match(fallback.label, /fallback/i);
+});
+
+test('regional ranking serves stale real data when providers fail', async () => {
+  storage.clear();
+  const path = 'animoro_tenrai_v1:resource=regional-trending&region=IN&page=1&limit=24';
+  storage.set(path, JSON.stringify({
+    value: {
+      items: [{ malId: 71, title: 'Cached provider title', coverImage: 'https://cdn.example.test/cached.jpg' }],
+      region: 'IN',
+      estimatedRegionalRanking: true,
+      source: 'anilist',
+      methodology: ['Estimated Indian popularity'],
+      lastUpdatedAt: '2026-12-22T00:00:00Z',
+    },
+    expiresAt: Date.now() - 1,
+    staleUntil: Date.now() + 60_000,
+  }));
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests += 1;
+    return response(503, { error: 'Temporarily unavailable' });
+  };
+
+  const result = await getRegionalTrending({ region: 'IN', page: 1, limit: 24 });
+
+  assert.equal(result.items[0].title, 'Cached provider title');
+  assert.equal(result.stale, true);
+  assert.equal(result.cached, true);
+  assert.equal(requests, 1);
+});
+
+test('regional ranking deduplicates concurrent requests', async () => {
+  storage.clear();
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests += 1;
+    await new Promise(resolve => setTimeout(resolve, 5));
+    return response(200, {
+      data: [{
+        source: 'anilist',
+        anilistId: 301,
+        malId: 31,
+        title: 'Concurrent provider title',
+        coverImage: 'https://cdn.example.test/concurrent.jpg',
+      }],
+      estimatedRegionalRanking: true,
+      methodology: ['Estimated Indian popularity'],
+    });
+  };
+
+  const [first, second] = await Promise.all([
+    getRegionalTrending({ region: 'GLOBAL', page: 1, limit: 24 }),
+    getRegionalTrending({ region: 'GLOBAL', page: 1, limit: 24 }),
+  ]);
+
+  assert.equal(requests, 1);
+  assert.equal(first.items[0].malId, 31);
+  assert.equal(second.items[0].malId, 31);
+});
+
+test('empty regional results fall through to a real Tenrai catalogue response', async () => {
+  storage.clear();
+  const requests = [];
+  globalThis.fetch = async url => {
+    const requestUrl = new URL(url, 'https://www.animoro.in');
+    requests.push(requestUrl.pathname);
+    if (requestUrl.searchParams.get('provider') === 'unified') {
+      return response(200, { data: [], source: 'anilist' });
+    }
+    return response(200, {
+      data: [animeRecord({ mal_id: 89, title: 'Tenrai fallback title' })],
+      pagination: { has_next_page: false },
+    });
+  };
+
+  const result = await getRegionalTrending({ region: 'IN', page: 1, limit: 24 });
+
+  assert.equal(result.items[0].title, 'Tenrai fallback title');
+  assert.equal(result.estimatedRegionalRanking, false);
+  assert.ok(requests.includes('/api/tenrai'));
 });
 
 test('Tenrai directory sort fields use the correct fields and directions', async () => {

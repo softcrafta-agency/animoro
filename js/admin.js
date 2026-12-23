@@ -204,6 +204,13 @@ function closeMobileAdminNavigation() {
 async function refreshDashboardData() {
   const postsRequest = loadAdminPosts((stats, posts, dataState = {}) => {
     const loadedPosts = Array.isArray(posts) ? posts : [];
+    const dashboardError = document.getElementById('dashboardArticlesError');
+    if (dashboardError) {
+      dashboardError.textContent = dataState.error
+        ? `Article data could not be loaded: ${dataState.error}`
+        : '';
+      dashboardError.hidden = !dataState.error;
+    }
     window.dispatchEvent(new CustomEvent('animoro:admin-posts-loaded', {
       detail: { posts: loadedPosts, error: dataState.error || '' },
     }));
@@ -255,7 +262,7 @@ function renderDashboardArticleLists(posts, error = '') {
       .slice(0, 5);
     container.replaceChildren();
     if (error) {
-      container.textContent = 'Article records could not be loaded.';
+      container.textContent = `Article records could not be loaded: ${error}`;
       return;
     }
     if (!records.length) {

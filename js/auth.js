@@ -171,8 +171,7 @@ export async function syncUserProfile(user = getCurrentUser()) {
 
 /**
  * Check if the given authenticated user is authorized as an administrator.
- * Access is granted only when the Firestore admins/{uid} document exists
- * and contains role: 'admin'.
+ * Access follows Firestore rules: an admin document or an existing super-admin identity.
  */
 async function getAdminAuthorizationStatus(user, { forceServerRead = false } = {}) {
   const firebaseProjectId = auth?.app?.options?.projectId || null;
@@ -206,6 +205,9 @@ async function getAdminAuthorizationStatus(user, { forceServerRead = false } = {
     const status = evaluateAdminDocument({
       exists: adminDoc.exists(),
       role: adminDoc.exists() ? adminDoc.data()?.role : null,
+      uid: user.uid,
+      email: user.email,
+      emailVerified: user.emailVerified,
     });
     if (!status.authorized) {
       return deny(status.authorizationFailureReason);

@@ -6,6 +6,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -151,12 +152,40 @@ try {
     throw new Error(`Document-based admin should list published and draft posts; received ${adminPosts.docs.length}`);
   }
   await assertSucceeds(getDoc(doc(adminDb, 'posts', 'draft-post')));
-  await assertFails(setDoc(doc(unauthorizedDb, 'posts', 'unauthorized-draft'), {
-    title: 'Unauthorized',
-    slug: 'unauthorized',
-    content: '<p>Unauthorized</p>',
+  const editorPostRef = doc(adminDb, 'posts', 'editor-created-draft');
+  const editorPost = {
+    title: 'Editor-created article',
+    slug: 'editor-created-article',
+    content: '<p>Draft content</p>',
     category: 'Guides',
     status: 'draft',
+    authorName: 'Author',
+    authorId: 'author-user',
+    authorSlug: 'author',
+    coverImage: 'https://example.test/cover.jpg',
+  };
+  await assertSucceeds(setDoc(editorPostRef, editorPost));
+  await assertSucceeds(updateDoc(editorPostRef, {
+    title: 'Edited article',
+    content: '<p>Edited draft content</p>',
+  }));
+  await assertSucceeds(updateDoc(editorPostRef, { status: 'published' }));
+  await assertSucceeds(updateDoc(editorPostRef, { status: 'draft' }));
+  await assertFails(updateDoc(editorPostRef, { coverImage: null }));
+  await assertSucceeds(updateDoc(editorPostRef, { coverImage: deleteField() }));
+  await assertFails(setDoc(doc(adminDb, 'posts', 'invalid-inline-image'), {
+    ...editorPost,
+    slug: 'invalid-inline-image',
+    content: '<p>data:image/png;base64,AAAA</p>',
+  }));
+  await assertFails(setDoc(doc(adminDb, 'posts', 'invalid-status'), {
+    ...editorPost,
+    slug: 'invalid-status',
+    status: 'scheduled',
+  }));
+  await assertFails(setDoc(doc(unauthorizedDb, 'posts', 'unauthorized-draft'), {
+    ...editorPost,
+    slug: 'unauthorized-draft',
   }));
   await assertFails(updateDoc(doc(unauthorizedDb, 'posts', 'published-post'), { title: 'Changed' }));
   await assertFails(deleteDoc(doc(unauthorizedDb, 'posts', 'published-post')));
@@ -204,8 +233,8 @@ try {
     testEnv.authenticatedContext('X5WFM4C88cecVqry3wr4luIIVAv1').firestore(),
     'posts',
   )));
-  if (superAdminPosts.docs.length !== 2) {
-    throw new Error(`Super admin should list published and draft posts; received ${superAdminPosts.docs.length}`);
+  if (superAdminPosts.docs.length !== 3) {
+    throw new Error(`Super admin should list published, draft, and editor-created posts; received ${superAdminPosts.docs.length}`);
   }
   const unverifiedEmailDb = testEnv.authenticatedContext('unverified-email-admin', {
     email: 'softcrafta@gmail.com',

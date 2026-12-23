@@ -3717,7 +3717,11 @@ async function submitArticle(e) {
     articlePayload.coverImageWidth = null;
     articlePayload.coverImageHeight = null;
   } else if (selectedCover.mode === 'remove') {
-    articlePayload.coverImage = null;
+    if (editingPostId) {
+      articlePayload.coverImage = deleteField();
+    } else {
+      delete articlePayload.coverImage;
+    }
     articlePayload.coverImageType = deleteField();
     articlePayload.coverImageName = deleteField();
     articlePayload.coverImageSize = deleteField();
