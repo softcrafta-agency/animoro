@@ -169,6 +169,9 @@ try {
     title: 'Edited article',
     content: '<p>Edited draft content</p>',
   }));
+  await assertSucceeds(setDoc(doc(adminDb, 'posts', 'editor-created-draft', 'revisions', 'admin-revision'), {
+    action: 'edit',
+  }));
   await assertSucceeds(updateDoc(editorPostRef, { status: 'published' }));
   await assertSucceeds(updateDoc(editorPostRef, { status: 'draft' }));
   await assertFails(updateDoc(editorPostRef, { coverImage: null }));
@@ -193,6 +196,12 @@ try {
   const authorDb = testEnv.authenticatedContext('author-user').firestore();
   await assertSucceeds(getDoc(doc(authorDb, 'posts', 'draft-post')));
   await assertSucceeds(getDoc(doc(authorDb, 'posts', 'published-post')));
+  await assertFails(setDoc(doc(authorDb, 'posts', 'draft-post', 'revisions', 'author-revision'), {
+    action: 'edit',
+  }));
+  await assertSucceeds(updateDoc(doc(authorDb, 'posts', 'draft-post'), {
+    title: 'Updated by author',
+  }));
   const authorPostsQuery = query(collection(authorDb, 'posts'), where('authorUid', '==', 'author-user'));
   const authorPosts = await assertSucceeds(getDocs(authorPostsQuery));
   if (authorPosts.docs.length !== 2) {

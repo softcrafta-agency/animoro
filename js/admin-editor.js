@@ -3784,22 +3784,39 @@ async function submitArticle(e) {
   try {
     editorSaveInProgress = true;
     let draftLinkWarning = '';
+    let revisionWarning = '';
     if (editingPostId) {
-      if (originalRevisionSnapshot) {
-        writeOperation = 'create';
-        writePath = `posts/${editingPostId}/revisions`;
-        await addDoc(collection(db, 'posts', editingPostId, 'revisions'), {
-          action: status === 'published' ? 'publish' : status === 'draft' ? 'draft' : 'schedule',
-          editorUid: currentAdminUser?.uid || currentUser.uid,
-          editorEmail: currentAdminUser?.email || currentUser.email || '',
-          previous: originalRevisionSnapshot,
-          createdAt: serverTimestamp(),
-        });
-      }
       writeOperation = 'update';
       writePath = `posts/${editingPostId}`;
       await updateDoc(doc(db, 'posts', editingPostId), finalDocumentPayload);
-      showFeedback(feedbackEl, "Changes saved successfully.", "success");
+      if (originalRevisionSnapshot) {
+        writeOperation = 'create';
+        writePath = `posts/${editingPostId}/revisions`;
+        try {
+          await addDoc(collection(db, 'posts', editingPostId, 'revisions'), {
+            action: status === 'published' ? 'publish' : status === 'draft' ? 'draft' : 'schedule',
+            editorUid: currentAdminUser?.uid || currentUser.uid,
+            editorEmail: currentAdminUser?.email || currentUser.email || '',
+            previous: originalRevisionSnapshot,
+            createdAt: serverTimestamp(),
+          });
+        } catch (revisionError) {
+          console.error('Article saved, but its revision could not be recorded:', {
+            code: revisionError?.code || 'unknown',
+            message: revisionError?.message || String(revisionError),
+            path: writePath,
+          });
+          handleFirestoreError(revisionError, 'create', writePath);
+          revisionWarning = ` Article saved, but revision history could not be recorded: ${revisionError?.message || 'permission denied'}`;
+        }
+        writeOperation = 'update';
+        writePath = `posts/${editingPostId}`;
+      }
+      showFeedback(
+        feedbackEl,
+        `Changes saved successfully.${revisionWarning}`,
+        revisionWarning ? 'error' : 'success'
+      );
     } else {
       writeOperation = 'create';
       writePath = 'posts';
@@ -3835,7 +3852,7 @@ async function submitArticle(e) {
     }
     setTimeout(() => {
       window.location.href = 'admin.html#posts';
-    }, 1200);
+    }, revisionWarning ? 3500 : 1200);
 
   } catch (error) {
     editorSaveInProgress = false;
