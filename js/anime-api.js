@@ -432,6 +432,53 @@ function mapItems(payload, kind = 'anime') {
     .filter(item => item?.title);
 }
 
+export async function getRegionalTrending(options = {}) {
+  const region = String(options.region || 'IN').trim().toUpperCase() === 'IN' ? 'IN' : 'GLOBAL';
+  const page = options.page || 1;
+  const limit = options.limit || 24;
+  const path = `provider=unified&resource=regional-trending&region=${encodeURIComponent(region)}&page=${encodeURIComponent(page)}&limit=${encodeURIComponent(limit)}`;
+  try {
+    const payload = await fetchUnifiedAnime(path);
+    return {
+      items: deduplicateAnimeItems(mapItems(payload)),
+      pagination: {
+        current_page: page,
+        last_visible_page: page,
+        has_next_page: payload.data.length === limit,
+      },
+      stale: Boolean(payload.stale),
+      cached: Boolean(payload.cached),
+      source: payload.source || 'providers',
+      region,
+      estimatedRegionalRanking: Boolean(payload.estimatedRegionalRanking),
+      methodology: Array.isArray(payload.methodology) ? payload.methodology : [],
+      lastUpdatedAt: payload.lastUpdatedAt || '',
+      analyticsSource: payload.analyticsSource || '',
+      label: payload.label || (region === 'IN' ? 'Trending in India — estimated' : 'Global trending'),
+    };
+  } catch (error) {
+    if (error?.status === 400) throw error;
+    const fallback = await getAnimeDirectory({
+      status: 'airing',
+      orderBy: 'members',
+      sort: 'desc',
+      page,
+      limit,
+    });
+    return {
+      ...fallback,
+      region,
+      estimatedRegionalRanking: false,
+      methodology: [
+        'Estimated popularity for India could not be calculated; this fallback is a global provider catalogue ordered by members.',
+        'Provider fallback is not provider-native Indian regional data.',
+      ],
+      lastUpdatedAt: '',
+      label: region === 'IN' ? 'Airings — provider fallback' : 'Global trending',
+    };
+  }
+}
+
 function directoryPeriodOptions(options = {}) {
   const season = String(options.season || '').toLowerCase();
   const year = String(options.year || '');
@@ -451,6 +498,13 @@ function directoryRefinements(options = {}) {
 }
 
 export async function getAnimeDirectory(options = {}) {
+  if (String(options.orderBy || '').toLowerCase() === 'india') {
+    return getRegionalTrending({
+      region: 'IN',
+      page: options.page || 1,
+      limit: options.limit || 24,
+    });
+  }
   const params = buildRequestPath('anime', {
     page: options.page || 1,
     limit: options.limit || 24,

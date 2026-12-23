@@ -7,6 +7,34 @@ export function canApproveNewsArticle(article) {
   return Boolean(article && APPROVAL_STATUSES.has(article.status));
 }
 
+export function parseScheduledPublication(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date;
+}
+
+export function createNewsRevision(article, editor = {}, action = 'edit') {
+  const snapshot = article && typeof article === 'object' ? article : {};
+  return {
+    action,
+    editorUid: typeof editor.uid === 'string' ? editor.uid : '',
+    editorEmail: typeof editor.email === 'string' ? editor.email : '',
+    previous: {
+      title: snapshot.title || '',
+      slug: snapshot.slug || '',
+      excerpt: snapshot.excerpt || '',
+      content: snapshot.content || '',
+      category: snapshot.category || 'Anime News',
+      coverImage: snapshot.coverImage || '',
+      sources: Array.isArray(snapshot.sources) ? snapshot.sources : [],
+      seo: snapshot.seo && typeof snapshot.seo === 'object' ? snapshot.seo : {},
+      status: snapshot.status || 'draft',
+      scheduledAt: snapshot.scheduledAt || null,
+    },
+  };
+}
+
 export function sanitizeNewsArticleEdit(body) {
   if (!body || typeof body !== 'object') return null;
   const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';

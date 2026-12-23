@@ -6,6 +6,9 @@ import { AnimeCache } from './_lib/anime-providers/anime-cache.js';
 import { TENRAI_GENRES } from '../js/tenrai-genres.js';
 import { createGlobalPopularWeekService } from './_lib/anime-providers/global-popular-week.js';
 import { AnimeCache as ProviderAnimeCache } from './_lib/anime-providers/anime-cache.js';
+import { createRegionalRankingService } from './_lib/anime-providers/regional-ranking.js';
+import { readPreaggregatedRanking } from './analytics.js';
+import { getAdminServices } from './_lib/firebase-admin.js';
 
 const UPSTREAM_TIMEOUT_MS = 9000;
 const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
@@ -19,6 +22,14 @@ const UNIFIED_SERVICE = createAnimeService({
 const GLOBAL_POPULAR_WEEK_SERVICE = createGlobalPopularWeekService({
   animeService: UNIFIED_SERVICE,
   cache: new ProviderAnimeCache(),
+});
+const REGIONAL_RANKING_SERVICE = createRegionalRankingService({
+  animeService: UNIFIED_SERVICE,
+  cache: new ProviderAnimeCache(),
+  loadAnalytics: async () => {
+    const { firestore } = getAdminServices();
+    return readPreaggregatedRanking(firestore, 'week', new Date());
+  },
 });
 
 const VALID_UNIFIED_ORDER_BY = new Set(['popularity', 'score', 'title', 'start_date', 'members']);
@@ -75,7 +86,25 @@ async function handleUnifiedAnime(request, response, logger = console) {
 
   try {
     let result;
-    if (resource === 'global-popular-week') {
+    if (resource === 'regional-trending') {
+      const region = String(query.region || 'IN').trim().toUpperCase();
+      if (region !== 'IN' && region !== 'GLOBAL') {
+        return sendJson(response, 400, { error: 'Region must be IN or GLOBAL.', type: 'InvalidRequest' });
+      }
+      result = await REGIONAL_RANKING_SERVICE.get({ region, page, limit });
+      return sendJson(response, 200, request.method === 'HEAD' ? {} : {
+        data: (result.items || []).slice(0, limit),
+        region: result.region,
+        estimatedRegionalRanking: region === 'IN',
+        source: result.source || '',
+        analyticsSource: result.analyticsSource || '',
+        methodology: result.methodology || [],
+        lastUpdatedAt: result.lastUpdatedAt || null,
+        cached: Boolean(result.cached),
+        stale: Boolean(result.stale),
+        label: region === 'IN' ? 'Trending in India — estimated' : 'Global trending',
+      }, 'public, s-maxage=900, stale-while-revalidate=86400');
+    } else if (resource === 'global-popular-week') {
       result = await GLOBAL_POPULAR_WEEK_SERVICE.get({ page, limit, now: new Date() });
       return sendJson(response, 200, request.method === 'HEAD' ? {} : {
         data: (result.items || []).slice(0, limit),

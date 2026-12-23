@@ -37,10 +37,14 @@ test('parses RSS and Atom-style feed entries', () => {
     <link>https://example.com/story?utm_medium=rss</link>
     <pubDate>2026-01-02</pubDate>
     <description>Details</description>
+    <media:thumbnail url="https://example.com/news.webp"/>
+    <category>Anime News</category>
   </item></channel></rss>`, { id: 'source-1', publisher: 'Example' });
   assert.equal(rss.length, 1);
   assert.equal(rss[0].url, 'https://example.com/story');
   assert.equal(rss[0].publisher, 'Example');
+  assert.equal(rss[0].coverImage, 'https://example.com/news.webp');
+  assert.deepEqual(rss[0].categories, ['Anime News']);
 
   const atom = parseRssXml(`<feed><entry><title>Atom story</title><link href="https://example.com/atom"/><updated>2026-01-03</updated></entry></feed>`);
   assert.equal(atom.length, 1);

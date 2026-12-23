@@ -481,6 +481,27 @@
           <button type="button" id="newsAutomationRefresh" class="btn-secondary">Refresh Queue</button>
         </div>
         <div id="newsAutomationStatus" class="news-automation-status" role="status"></div>
+        <div class="kpi-grid" id="newsAutomationMetrics" aria-label="News automation monitoring">
+          <div class="kpi-card"><span class="kpi-label">Discovered</span><strong class="kpi-value" id="newsMetricDiscovered">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Pending approval</span><strong class="kpi-value" id="newsMetricPending">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Scheduled</span><strong class="kpi-value" id="newsMetricScheduled">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Published drafts</span><strong class="kpi-value" id="newsMetricPublished">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Duplicates</span><strong class="kpi-value" id="newsMetricDuplicates">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Failed requests</span><strong class="kpi-value" id="newsMetricFailures">0</strong></div>
+        </div>
+        <div class="editor-card" style="margin-bottom:22px;">
+          <h3 style="font-family:var(--font-display);font-size:1.15rem;margin-bottom:12px;">News Sources</h3>
+          <form id="newsSourceForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+            <input type="hidden" id="newsSourceEditId" />
+            <div class="field"><label for="newsSourceId">Source ID</label><input id="newsSourceId" class="form-input" maxlength="150" required /></div>
+            <div class="field"><label for="newsSourceName">Name</label><input id="newsSourceName" class="form-input" maxlength="200" required /></div>
+            <div class="field"><label for="newsSourceUrl">RSS / Google News URL</label><input id="newsSourceUrl" class="form-input" type="url" required /></div>
+            <div class="field"><label for="newsSourceReliability">Reliability</label><select id="newsSourceReliability" class="form-select"><option value="established">Established publisher</option><option value="official">Official</option><option value="trusted">Trusted</option><option value="secondary">Secondary</option></select></div>
+            <label class="field"><span>Enabled</span><input id="newsSourceEnabled" type="checkbox" checked /></label>
+            <button type="submit" class="btn-secondary" style="align-self:end;">Save source</button>
+          </form>
+          <div id="newsSourcesList" style="margin-top:14px;"></div>
+        </div>
         <div id="newsAutomationQueue" class="news-automation-queue">
           <p>Loading pending articles…</p>
         </div>

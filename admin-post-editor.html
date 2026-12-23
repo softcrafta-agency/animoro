@@ -496,9 +496,22 @@
                 <label for="postStatus" class="form-label">Status</label>
                 <select id="postStatus" class="form-select">
                   <option value="published">Published (Live on Website)</option>
+                  <option value="scheduled">Scheduled Publication</option>
                   <option value="draft">Draft (Admin Only)</option>
                 </select>
               </div>
+              <div class="form-group" id="postScheduleFields" hidden>
+                <label for="postScheduledAt" class="form-label">Scheduled publication time</label>
+                <input type="datetime-local" id="postScheduledAt" class="form-input" />
+                <small class="editor-field-hint">Uses the administrator's local timezone and publishes through the protected cron scheduler.</small>
+              </div>
+              <details id="articleRevisionPanel" class="admin-editor-details-panel">
+                <summary>Revision History</summary>
+                <div class="admin-editor-details-content">
+                  <p id="articleRevisionStatus" class="editor-field-hint" role="status">Revision history is available after the article is saved.</p>
+                  <div id="articleRevisionList"></div>
+                </div>
+              </details>
 
               <!-- Featured Toggle -->
               <div style="padding: 14px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); margin-top: 18px;">

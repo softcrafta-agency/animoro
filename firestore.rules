@@ -208,6 +208,12 @@ service cloud.firestore {
                        )
                      );
       allow delete: if isSuperOrDocAdmin() || isPostAuthor(resource.data);
+
+      match /revisions/{revisionId} {
+        allow get, list: if isSuperOrDocAdmin();
+        allow create: if isSuperOrDocAdmin();
+        allow update, delete: if isSuperOrDocAdmin();
+      }
     }
 
     match /authors/{authorId} {

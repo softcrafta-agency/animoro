@@ -4,6 +4,7 @@
  */
 export const SORTS = [
   { id: 'popularity', label: 'Most popular', orderBy: 'popularity', sort: 'asc' },
+  { id: 'india', label: 'Trending in India — estimated', orderBy: 'india', sort: 'desc' },
   { id: 'score', label: 'Top rated', orderBy: 'score', sort: 'desc' },
   { id: 'newest', label: 'Newest', orderBy: 'start_date', sort: 'desc' },
   { id: 'title', label: 'A to Z', orderBy: 'title', sort: 'asc' },

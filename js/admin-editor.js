@@ -106,6 +106,7 @@ const THEME_STORAGE_KEY = 'animoro-theme';
 let publishedArticleCandidates = [];
 let selectedInternalLinks = [];
 let activeInternalLinkSlug = '';
+let originalRevisionSnapshot = null;
 
 function getPreferredTheme() {
   try {
@@ -1218,6 +1219,10 @@ function setupFormControls() {
   if (form) {
     form.addEventListener('submit', handlePostSubmit);
   }
+  document.getElementById('postStatus')?.addEventListener('change', event => {
+    const fields = document.getElementById('postScheduleFields');
+    if (fields) fields.hidden = event.target.value !== 'scheduled';
+  });
 
   const saveDraftBtn = document.getElementById('saveDraftBtn');
   if (saveDraftBtn) {
@@ -2999,6 +3004,58 @@ function buildCoverSelectionFromState() {
   return { mode: 'none', coverImage: '', coverImageType: null, coverImageName: null, coverImageSize: null, coverImageWidth: null, coverImageHeight: null };
 }
 
+async function loadArticleRevisions(postId) {
+  const list = document.getElementById('articleRevisionList');
+  const status = document.getElementById('articleRevisionStatus');
+  if (!list || !postId || !db) return;
+  try {
+    const snapshot = await getDocs(query(
+      collection(db, 'posts', postId, 'revisions'),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    ));
+    if (snapshot.empty) {
+      status && (status.textContent = 'No revisions recorded yet.');
+      list.replaceChildren();
+      return;
+    }
+    status && (status.textContent = `${snapshot.docs.length} revision${snapshot.docs.length === 1 ? '' : 's'} recorded.`);
+    list.replaceChildren(...snapshot.docs.map(document => {
+      const revision = document.data();
+      const previous = revision.previous || {};
+      const item = document.createElement('article');
+      item.className = 'news-automation-card';
+      const timestamp = revision.createdAt?.toDate?.()
+        ? revision.createdAt.toDate().toLocaleString()
+        : 'Unknown time';
+      item.innerHTML = `<div class="news-automation-card-content"><strong>${escapeHtml(previous.title || 'Untitled revision')}</strong><p>${escapeHtml(revision.action || 'edit')} · ${escapeHtml(timestamp)}</p><button type="button" class="action-btn-sm" data-revision-id="${escapeHtml(document.id)}">Restore</button></div>`;
+      item.querySelector('[data-revision-id]').addEventListener('click', async () => {
+        if (!window.confirm('Restore this revision? It will replace the current saved article fields.')) return;
+        await updateDoc(doc(db, 'posts', postId), {
+          title: previous.title || '',
+          slug: previous.slug || '',
+          excerpt: previous.excerpt || '',
+          content: previous.content || '',
+          category: previous.category || '',
+          categories: Array.isArray(previous.categories) ? previous.categories : [],
+          tags: Array.isArray(previous.tags) ? previous.tags : [],
+          coverImage: previous.coverImage || null,
+          status: 'draft',
+          scheduledAt: null,
+          seo: previous.seo || {},
+          articleSchema: previous.articleSchema || {},
+          updatedAt: serverTimestamp(),
+          restoredFromRevisionId: document.id,
+        });
+        window.location.reload();
+      });
+      return item;
+    }));
+  } catch (error) {
+    if (status) status.textContent = `Revision history could not be loaded: ${error.message}`;
+  }
+}
+
 async function loadPostForEditing(postId, { duplicate = false } = {}) {
   if (!db) return;
   try {
@@ -3010,6 +3067,23 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
     }
 
     const post = snap.data();
+    originalRevisionSnapshot = duplicate ? null : {
+      title: post.title || '',
+      slug: post.slug || '',
+      excerpt: post.excerpt || '',
+      content: post.content || '',
+      category: post.category || '',
+      categories: getArticleCategories(post),
+      tags: Array.isArray(post.tags) ? post.tags : [],
+      coverImage: post.coverImage || '',
+      status: post.status || 'draft',
+      scheduledAt: post.scheduledAt || null,
+      seo: post.seo || {},
+      articleSchema: post.articleSchema || {},
+      authorName: post.authorName || '',
+      authorId: post.authorId || '',
+      authorSlug: post.authorSlug || '',
+    };
     originalPostSlug = duplicate ? '' : typeof post.slug === 'string' ? post.slug : '';
     originalPostStatus = duplicate ? 'draft' : post.status || 'draft';
     originalPostCategories = getArticleCategories(post);
@@ -3114,6 +3188,19 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
       authorSelect.value = '';
     }
     document.getElementById('postStatus').value = duplicate ? 'draft' : post.status || 'draft';
+    const scheduledField = document.getElementById('postScheduledAt');
+    if (scheduledField) {
+      const scheduledAt = post.scheduledAt?.toDate?.()
+        ? post.scheduledAt.toDate()
+        : post.scheduledAt ? new Date(post.scheduledAt) : null;
+      if (scheduledAt && !Number.isNaN(scheduledAt.getTime())) {
+        const pad = value => String(value).padStart(2, '0');
+        scheduledField.value = `${scheduledAt.getFullYear()}-${pad(scheduledAt.getMonth() + 1)}-${pad(scheduledAt.getDate())}T${pad(scheduledAt.getHours())}:${pad(scheduledAt.getMinutes())}`;
+        document.getElementById('postStatus').value = 'scheduled';
+        const scheduleFields = document.getElementById('postScheduleFields');
+        if (scheduleFields) scheduleFields.hidden = false;
+      }
+    }
     document.getElementById('postFeatured').checked = duplicate ? false : !!post.featured;
     document.getElementById('postFeaturedOrder').value = duplicate ? 1 : post.featuredOrder ?? 1;
     document.getElementById('postSeoTitle').dispatchEvent(new Event('input', { bubbles: true }));
@@ -3162,6 +3249,7 @@ async function loadPostForEditing(postId, { duplicate = false } = {}) {
     updateCurrentEditorBlock();
     updateSeoReadinessChecklist();
     if (!editorIsDirty) setEditorSaveStatus('Changes are saved when you publish.');
+    if (!duplicate) await loadArticleRevisions(postId);
   } catch (err) {
     handleFirestoreError(err, 'get', `posts/${postId}`);
     alert("Could not load post details: " + err.message);
@@ -3250,6 +3338,20 @@ async function submitArticle(e) {
     Boolean(originalAuthorName);
   const authorName = selectedAuthor?.name || (preservingLegacyAuthor ? originalAuthorName : '');
   const status = document.getElementById('postStatus').value;
+  const scheduledAtInput = document.getElementById('postScheduledAt')?.value || '';
+  let scheduledAt = null;
+  if (status === 'scheduled') {
+    if (!scheduledAtInput) {
+      showFeedback(feedbackEl, 'Choose a future scheduled publication time.', 'error');
+      return;
+    }
+    const scheduledDate = new Date(scheduledAtInput);
+    if (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+      showFeedback(feedbackEl, 'Scheduled publication time must be in the future.', 'error');
+      return;
+    }
+    scheduledAt = scheduledDate.toISOString();
+  }
   const featured = document.getElementById('postFeatured').checked;
   const featuredOrderValue = document.getElementById('postFeaturedOrder').value;
   const featuredOrderIsValid = isValidFeaturedOrder(featuredOrderValue);
@@ -3324,8 +3426,8 @@ async function submitArticle(e) {
     showFeedback(feedbackEl, "Slider display order must be a non-negative whole number.", "error");
     return;
   }
-  if (!['draft', 'published'].includes(status)) {
-    showFeedback(feedbackEl, "Choose Draft or Published status.", "error");
+  if (!['draft', 'published', 'scheduled'].includes(status)) {
+    showFeedback(feedbackEl, "Choose Draft, Scheduled, or Published status.", "error");
     return;
   }
   if (brokenInternalLinks.length) {
@@ -3587,7 +3689,9 @@ async function submitArticle(e) {
     authorSlug: selectedAuthor?.slug || originalAuthorSlug || '',
     authorUid: currentUser.uid,
     authorEmail: currentUser.email || '',
-    status,
+    status: status === 'scheduled' ? 'draft' : status,
+    publicationMode: status === 'scheduled' ? 'scheduled' : status,
+    ...(scheduledAt ? { scheduledAt } : {}),
     featured,
     featuredOrder,
     internalLinks: normalizeInternalLinks(selectedInternalLinks),
@@ -3652,6 +3756,15 @@ async function submitArticle(e) {
     editorSaveInProgress = true;
     let draftLinkWarning = '';
     if (editingPostId) {
+      if (originalRevisionSnapshot) {
+        await addDoc(collection(db, 'posts', editingPostId, 'revisions'), {
+          action: status === 'published' ? 'publish' : status === 'draft' ? 'draft' : 'schedule',
+          editorUid: currentAdminUser?.uid || currentUser.uid,
+          editorEmail: currentAdminUser?.email || currentUser.email || '',
+          previous: originalRevisionSnapshot,
+          createdAt: serverTimestamp(),
+        });
+      }
       await updateDoc(doc(db, 'posts', editingPostId), finalDocumentPayload);
       showFeedback(feedbackEl, "Changes saved successfully.", "success");
     } else {

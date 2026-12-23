@@ -66,6 +66,7 @@ test('news queue preview HTML is sanitized before it reaches the admin browser',
       if (name === 'news_articles') return { get: async () => ({ docs: [{ id: 'draft-1', data: () => article }] }) };
       if (name === 'news_logs') return { orderBy() { return this; }, limit() { return this; }, get: async () => ({ docs: [] }) };
       if (name === 'news_settings') return { doc: () => ({ get: async () => ({ exists: false }) }) };
+      if (name === 'news_sources') return { get: async () => ({ docs: [] }) };
       assert.fail(`Unexpected collection: ${name}`);
     },
   };

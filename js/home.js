@@ -6,7 +6,7 @@
 import { setupMobileNav, createArticleCard, createSideStory } from './ui.js';
 import {
   getAnimeDirectory, getCurrentSeasonAnime, getSeasonalAnime, getUpcomingAnime, getAnimeSchedules,
-  getAnimeDetails,
+  getAnimeDetails, getRegionalTrending,
 } from './anime-api.js';
 import {
   createPosterCard, enhanceRail, fillPosters, showError, showLoading, showState, safeList, el,
@@ -137,14 +137,18 @@ async function loadTrending() {
   renderHeroWall([]);
 
   try {
-    const { items } = await getAnimeDirectory({
-      status: 'airing',
-      orderBy: 'members',
-      sort: 'desc',
-      limit: 25,
-    });
+    const ranking = await getRegionalTrending({ region: 'IN', page: 1, limit: 25 });
+    const items = ranking.items;
 
     trendingCache = safeList(items);
+
+    const subtitle = document.querySelector('#trendingHeading')?.nextElementSibling;
+    if (subtitle) {
+      const timestamp = ranking.lastUpdatedAt
+        ? new Date(ranking.lastUpdatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+        : 'provider snapshot';
+      subtitle.textContent = `Estimated Indian popularity — ${timestamp}. ${ranking.methodology?.[0] || 'Based on available provider and community signals.'}`;
+    }
 
     fillPosters(rail, trendingCache, {
       limit: 10,

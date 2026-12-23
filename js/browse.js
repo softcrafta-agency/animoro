@@ -162,7 +162,7 @@ export function createBrowser(config) {
         lastPage: Number.isInteger(lastPage) && lastPage > 0 ? Math.min(lastPage, 2000) : undefined,
         onPage: page => update({ page }, { resetPage: false }),
       });
-      config.onState?.(state, items);
+      config.onState?.(state, items, response);
       signalInitialLoad();
     } catch (error) {
       if (current !== requestId) return;

@@ -102,6 +102,48 @@ test('unified discovery migrates list, seasonal, and upcoming features while ded
   assert.equal(directory.pagination.has_next_page, true);
 });
 
+test('India ranking uses a separate regional API and preserves fallback compatibility', async () => {
+  storage.clear();
+  let requestUrl;
+  globalThis.fetch = async url => {
+    requestUrl = url;
+    return response(200, {
+      data: [
+        { source: 'anilist', anilistId: 101, malId: 1, title: 'Estimated Indian Pick', slug: 'estimated-indian-pick--1', status: 'airing', releaseYear: '2026', coverImage: 'https://cdn.example.test/pick.jpg' },
+      ],
+      estimatedRegionalRanking: true,
+      methodology: ['Estimated popularity for India'],
+      lastUpdatedAt: '2026-12-23T00:00:00Z',
+      label: 'Trending in India — estimated',
+    });
+  };
+
+  const regional = await import('./anime-api.js').then(module => module.getRegionalTrending({ region: 'IN', page: 1, limit: 24 }));
+
+  const params = new URL(requestUrl, 'https://www.animoro.in').searchParams;
+  assert.equal(params.get('provider'), 'unified');
+  assert.equal(params.get('resource'), 'regional-trending');
+  assert.equal(params.get('region'), 'IN');
+  assert.equal(regional.items[0].title, 'Estimated Indian Pick');
+  assert.equal(regional.region, 'IN');
+  assert.equal(regional.estimatedRegionalRanking, true);
+  assert.equal(regional.lastUpdatedAt, '2026-12-23T00:00:00Z');
+
+  storage.clear();
+  globalThis.fetch = async url => {
+    const params = new URL(url, 'https://www.animoro.in').searchParams;
+    if (params.get('provider') === 'unified') return response(503, { error: 'Unavailable' });
+    return response(200, {
+      data: [animeRecord({ mal_id: 20, title: 'Provider fallback', status: 'Currently Airing', popularity: 20 })],
+      pagination: { has_next_page: false },
+    });
+  };
+  const fallback = await import('./anime-api.js').then(module => module.getRegionalTrending({ region: 'IN', page: 1, limit: 24 }));
+  assert.equal(fallback.region, 'IN');
+  assert.equal(fallback.estimatedRegionalRanking, false);
+  assert.match(fallback.label, /fallback/i);
+});
+
 test('Tenrai directory sort fields use the correct fields and directions', async () => {
   storage.clear();
   const requests = [];

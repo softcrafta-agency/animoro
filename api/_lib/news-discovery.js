@@ -91,11 +91,19 @@ export function parseRssXml(xml, source = {}) {
     const url = tagText(block, ['link']) || tagAttribute(block, 'link', 'href');
     const publishedAt = tagText(block, ['pubDate', 'published', 'updated', 'dc:date']);
     const summary = tagText(block, ['description', 'summary', 'content']);
+    const image = tagAttribute(block, 'media:thumbnail', 'url') ||
+      tagAttribute(block, 'media:content', 'url') ||
+      tagAttribute(block, 'enclosure', 'url');
+    const categories = [...block.matchAll(/<(?:category|dc:subject)\b[^>]*>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/(?:category|dc:subject)>/gi)]
+      .map(match => decodeXml((match[1] || match[2] || '').replace(/<[^>]+>/g, '').trim()))
+      .filter(Boolean);
     return {
       title,
       url: canonicalNewsUrl(url),
       publishedAt,
       summary,
+      coverImage: canonicalNewsUrl(image),
+      categories: [...new Set(categories)].slice(0, 20),
       publisher: source.publisher || source.name || '',
       sourceId: source.id || '',
       sourceType: 'rss',

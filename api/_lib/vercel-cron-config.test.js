@@ -8,5 +8,6 @@ test('Live and news scheduled automation use independent Vercel Cron routes', as
   assert.deepEqual(vercel.crons, [
     { path: '/api/analytics?service=live-discovery', schedule: '0 1 * * *' },
     { path: '/api/analytics?service=news-automation', schedule: '0 2 * * *' },
+    { path: '/api/analytics?service=news-automation&mode=scheduled', schedule: '*/15 * * * *' },
   ]);
 });

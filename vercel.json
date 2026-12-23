@@ -424,6 +424,10 @@
     {
       "path": "/api/analytics?service=news-automation",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/analytics?service=news-automation&mode=scheduled",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

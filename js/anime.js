@@ -73,9 +73,21 @@ function initCatalogue() {
     root,
     searchInput: input,
     pageSize: 24,
-    onState(state, items) {
+    onState(state, items, response) {
       const filtered = Boolean(state.q || state.genre || state.type || state.status || state.year || state.season || state.minScore || state.letter || state.page > 1);
       popular.hidden = filtered;
+      const methodology = $('indiaRankingMethodology');
+      if (methodology) {
+        if (state.sort === 'india') {
+          const timestamp = response?.lastUpdatedAt
+            ? new Date(response.lastUpdatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+            : 'provider snapshot';
+          methodology.textContent = `Estimated popularity in India — ${timestamp}. ${response?.methodology?.[0] || 'Combines available provider and community signals.'}`;
+          methodology.hidden = false;
+        } else {
+          methodology.hidden = true;
+        }
+      }
       setJsonLd('animeListJsonLd', createAnimeListStructuredData(items));
     },
   });

@@ -9,6 +9,7 @@ import {
   newsFingerprint,
   normalizeNewsTitle,
 } from './news-discovery.js';
+import { buildPublishedPost, findAvailableNewsSlug } from './news-approval.js';
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -185,6 +186,16 @@ export async function runNewsAutomation({
     fetchRssSources(rssSources, { fetchImpl }),
     settings.jikanEnabled === false ? { stories: [], errors: [] } : fetchJikanNews({ fetchImpl, limit: settings.jikanLimit }),
   ]);
+  const rssErrorBySource = new Map((rssResult.errors || []).map(error => [String(error.sourceId || ''), error]));
+  for (const source of rssSources) {
+    const sourceError = rssErrorBySource.get(source.id);
+    await firestore.collection('news_sources').doc(source.id).set({
+      lastAttemptAt: FieldValue.serverTimestamp(),
+      ...(sourceError
+        ? { lastErrorAt: FieldValue.serverTimestamp(), lastError: sourceError.error || 'RSS source request failed.' }
+        : { lastSuccessAt: FieldValue.serverTimestamp(), lastError: FieldValue.delete() }),
+    }, { merge: true });
+  }
   let stories = deduplicateNewsStories([
     ...rssResult.stories.map(story => {
       const source = sourceConfig.get(story.sourceId) || {};
@@ -222,6 +233,7 @@ export async function runNewsAutomation({
             content: generated.draft.content,
             category: 'Anime News',
             animeId: retryStory.animeId ? String(retryStory.animeId) : '',
+            coverImage: existingData.coverImage || '',
             sources: existingData.sources || [],
             verification: existingData.verification,
             seo: {
@@ -262,6 +274,7 @@ export async function runNewsAutomation({
         publishedAt: story.publishedAt || '',
         summary: story.summary || '',
         animeId: story.animeId ? String(story.animeId) : '',
+        coverImage: canonicalNewsUrl(story.coverImage),
         anilist: story.anilist || null,
         sources: [{ name: story.publisher || story.sourceId || 'Unknown', url: canonicalNewsUrl(story.url), reliability: verification.reliability }],
         verification,
@@ -290,6 +303,7 @@ export async function runNewsAutomation({
           content: generated.draft.content,
           category: 'Anime News',
           animeId: story.animeId ? String(story.animeId) : '',
+          coverImage: document.coverImage || '',
           sources: document.sources,
           verification,
           seo: {
@@ -323,4 +337,104 @@ export async function runNewsAutomation({
     lastRun: { jobId, discovered, drafts, skipped, errorCount: errors.length },
   }, { merge: true });
   return { jobId, discovered, drafts, skipped, errors };
+}
+
+function scheduledTimeReached(value, now) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.getTime() <= now.getTime();
+}
+
+export async function publishScheduledNews({ firestore, now = new Date(), jobId = `news-scheduler-${Date.now()}` } = {}) {
+  if (!firestore) throw new Error('Firestore is required.');
+  if (typeof firestore.collection !== 'function') {
+    return { jobId, manualPublished: 0, queuedPublished: 0, errors: [] };
+  }
+  const errors = [];
+  let manualPublished = 0;
+  let queuedPublished = 0;
+
+  const postSnapshot = await firestore.collection('posts')
+    .where('status', '==', 'draft')
+    .get();
+  for (const document of postSnapshot.docs) {
+    const post = document.data();
+    if (!scheduledTimeReached(post.scheduledAt, now)) continue;
+    try {
+      await firestore.runTransaction(async transaction => {
+        const latest = await transaction.get(document.ref);
+        const latestData = latest.exists ? latest.data() : null;
+        if (!latestData || latestData.status !== 'draft' || !scheduledTimeReached(latestData.scheduledAt, now)) return;
+        transaction.set(document.ref, {
+          status: 'published',
+          publishedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+          scheduledAt: FieldValue.delete(),
+          scheduledPublishClaim: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      });
+      manualPublished += 1;
+      await writeLog(firestore, 'info', jobId, 'scheduled_post_published', { postId: document.id });
+    } catch (error) {
+      errors.push({ postId: document.id, error: error?.message || String(error) });
+      await writeLog(firestore, 'error', jobId, 'scheduled_post_failed', { postId: document.id, error: error?.message || String(error) });
+    }
+  }
+
+  const queueSnapshot = await firestore.collection('news_articles')
+    .where('status', '==', 'scheduled')
+    .get();
+  for (const document of queueSnapshot.docs) {
+    const article = { id: document.id, ...document.data() };
+    if (!scheduledTimeReached(article.scheduledAt, now)) continue;
+    try {
+      const edit = {
+        title: article.title || '',
+        excerpt: article.excerpt || '',
+        content: article.content || '',
+        category: article.category || 'Anime News',
+        coverImage: article.coverImage || '',
+        sources: Array.isArray(article.sources) ? article.sources : [],
+        seo: article.seo || {},
+      };
+      if (!edit.title || !edit.content || !edit.seo.title || !edit.seo.metaDescription) {
+        throw new Error('Scheduled article is missing required title, content or SEO metadata.');
+      }
+      const slug = await findAvailableNewsSlug(firestore, edit.title);
+      const post = buildPublishedPost(article, edit, slug, {
+        uid: 'vercel-cron',
+        email: '',
+      });
+      post.publishedAt = FieldValue.serverTimestamp();
+      const postRef = firestore.collection('posts').doc();
+      await firestore.runTransaction(async transaction => {
+        const latest = await transaction.get(document.ref);
+        const latestData = latest.exists ? latest.data() : null;
+        if (!latestData || latestData.status !== 'scheduled' ||
+            latestData.publishedPostId ||
+            !scheduledTimeReached(latestData.scheduledAt, now)) return;
+        transaction.set(postRef, post);
+        transaction.set(document.ref, {
+          status: 'published',
+          publishedPostId: postRef.id,
+          publishedAt: FieldValue.serverTimestamp(),
+          scheduledAt: FieldValue.delete(),
+          approvedAt: FieldValue.serverTimestamp(),
+          approvedBy: 'vercel-cron',
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      });
+      queuedPublished += 1;
+      await writeLog(firestore, 'info', jobId, 'scheduled_news_published', { articleId: document.id, postId: postRef.id });
+    } catch (error) {
+      errors.push({ articleId: document.id, error: error?.message || String(error) });
+      await writeLog(firestore, 'error', jobId, 'scheduled_news_failed', { articleId: document.id, error: error?.message || String(error) });
+    }
+  }
+
+  await firestore.collection('news_settings').doc('main').set({
+    lastScheduledRunAt: FieldValue.serverTimestamp(),
+    lastScheduledRun: { jobId, manualPublished, queuedPublished, errorCount: errors.length },
+  }, { merge: true });
+  return { jobId, manualPublished, queuedPublished, errors };
 }

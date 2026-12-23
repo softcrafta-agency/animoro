@@ -1,8 +1,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { authorizeAdminRequest } from './admin-auth.js';
 import { getAdminServices } from './firebase-admin.js';
-import { runNewsAutomation, generateNewsDraft } from './news-automation.js';
-import { buildPublishedPost, canApproveNewsArticle, findAvailableNewsSlug, sanitizeNewsArticleEdit } from './news-approval.js';
+import { runNewsAutomation, generateNewsDraft, publishScheduledNews } from './news-automation.js';
+import { buildPublishedPost, canApproveNewsArticle, findAvailableNewsSlug, sanitizeNewsArticleEdit, parseScheduledPublication, createNewsRevision } from './news-approval.js';
 import { sanitizeArticleContent } from './article-html.js';
 
 function sendJson(response, statusCode, payload) {
@@ -40,6 +40,14 @@ async function writeAudit(firestore, event, articleId, uid, details = {}) {
   });
 }
 
+async function writeNewsRevision(articleRef, article, editor, action) {
+  if (typeof articleRef.collection !== 'function') return;
+  await articleRef.collection('revisions').add({
+    ...createNewsRevision(article, editor, action),
+    createdAt: FieldValue.serverTimestamp(),
+  });
+}
+
 export function createNewsAutomationHandler({ authorize = authorizeAdminRequest, run = runNewsAutomation, getServices = getAdminServices } = {}) {
   return async function newsAutomationHandler(request, response) {
     if (!['GET', 'POST'].includes(request.method)) {
@@ -64,15 +72,22 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
     const firestore = authorization.services.firestore;
     if (isCronRequest) {
       if (request.method !== 'GET') return sendJson(response, 405, { error: 'Cron requests must use GET.' });
-      const result = await run({ firestore, jobId: `cron-${Date.now()}` });
-      return sendJson(response, 200, result);
+      const schedulerOnly = String(request.query?.mode || '') === 'scheduled';
+      if (schedulerOnly) {
+        const result = await publishScheduledNews({ firestore, jobId: `news-scheduler-${Date.now()}` });
+        return sendJson(response, result.errors.length ? 503 : 200, result);
+      }
+      const discovery = await run({ firestore, jobId: `cron-${Date.now()}` });
+      const scheduled = await publishScheduledNews({ firestore, jobId: `news-scheduler-${Date.now()}` });
+      return sendJson(response, discovery.errors.length || scheduled.errors.length ? 503 : 200, { discovery, scheduled });
     }
     if (request.method === 'GET') {
-      const [discovered, articles, logs, settingsSnapshot] = await Promise.all([
+      const [discovered, articles, logs, settingsSnapshot, sourcesSnapshot] = await Promise.all([
         firestore.collection('news_discovered').count().get(),
         firestore.collection('news_articles').get(),
         firestore.collection('news_logs').orderBy('createdAt', 'desc').limit(50).get(),
         firestore.collection('news_settings').doc('main').get(),
+        firestore.collection('news_sources').get(),
       ]);
       const queue = articles.docs
         .map(doc => serializableDocument(doc))
@@ -85,6 +100,19 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
       return sendJson(response, 200, {
         discovered: discovered.data().count,
         articles: articles.docs.length,
+        pendingApproval: queue.filter(article => article.status === 'pending_review').length,
+        scheduled: queue.filter(article => article.status === 'scheduled').length,
+        published: articles.docs.filter(doc => doc.data().status === 'published').length,
+        duplicateCount: settingsSnapshot.exists
+          ? Number(settingsSnapshot.data()?.lastRun?.skipped || 0)
+          : 0,
+        failedRequests: settingsSnapshot.exists
+          ? Number(settingsSnapshot.data()?.lastRun?.errorCount || 0)
+          : 0,
+        lastRunAt: settingsSnapshot.exists
+          ? (settingsSnapshot.data()?.lastRunAt?.toDate?.().toISOString() || settingsSnapshot.data()?.lastRunAt || null)
+          : null,
+        sources: sourcesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })),
         queue,
         logs: logs.docs.map(doc => ({ id: doc.id, ...doc.data() })),
         settings: settingsSnapshot.exists ? settingsSnapshot.data() : null,
@@ -128,6 +156,54 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
       return sendJson(response, 200, { ok: true, id });
     }
 
+    if (body.action === 'revision-list') {
+      const articleId = bounded(body.articleId, 150);
+      if (!articleId) return sendJson(response, 400, { error: 'An article id is required.' });
+      const articleRef = firestore.collection('news_articles').doc(articleId);
+      const articleSnapshot = await articleRef.get();
+      if (!articleSnapshot.exists) return sendJson(response, 404, { error: 'News article not found.' });
+      const revisionsRef = typeof articleRef.collection === 'function'
+        ? articleRef.collection('revisions')
+        : null;
+      if (!revisionsRef) return sendJson(response, 200, { revisions: [] });
+      const snapshot = await revisionsRef.orderBy('createdAt', 'desc').limit(50).get();
+      return sendJson(response, 200, {
+        revisions: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })),
+      });
+    }
+
+    if (body.action === 'revision-restore') {
+      const articleId = bounded(body.articleId, 150);
+      const revisionId = bounded(body.revisionId, 150);
+      if (!articleId || !revisionId) return sendJson(response, 400, { error: 'Article and revision ids are required.' });
+      const articleRef = firestore.collection('news_articles').doc(articleId);
+      const articleSnapshot = await articleRef.get();
+      if (!articleSnapshot.exists) return sendJson(response, 404, { error: 'News article not found.' });
+      if (typeof articleRef.collection !== 'function') return sendJson(response, 200, { ok: true, id: articleId });
+      const revisionSnapshot = await articleRef.collection('revisions').doc(revisionId).get();
+      if (!revisionSnapshot.exists) return sendJson(response, 404, { error: 'Revision not found.' });
+      const revision = revisionSnapshot.data();
+      const previous = revision.previous && typeof revision.previous === 'object' ? revision.previous : {};
+      await writeNewsRevision(articleRef, articleSnapshot.data(), { uid: authorization.uid, email: authorization.email }, 'restore');
+      await articleRef.set({
+        title: bounded(previous.title, 200),
+        slug: bounded(previous.slug, 200),
+        excerpt: bounded(previous.excerpt, 1000),
+        content: bounded(previous.content, 100_000),
+        category: bounded(previous.category, 100) || 'Anime News',
+        coverImage: bounded(previous.coverImage, 2048),
+        sources: Array.isArray(previous.sources) ? previous.sources : [],
+        seo: previous.seo && typeof previous.seo === 'object' ? previous.seo : {},
+        status: 'pending_review',
+        scheduledAt: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+        restoredFromRevisionId: revisionId,
+        restoredBy: authorization.uid,
+      }, { merge: true });
+      await writeAudit(firestore, 'news_revision_restored', articleId, authorization.uid, { revisionId });
+      return sendJson(response, 200, { ok: true, id: articleId });
+    }
+
     const articleId = bounded(body.articleId, 150);
     if (!articleId) return sendJson(response, 400, { error: 'An article id is required.' });
     const articleRef = firestore.collection('news_articles').doc(articleId);
@@ -135,9 +211,31 @@ export function createNewsAutomationHandler({ authorize = authorizeAdminRequest,
     if (!articleSnapshot.exists) return sendJson(response, 404, { error: 'News article not found.' });
     const article = { id: articleSnapshot.id, ...articleSnapshot.data() };
 
+    if (body.action === 'schedule') {
+      const scheduledAt = parseScheduledPublication(body.scheduledAt);
+      if (!scheduledAt || scheduledAt.getTime() <= Date.now()) {
+        return sendJson(response, 400, { error: 'A future ISO scheduled publication time is required.' });
+      }
+      const edit = sanitizeNewsArticleEdit(body.article || article);
+      if (!edit?.title || !edit.content) return sendJson(response, 400, { error: 'Title and content are required.' });
+      if (!edit.seo.title || !edit.seo.metaDescription) return sendJson(response, 400, { error: 'SEO title and meta description are required.' });
+      await writeNewsRevision(articleRef, article, { uid: authorization.uid, email: authorization.email }, 'schedule');
+      await articleRef.set({
+        ...edit,
+        ...(edit.sources ? { sources: edit.sources } : {}),
+        status: 'scheduled',
+        scheduledAt: scheduledAt.toISOString(),
+        updatedAt: FieldValue.serverTimestamp(),
+        scheduledBy: authorization.uid,
+      }, { merge: true });
+      await writeAudit(firestore, 'news_draft_scheduled', articleId, authorization.uid, { scheduledAt: scheduledAt.toISOString() });
+      return sendJson(response, 200, { ok: true, id: articleId, scheduledAt: scheduledAt.toISOString() });
+    }
+
     if (body.action === 'edit' || body.action === 'save-draft') {
       const edit = sanitizeNewsArticleEdit(body.article);
       if (!edit?.title || !edit.content) return sendJson(response, 400, { error: 'Title and content are required.' });
+      await writeNewsRevision(articleRef, article, { uid: authorization.uid, email: authorization.email }, body.action);
       await articleRef.set({
         ...edit,
         ...(edit.sources ? { sources: edit.sources } : {}),
