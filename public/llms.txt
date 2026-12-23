@@ -20,6 +20,9 @@ Animoro is a website for anime discovery and editorial coverage. Catalogue detai
 
 ## About Animoro
 
-- [About](https://www.animoro.in/about.html): Information about Animoro and its coverage.
-- [Contact](https://www.animoro.in/contact.html): Contact page for editorial tips, corrections, and inquiries.
+- [About](https://www.animoro.in/about): Information about Animoro and its coverage.
+- [Contact](https://www.animoro.in/contact): Contact page for editorial tips, corrections, and inquiries.
 - [Terms](https://www.animoro.in/terms): Terms of use.
+- [Privacy](https://www.animoro.in/privacy): Privacy notice and analytics choices.
+- [Editorial Policy](https://www.animoro.in/editorial-policy): Editorial standards, sourcing, authorship, and corrections.
+- [Copyright and DMCA](https://www.animoro.in/copyright): Copyright ownership and takedown process.

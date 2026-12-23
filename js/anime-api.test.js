@@ -519,14 +519,30 @@ test('simultaneous Tenrai schedule requests share one API request', async () => 
   assert.deepEqual(first.items, second.items);
 });
 
-test('Tenrai HTTP failures remain errors rather than becoming empty catalogues', async () => {
+test('provider failures use the published static catalogue instead of returning an empty page', async () => {
   storage.clear();
-  globalThis.fetch = async () => response(503, { error: 'Upstream unavailable' });
+  globalThis.fetch = async url => {
+    const pathname = new URL(url, 'https://www.animoro.in').pathname;
+    if (pathname === '/anime.json') {
+      return response(200, [{
+        animeTitle: 'Published fallback anime',
+        animeSlug: 'published-fallback-anime',
+        releaseYear: 2026,
+        season: 'Winter',
+        releaseStatus: 'Airing',
+        type: 'TV',
+        genres: ['Action'],
+        shortDescription: 'A published catalogue fallback.',
+      }]);
+    }
+    return response(503, { error: 'Upstream unavailable' });
+  };
 
-  await assert.rejects(
-    getAnimeDirectory({ query: 'unavailable' }),
-    error => error.status === 503 && /Upstream unavailable/.test(error.message)
-  );
+  const result = await getAnimeDirectory({ query: 'published', page: 1, limit: 24 });
+  assert.equal(result.source, 'published-static-catalogue');
+  assert.equal(result.stale, true);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, 'Published fallback anime');
 });
 
 test('slow Tenrai requests abort and report a timeout', async () => {

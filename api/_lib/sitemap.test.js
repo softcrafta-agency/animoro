@@ -43,11 +43,11 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/manhwa\/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5<\/loc>/);
   assert.doesNotMatch(xml, /<loc>https:\/\/www\.animoro\.in\/anime\.html<\/loc>/);
   assert.doesNotMatch(xml, /https:\/\/www\.animoro\.in\/upcoming-anime\.html/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/about\.html/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/contact\.html/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/privacy\.html/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/editorial-policy\.html/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/copyright\.html/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/about<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/contact<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/privacy<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/editorial-policy<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/copyright<\/loc>/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/anime-calendar\.html/);
   assert.doesNotMatch(xml, /search\.html/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/live<\/loc>/);

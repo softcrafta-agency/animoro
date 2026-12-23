@@ -540,6 +540,106 @@ function directoryRefinements(options = {}) {
   return refinements;
 }
 
+let staticDirectoryPromise = null;
+
+async function loadStaticDirectory() {
+  if (!staticDirectoryPromise) {
+    staticDirectoryPromise = fetch('/anime.json', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    }).then(async response => {
+      if (!response.ok) throw new Error(`Static anime catalogue returned HTTP ${response.status}.`);
+      const entries = await response.json();
+      if (!Array.isArray(entries)) throw new Error('Static anime catalogue returned invalid JSON.');
+      return entries;
+    }).catch(error => {
+      staticDirectoryPromise = null;
+      throw error;
+    });
+  }
+  return staticDirectoryPromise;
+}
+
+function normalizeStaticAnime(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const title = String(entry.animeTitle || entry.title || '').trim();
+  if (!title) return null;
+  const slug = normalizeAnimeSlug(String(entry.animeSlug || title));
+  const releaseStatus = normalizeStatus(entry.releaseStatus || entry.status);
+  return {
+    id: slug,
+    malId: null,
+    slug,
+    source: 'static',
+    sourceLabel: 'Published Animoro catalogue',
+    title,
+    coverImage: entry.posterImageUrl || '/favicon.svg',
+    poster: entry.posterImageUrl || '/favicon.svg',
+    genres: Array.isArray(entry.genres) ? entry.genres : [],
+    themes: [],
+    type: String(entry.type || '').toLowerCase(),
+    status: releaseStatus,
+    releaseYear: entry.releaseYear ? String(entry.releaseYear) : '',
+    season: String(entry.season || ''),
+    rating: '',
+    ratingProvider: '',
+    ratingScale: null,
+    popularity: '',
+    episodes: entry.episodes ?? '',
+    studio: entry.studio || '',
+    synopsis: entry.shortDescription || entry.fullDescription || '',
+    shortDescription: entry.shortDescription || '',
+  };
+}
+
+async function getStaticDirectory(options = {}) {
+  const entries = await loadStaticDirectory();
+  let items = entries.map(normalizeStaticAnime).filter(Boolean);
+  const query = String(options.query || '').trim().toLowerCase();
+  if (query) items = items.filter(anime =>
+    [anime.title, ...(anime.alternativeTitles || [])].some(title =>
+      String(title || '').toLowerCase().includes(query)));
+  const genre = String(options.genre || '').trim().toLowerCase();
+  if (genre) items = items.filter(anime =>
+    anime.genres.some(value => String(value || '').toLowerCase() === genre));
+  const type = String(options.type || '').trim().toLowerCase();
+  if (type) items = items.filter(anime => anime.type === type);
+  const status = normalizeApiStatus(options.status);
+  if (status) {
+    const requestedStatus = status === 'complete' ? 'completed' : status;
+    items = items.filter(anime => normalizeStatus(anime.status) === requestedStatus);
+  }
+  const year = String(options.year || '').trim();
+  if (year) items = items.filter(anime => anime.releaseYear === year);
+  const season = String(options.season || '').trim().toLowerCase();
+  if (season) items = items.filter(anime => anime.season.toLowerCase() === season);
+  const letter = String(options.letter || '').trim().toLowerCase();
+  if (letter) items = items.filter(anime => anime.title.toLowerCase().startsWith(letter));
+  const minScore = Number(options.minScore);
+  if (Number.isFinite(minScore) && minScore > 0) items = items.filter(anime => Number(anime.rating || 0) >= minScore);
+
+  const sort = normalizeSort(options);
+  items.sort((left, right) => {
+    if (sort.order_by === 'title') return left.title.localeCompare(right.title) * (sort.sort === 'desc' ? -1 : 1);
+    if (sort.order_by === 'start_date') return String(right.releaseYear).localeCompare(String(left.releaseYear)) * (sort.sort === 'desc' ? 1 : -1);
+    return left.title.localeCompare(right.title);
+  });
+  const page = Number(options.page || 1);
+  const limit = Number(options.limit || 24);
+  const start = (page - 1) * limit;
+  return {
+    items: deduplicateAnimeItems(items.slice(start, start + limit)),
+    pagination: {
+      current_page: page,
+      last_visible_page: Math.max(1, Math.ceil(items.length / limit)),
+      has_next_page: start + limit < items.length,
+      items: { total: items.length, count: Math.min(limit, items.length - start) },
+    },
+    stale: true,
+    source: 'published-static-catalogue',
+  };
+}
+
 export async function getAnimeDirectory(options = {}) {
   if (String(options.orderBy || '').toLowerCase() === 'india') {
     return getRegionalTrending({
@@ -569,13 +669,17 @@ export async function getAnimeDirectory(options = {}) {
     };
   } catch (error) {
     if (error?.status === 400) throw error;
-    const payload = await requestTenrai(params);
-    return {
-      items: deduplicateAnimeItems(mapItems(payload)),
-      pagination: payload.pagination || {},
-      stale: Boolean(payload.stale),
-      source: 'tenrai',
-    };
+    try {
+      const payload = await requestTenrai(params);
+      return {
+        items: deduplicateAnimeItems(mapItems(payload)),
+        pagination: payload.pagination || {},
+        stale: Boolean(payload.stale),
+        source: 'tenrai',
+      };
+    } catch {
+      return getStaticDirectory(options);
+    }
   }
 }
 

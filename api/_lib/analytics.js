@@ -16,12 +16,17 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/search.html',
   '/upcoming-anime',
   '/upcoming-anime.html',
-  '/about.html',
-  '/contact.html',
-  '/privacy.html',
+  '/about',
+  '/contact',
+  '/privacy',
+  '/editorial-policy',
+  '/copyright',
+  '/about',
+  '/contact',
+  '/privacy',
   '/terms',
-  '/editorial-policy.html',
-  '/copyright.html',
+  '/editorial-policy',
+  '/copyright',
 ]);
 
 export function isValidAnalyticsId(value) {

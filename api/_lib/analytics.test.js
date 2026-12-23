@@ -23,8 +23,13 @@ test('analytics identifiers and public paths are strictly validated', () => {
   assert.equal(isValidAnalyticsId('not-an-id'), false);
   assert.equal(isAllowedPublicPath('/anime'), true);
   assert.equal(isAllowedPublicPath('/blog/a-valid-article-9'), true);
-  assert.equal(isAllowedPublicPath('/editorial-policy.html'), true);
-  assert.equal(isAllowedPublicPath('/copyright.html'), true);
+  assert.equal(isAllowedPublicPath('/about'), true);
+  assert.equal(isAllowedPublicPath('/contact'), true);
+  assert.equal(isAllowedPublicPath('/privacy'), true);
+  assert.equal(isAllowedPublicPath('/editorial-policy'), true);
+  assert.equal(isAllowedPublicPath('/copyright'), true);
+  assert.equal(isAllowedPublicPath('/editorial-policy'), true);
+  assert.equal(isAllowedPublicPath('/copyright'), true);
   assert.equal(isAllowedPublicPath('/terms'), true);
   assert.equal(isAllowedPublicPath('/admin.html'), false);
   assert.equal(isAllowedPublicPath('//example.com/path'), false);

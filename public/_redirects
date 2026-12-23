@@ -1,2 +1,12 @@
 /live/* /live.html 200
 /live /live.html 200
+/about /about.html 200
+/contact /contact.html 200
+/privacy /privacy.html 200
+/editorial-policy /editorial-policy.html 200
+/copyright /copyright.html 200
+/about.html /about 301
+/contact.html /contact 301
+/privacy.html /privacy 301
+/editorial-policy.html /editorial-policy 301
+/copyright.html /copyright 301

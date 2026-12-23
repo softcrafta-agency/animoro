@@ -183,8 +183,8 @@ test('llms.txt points to implemented Animoro routes', () => {
     'https://www.animoro.in/anime-calendar.html',
     'https://www.animoro.in/category.html?category=Anime%20News',
     'https://www.animoro.in/blogs.html',
-    'https://www.animoro.in/about.html',
-    'https://www.animoro.in/contact.html',
+    'https://www.animoro.in/about',
+    'https://www.animoro.in/contact',
   ]) {
     assert.ok(llms.includes(url), `Missing route in llms.txt: ${url}`);
   }

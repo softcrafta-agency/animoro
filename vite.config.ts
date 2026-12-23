@@ -16,6 +16,11 @@ export default defineConfig(() => {
             const pathname = (request.url || '').split('?')[0];
             if (pathname === '/live' || pathname.startsWith('/live/')) request.url = '/live.html';
             if (pathname === '/manhwa' || pathname === '/manhwa/') request.url = '/manhwa.html';
+            if (pathname === '/about') request.url = '/about.html';
+            if (pathname === '/contact') request.url = '/contact.html';
+            if (pathname === '/privacy') request.url = '/privacy.html';
+            if (pathname === '/editorial-policy') request.url = '/editorial-policy.html';
+            if (pathname === '/copyright') request.url = '/copyright.html';
             next();
           });
         },
@@ -24,6 +29,11 @@ export default defineConfig(() => {
             const pathname = (request.url || '').split('?')[0];
             if (pathname === '/live' || pathname.startsWith('/live/')) request.url = '/live.html';
             if (pathname === '/manhwa' || pathname === '/manhwa/') request.url = '/manhwa.html';
+            if (pathname === '/about') request.url = '/about.html';
+            if (pathname === '/contact') request.url = '/contact.html';
+            if (pathname === '/privacy') request.url = '/privacy.html';
+            if (pathname === '/editorial-policy') request.url = '/editorial-policy.html';
+            if (pathname === '/copyright') request.url = '/copyright.html';
             next();
           });
         },

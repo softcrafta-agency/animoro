@@ -13,12 +13,17 @@ const PUBLIC_PATHS = new Set([
   '/category.html',
   '/search.html',
   '/upcoming-anime',
-  '/about.html',
-  '/contact.html',
-  '/privacy.html',
+  '/about',
+  '/contact',
+  '/privacy',
+  '/editorial-policy',
+  '/copyright',
+  '/about',
+  '/contact',
+  '/privacy',
   '/terms',
-  '/editorial-policy.html',
-  '/copyright.html',
+  '/editorial-policy',
+  '/copyright',
 ]);
 let initialized = false;
 let trackedPageViewId = '';
@@ -253,7 +258,7 @@ export function showAnalyticsConsent() {
   banner.innerHTML = `
     <div class="analytics-consent-copy">
       <strong>Privacy-friendly visitor analytics</strong>
-      <p>With your permission, Animoro records page views using a random first-party ID and coarse device, browser, and referral categories. We do not store full IP addresses or precise location. <a href="/privacy.html">Read the privacy notice</a>.</p>
+      <p>With your permission, Animoro records page views using a random first-party ID and coarse device, browser, and referral categories. We do not store full IP addresses or precise location. <a href="/privacy">Read the privacy notice</a>.</p>
     </div>
     <div class="analytics-consent-actions">
       <button type="button" class="action-btn-sm" data-analytics-consent="denied">Decline</button>

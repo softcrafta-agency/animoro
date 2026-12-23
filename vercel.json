@@ -2,6 +2,26 @@
 {
   "rewrites": [
     {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/editorial-policy",
+      "destination": "/editorial-policy.html"
+    },
+    {
+      "source": "/copyright",
+      "destination": "/copyright.html"
+    },
+    {
       "source": "/api/ranking",
       "destination": "/api/analytics?mode=rankings"
     },
@@ -162,6 +182,31 @@
     }
   },
   "redirects": [
+    {
+      "source": "/about.html",
+      "destination": "/about",
+      "statusCode": 301
+    },
+    {
+      "source": "/contact.html",
+      "destination": "/contact",
+      "statusCode": 301
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "/privacy",
+      "statusCode": 301
+    },
+    {
+      "source": "/editorial-policy.html",
+      "destination": "/editorial-policy",
+      "statusCode": 301
+    },
+    {
+      "source": "/copyright.html",
+      "destination": "/copyright",
+      "statusCode": 301
+    },
     {
       "source": "/manhwa",
       "destination": "/manhwa/",
