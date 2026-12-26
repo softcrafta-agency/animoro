@@ -63,6 +63,30 @@ export default defineConfig(() => {
         },
       },
       {
+        name: 'animoro-card-snow',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html, context) {
+            if (/\/(?:404|admin|admin-login|admin-post-editor)\.html$/.test(context.path)) return html;
+            return {
+              html,
+              tags: [
+                {
+                  tag: 'link',
+                  attrs: { rel: 'stylesheet', href: '/css/card-snow.css' },
+                  injectTo: 'head',
+                },
+                {
+                  tag: 'script',
+                  attrs: { type: 'module', src: '/js/card-snow.js' },
+                  injectTo: 'body',
+                },
+              ],
+            };
+          },
+        },
+      },
+      {
         name: 'rename-seo-category-template',
         async writeBundle(options) {
           const outputDirectory = path.resolve(__dirname, options.dir || 'dist');

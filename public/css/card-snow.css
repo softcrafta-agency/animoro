@@ -1,0 +1,125 @@
+.card-snow-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.card-snow-media-host,
+.card-snow-event-host,
+.card-snow-top-media-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.card-snow-layer {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  contain: paint;
+}
+
+.card-snow-host > .card-snow-layer {
+  inset: 0;
+  z-index: -1;
+}
+
+.card-snow-media-host > .card-snow-layer {
+  inset: 0;
+  z-index: 1;
+}
+
+.card-snow-event-host > .card-snow-layer,
+.card-snow-top-media-host > .card-snow-layer {
+  inset: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  z-index: 1;
+}
+
+.card-snow-event-host > .card-snow-layer {
+  border-radius: 12px 12px 0 0;
+}
+
+.card-snow-top-media-host > .card-snow-layer {
+  border-radius: 12px;
+}
+
+.card-snow-layer::before,
+.card-snow-layer::after {
+  position: absolute;
+  inset: -50% 0;
+  content: '';
+  transform: translate3d(0, 0, 0);
+  animation-play-state: paused;
+  background-repeat: repeat;
+}
+
+.card-snow-layer::before {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, .9) 0 1px, rgba(220, 238, 255, .3) 1.5px, transparent 3px),
+    radial-gradient(circle, rgba(255, 255, 255, .74) 0 1.5px, transparent 3px),
+    radial-gradient(circle, rgba(225, 241, 255, .7) 0 1px, transparent 2.5px),
+    radial-gradient(circle, rgba(255, 255, 255, .68) 0 1px, transparent 2.5px);
+  background-size: 89px 112px, 131px 151px, 173px 133px, 107px 177px;
+  background-position: var(--snow-offset) 0, var(--snow-offset) 27px, var(--snow-offset) 61px, var(--snow-offset) 89px;
+  animation: animoro-card-snow-fall var(--snow-fast-duration, 11s) linear var(--snow-fast-delay, -4s) infinite;
+}
+
+.card-snow-layer::after {
+  opacity: .45;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, .72) 0 1.5px, transparent 3.5px),
+    radial-gradient(circle, rgba(227, 241, 255, .62) 0 1px, transparent 2.5px),
+    radial-gradient(circle, rgba(255, 255, 255, .6) 0 1px, transparent 2.5px);
+  background-size: 157px 189px, 211px 149px, 127px 221px;
+  background-position: var(--snow-offset) 18px, var(--snow-offset) 76px, var(--snow-offset) 121px;
+  animation: animoro-card-snow-fall var(--snow-slow-duration, 20s) linear var(--snow-slow-delay, -9s) infinite;
+}
+
+.card-snow-layer.is-active::before,
+.card-snow-layer.is-active::after {
+  animation-play-state: running;
+}
+
+.poster-frame.card-snow-media-host .poster-badges,
+.poster-frame.card-snow-media-host .poster-rank,
+.poster-frame.card-snow-media-host .poster-save,
+.card-img-wrap.card-snow-media-host .card-category-badge,
+.youtube-lazy.card-snow-media-host iframe {
+  position: relative;
+  z-index: 2;
+}
+
+.youtube-lazy.card-snow-media-host button {
+  z-index: 2;
+}
+
+.poster-frame.card-snow-media-host .poster-badges,
+.poster-frame.card-snow-media-host .poster-rank,
+.poster-frame.card-snow-media-host .poster-save,
+.card-img-wrap.card-snow-media-host .card-category-badge {
+  position: absolute;
+}
+
+@keyframes animoro-card-snow-fall {
+  to {
+    transform: translate3d(12px, 25%, 0);
+  }
+}
+
+@media (max-width: 600px) {
+  .card-snow-layer::after {
+    display: none;
+  }
+
+  .card-snow-layer::before {
+    opacity: .7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-snow-layer {
+    display: none;
+  }
+}
