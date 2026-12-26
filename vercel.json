@@ -118,6 +118,50 @@
       "destination": "/anime.html"
     },
     {
+      "source": "/collections/",
+      "destination": "/api/seo-page?type=collection&slug=collections"
+    },
+    {
+      "source": "/best-anime-in-hindi/",
+      "destination": "/api/seo-page?type=collection&slug=best-anime-in-hindi"
+    },
+    {
+      "source": "/best-anime-of-all-time/",
+      "destination": "/api/seo-page?type=collection&slug=best-anime-of-all-time"
+    },
+    {
+      "source": "/most-popular-anime/",
+      "destination": "/api/seo-page?type=collection&slug=most-popular-anime"
+    },
+    {
+      "source": "/best-manga-adaptation-anime/",
+      "destination": "/api/seo-page?type=collection&slug=best-manga-adaptation-anime"
+    },
+    {
+      "source": "/best-manhwa-adaptation-anime/",
+      "destination": "/api/seo-page?type=collection&slug=best-manhwa-adaptation-anime"
+    },
+    {
+      "source": "/highest-rated-anime/",
+      "destination": "/api/seo-page?type=collection&slug=highest-rated-anime"
+    },
+    {
+      "source": "/best-action-anime/",
+      "destination": "/api/seo-page?type=collection&slug=best-action-anime"
+    },
+    {
+      "source": "/best-anime-movies/",
+      "destination": "/api/seo-page?type=collection&slug=best-anime-movies"
+    },
+    {
+      "source": "/best-fantasy-anime/",
+      "destination": "/api/seo-page?type=collection&slug=best-fantasy-anime"
+    },
+    {
+      "source": "/most-watched-anime/",
+      "destination": "/api/seo-page?type=collection&slug=most-watched-anime"
+    },
+    {
       "source": "/upcoming-anime",
       "destination": "/upcoming-anime.html"
     },
@@ -182,6 +226,56 @@
     }
   },
   "redirects": [
+    {
+      "source": "/collections",
+      "destination": "/collections/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-anime-in-hindi",
+      "destination": "/best-anime-in-hindi/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-anime-of-all-time",
+      "destination": "/best-anime-of-all-time/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-manga-adaptation-anime",
+      "destination": "/best-manga-adaptation-anime/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-manhwa-adaptation-anime",
+      "destination": "/best-manhwa-adaptation-anime/",
+      "statusCode": 301
+    },
+    {
+      "source": "/highest-rated-anime",
+      "destination": "/highest-rated-anime/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-action-anime",
+      "destination": "/best-action-anime/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-anime-movies",
+      "destination": "/best-anime-movies/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-fantasy-anime",
+      "destination": "/best-fantasy-anime/",
+      "statusCode": 301
+    },
+    {
+      "source": "/most-watched-anime",
+      "destination": "/most-watched-anime/",
+      "statusCode": 301
+    },
     {
       "source": "/about.html",
       "destination": "/about",

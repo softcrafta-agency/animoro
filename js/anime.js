@@ -23,6 +23,7 @@ import { getGenre, getGenrePath } from './genre-data.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { attachSuggestions } from './shell.js';
 import { mergeManualAnimeDetail } from './anime-detail-core.js';
+import { initAnimeCollectionPage } from './anime-collection-page.js';
 
 const ANIME_ID_PATTERN = /^(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)--(?<id>[1-9]\d*)$/i;
 const $ = id => document.getElementById(id);
@@ -401,6 +402,10 @@ async function loadDetail(slug) {
 
 function initAnimePage() {
   setupMobileNav();
+  if (document.body.dataset.animeCollection) {
+    initAnimeCollectionPage();
+    return;
+  }
   const isDetailPath = window.location.pathname.startsWith('/anime/') || window.location.pathname.startsWith('/anime.html/');
   if (!isDetailPath) { initCatalogue(); return; }
   $('animeListJsonLd')?.remove();

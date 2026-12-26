@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdir, readFile } from 'node:fs/promises';
 import { getAnimePath, isValidAnimeDetailSlug } from '../../js/anime-url.js';
+import { ANIME_COLLECTIONS, COLLECTION_DIRECTORY } from '../../js/anime-collections.js';
 const root = new URL('../../', import.meta.url);
 const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 const firebase = JSON.parse(await readFile(new URL('firebase.json', root), 'utf8'));
@@ -97,6 +98,41 @@ test('Vercel uses a permanent apex-to-www redirect and server-rendered detail ro
     has: [{ type: 'host', value: 'animoro.in' }],
     destination: 'https://www.animoro.in/:path*',
     permanent: true,
+  });
+
+  test('anime collections use the shared SSR route, canonical slashes, and preserve the legacy popular alias', () => {
+    assert.deepEqual(
+      vercel.rewrites.find(item => item.source === COLLECTION_DIRECTORY.path),
+      {
+        source: COLLECTION_DIRECTORY.path,
+        destination: '/api/seo-page?type=collection&slug=collections',
+      }
+    );
+    for (const collection of ANIME_COLLECTIONS) {
+      assert.deepEqual(
+        vercel.rewrites.find(item => item.source === collection.path),
+        {
+          source: collection.path,
+          destination: `/api/seo-page?type=collection&slug=${collection.slug}`,
+        }
+      );
+      if (collection.slug !== 'most-popular-anime') {
+        assert.deepEqual(
+          vercel.redirects.find(item => item.source === collection.path.slice(0, -1)),
+          {
+            source: collection.path.slice(0, -1),
+            destination: collection.path,
+            statusCode: 301,
+          }
+        );
+      }
+    }
+    assert.deepEqual(vercel.redirects.find(item => item.source === '/most-popular-anime'), {
+      source: '/most-popular-anime',
+      destination: '/anime/most-popular',
+      statusCode: 308,
+    });
+    assert.match(animeHtml, /href="\/collections\/">Anime collections<\/a>/);
   });
   assert.deepEqual(vercel.rewrites.find(item => item.source === '/upcoming-anime/:slug*'), {
     source: '/upcoming-anime/:slug*',

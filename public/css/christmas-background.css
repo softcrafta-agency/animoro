@@ -1,0 +1,163 @@
+.home-page > main,
+.home-page > .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.christmas-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 80% 10%, rgba(92, 153, 225, .11), transparent 36%),
+    radial-gradient(ellipse at 8% 72%, rgba(72, 125, 186, .12), transparent 38%);
+}
+
+.christmas-background::before,
+.christmas-background::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.christmas-background::before {
+  background: url('/assets/images/christmas-night.svg') center / 100% 100% no-repeat;
+}
+
+.christmas-background::after {
+  inset: -240px 0;
+  opacity: .38;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, .75) 0 1px, transparent 1.9px),
+    radial-gradient(circle, rgba(195, 224, 255, .75) 0 1.2px, transparent 2px);
+  background-size: 137px 240px, 211px 240px;
+  background-position: 14px 18px, 72px 96px;
+  animation: christmas-snowfall 18s linear infinite;
+}
+
+.christmas-sleighs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-sleigh {
+  position: absolute;
+  top: var(--sleigh-top);
+  left: 0;
+  width: var(--sleigh-width);
+  opacity: var(--sleigh-opacity, .95);
+  filter: drop-shadow(0 0 8px rgba(255, 190, 94, .3));
+  animation: christmas-sleigh-flight var(--sleigh-duration) linear var(--sleigh-delay) infinite;
+  will-change: transform;
+}
+
+.christmas-sleigh img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+}
+
+.christmas-sleigh-trail {
+  position: absolute;
+  top: 49%;
+  left: 77%;
+  width: clamp(92px, 20vw, 300px);
+  height: 7px;
+  opacity: .85;
+  transform: translateY(-50%);
+  background:
+    radial-gradient(circle, rgba(255, 226, 156, .95) 0 1px, transparent 2px) 0 0 / 17px 7px,
+    linear-gradient(90deg, rgba(255, 198, 101, .68), rgba(255, 184, 84, .24) 45%, transparent);
+  filter: drop-shadow(0 0 5px rgba(255, 187, 95, .8));
+  animation: christmas-sparkle 1.8s ease-in-out infinite alternate;
+}
+
+.christmas-sleigh:nth-child(1) {
+  --sleigh-top: 15%;
+  --sleigh-width: clamp(145px, 20vw, 260px);
+  --sleigh-duration: 55s;
+  --sleigh-delay: -2s;
+}
+
+.christmas-sleigh:nth-child(2) {
+  --sleigh-top: 19%;
+  --sleigh-width: clamp(122px, 16vw, 205px);
+  --sleigh-duration: 61s;
+  --sleigh-delay: -16s;
+  --sleigh-opacity: .82;
+}
+
+.christmas-sleigh:nth-child(3) {
+  --sleigh-top: 23%;
+  --sleigh-width: clamp(100px, 13vw, 166px);
+  --sleigh-duration: 67s;
+  --sleigh-delay: -32s;
+  --sleigh-opacity: .72;
+}
+
+.christmas-sleigh:nth-child(4) {
+  --sleigh-top: 27%;
+  --sleigh-width: clamp(82px, 10vw, 130px);
+  --sleigh-duration: 73s;
+  --sleigh-delay: -48s;
+  --sleigh-opacity: .64;
+}
+
+@keyframes christmas-sleigh-flight {
+  0% { transform: translate3d(calc(100vw + 100%), 0, 0); }
+  90%, 100% { transform: translate3d(-100%, 0, 0); }
+}
+
+@keyframes christmas-snowfall {
+  to { transform: translate3d(0, 240px, 0); }
+}
+
+@keyframes christmas-sparkle {
+  from { opacity: .42; }
+  to { opacity: .92; }
+}
+
+@media (max-width: 600px) {
+  .christmas-background::before {
+    background-size: 100% 100%;
+  }
+
+  .christmas-background::after {
+    background-image:
+      radial-gradient(circle, rgba(255, 255, 255, .72) 0 1px, transparent 1.9px);
+    background-size: 121px 240px;
+  }
+
+  .christmas-sleigh {
+    filter: drop-shadow(0 0 5px rgba(255, 190, 94, .28));
+  }
+
+  .christmas-sleigh-trail {
+    width: clamp(58px, 18vw, 112px);
+    height: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-background::after,
+  .christmas-sleigh-trail {
+    animation: none;
+  }
+
+  .christmas-sleigh {
+    animation: none;
+    transform: none;
+  }
+
+  .christmas-sleigh:nth-child(1) { left: 72%; }
+  .christmas-sleigh:nth-child(2) { left: 52%; }
+  .christmas-sleigh:nth-child(3) { left: 31%; }
+  .christmas-sleigh:nth-child(4) { left: 12%; }
+}

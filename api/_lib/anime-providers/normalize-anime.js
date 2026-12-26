@@ -75,6 +75,10 @@ export function normalizeAniListAnime(item, kind = 'anime') {
   const season = text(item.season).toLowerCase();
   const score = positiveInteger(item.averageScore);
   const popularity = positiveInteger(item.popularity);
+  const scoredBy = Array.isArray(item.stats?.scoreDistribution)
+    ? item.stats.scoreDistribution.reduce((total, distribution) =>
+      total + (positiveInteger(distribution?.amount) || 0), 0)
+    : 0;
 
   return {
     id: malId ? `mal-${malId}` : `anilist-${anilistId}`,
@@ -100,7 +104,8 @@ export function normalizeAniListAnime(item, kind = 'anime') {
     rating: score ? score / 10 : '',
     ratingProvider: score ? 'AniList' : '',
     ratingScale: score ? 10 : null,
-    scoredBy: null,
+    scoredBy: positiveInteger(scoredBy),
+    members: null,
     year,
     releaseYear: year ? String(year) : '',
     season: season ? `${season.charAt(0).toUpperCase()}${season.slice(1)}` : '',
@@ -163,6 +168,7 @@ export function normalizeJikanAnime(item, kind = 'anime') {
     ratingProvider: Number.isFinite(score) && score > 0 ? 'MyAnimeList' : '',
     ratingScale: Number.isFinite(score) && score > 0 ? 10 : null,
     scoredBy: positiveInteger(item.scored_by),
+    members: positiveInteger(item.members),
     year,
     releaseYear: year ? String(year) : '',
     season: season ? `${season.charAt(0).toUpperCase()}${season.slice(1)}` : '',

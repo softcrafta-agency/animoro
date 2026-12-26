@@ -12,6 +12,7 @@ import {
 import { getArticleCategories } from '../../js/article-editor-fields.js';
 import { isValidAuthorSlug } from '../../js/author-data.js';
 import { GENRES, getGenrePath } from '../../js/genre-data.js';
+import { COLLECTION_INDEX_MIN_ITEMS, COLLECTION_DIRECTORY, getAnimeCollectionById } from '../../js/anime-collections.js';
 
 export const SITE_ORIGIN = ARTICLE_SITE_ORIGIN;
 
@@ -19,6 +20,7 @@ const STATIC_PATHS = [
   '/',
   '/blogs.html',
   '/anime-list',
+  COLLECTION_DIRECTORY.path,
   '/manhwa/',
   '/manhwa/the-greatest-estate-developer',
   '/manhwa/myeolmang-ihu-ui-segye-md-14b81959-13ed-46eb-a277-da66f672acb5',
@@ -155,7 +157,7 @@ function appendUrl(urls, location, lastModified = null) {
   );
 }
 
-export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = [], discoveryPaths = [], liveEvents = []) {
+export function buildSitemap(posts, categories, animeEntries = [], upcomingEntries = [], authors = [], discoveryPaths = [], liveEvents = [], collectionEntries = []) {
   const urls = [];
   const seenLocations = new Set();
 
@@ -170,6 +172,15 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
 
   for (const path of STATIC_PATHS) {
     add(new URL(path, `${SITE_ORIGIN}/`).toString());
+  }
+  for (const entry of collectionEntries) {
+    const collection = getAnimeCollectionById(entry?.collectionId);
+    if (!collection ||
+        entry.indexable !== true ||
+        Number(entry.eligibleCount) < COLLECTION_INDEX_MIN_ITEMS) continue;
+    add(new URL(collection.path, `${SITE_ORIGIN}/`).toString(), getLastModified({
+      updatedAt: entry.lastSuccessfulFetchAt || entry.fetchedAt,
+    }));
   }
   for (const path of discoveryPaths) {
     if (typeof path === 'string' && /^\/anime\/(?:genre|year|season|type)\/|^\/anime\/(?:top-rated|most-popular|hidden-gems)$/.test(path)) {

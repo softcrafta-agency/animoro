@@ -21,9 +21,20 @@ import { createAnimeService, ANIME_CACHE_TTL } from './anime-providers/anime-ser
 import { AnimeCache } from './anime-providers/anime-cache.js';
 import { normalizeAniListAnime, normalizeJikanAnime } from './anime-providers/normalize-anime.js';
 import { mergeManualAnimeDetail } from '../../js/anime-detail-core.js';
+import {
+  COLLECTION_INDEX_MIN_ITEMS,
+  COLLECTION_PAGE_SIZE,
+  filterAndSortCollectionItems,
+  getAnimeCollection,
+  paginateCollectionItems,
+  rankAnimeCollection,
+} from '../../js/anime-collections.js';
+import { createAnimeCollectionService } from './anime-collection-service.js';
+import { renderAnimeCollectionContent, renderAnimeCollectionDirectory } from './anime-collection-html.js';
 
 const TEMPLATES = {
   anime: resolve(process.cwd(), 'dist', 'anime.html'),
+  collection: resolve(process.cwd(), 'dist', 'anime.html'),
   upcoming: resolve(process.cwd(), 'dist', 'upcoming-anime.html'),
   category: resolve(process.cwd(), 'dist', 'category-template.html'),
   author: resolve(process.cwd(), 'dist', 'author.html'),
@@ -338,13 +349,123 @@ function getRequestedPage(request) {
   return Number(page);
 }
 
+function getRequestSearchParams(request) {
+  const params = new URL(request.url || '/', 'https://www.animoro.in').searchParams;
+  for (const [key, value] of Object.entries(request.query || {})) {
+    if (typeof value === 'string' && !params.has(key)) params.set(key, value);
+  }
+  return params;
+}
+
+function getRequestedCollectionPage(request) {
+  const page = getQueryValue(request, 'page');
+  if (!page) return 1;
+  if (!/^[1-9]\d{0,2}$/.test(page) || Number(page) > 100) {
+    const error = new Error('The collection page must be between 1 and 100.');
+    error.status = 400;
+    throw error;
+  }
+  return Number(page);
+}
+
+function getOptionalFirestore(getServices, logger) {
+  try {
+    return getServices()?.firestore || null;
+  } catch (error) {
+    logger.warn('Firebase Admin is unavailable; collection caching and Hindi-audio evidence are unavailable.', {
+      error: error?.message || String(error),
+    });
+    return null;
+  }
+}
+
+async function renderCollectionWithData(template, collection, loaded, request, collectionService, firestore) {
+  const ranked = rankAnimeCollection(collection, loaded.items, {
+    audioAvailability: loaded.audioAvailability,
+  });
+  const availableGenres = new Set(ranked.flatMap(anime =>
+    Array.isArray(anime.genres) ? anime.genres.map(genre => String(genre).toLowerCase()) : []
+  ));
+  const requestedGenre = getQueryValue(request, 'genre').trim().toLowerCase();
+  const selectedGenre = availableGenres.has(requestedGenre) ? requestedGenre : '';
+  const supportedSorts = new Set(['recommended', 'rating', 'popularity', 'members', 'year', 'title']);
+  const requestedSort = getQueryValue(request, 'sort').trim().toLowerCase();
+  const selectedSort = supportedSorts.has(requestedSort) ? requestedSort : 'recommended';
+  const filtered = filterAndSortCollectionItems(ranked, {
+    genre: selectedGenre,
+    sort: selectedSort,
+  });
+  const requestedPage = getRequestedCollectionPage(request);
+  const page = paginateCollectionItems(filtered, requestedPage, COLLECTION_PAGE_SIZE);
+  if (requestedPage > page.totalPages) return null;
+
+  const searchParams = getRequestSearchParams(request);
+  const internalQueryKeys = new Set(['type', 'slug']);
+  const hasQueryVariant = [...searchParams.keys()].some(key =>
+    !internalQueryKeys.has(key) && !/^utm_/i.test(key)
+  );
+  const indexable = !hasQueryVariant && ranked.length >= COLLECTION_INDEX_MIN_ITEMS;
+  if (!hasQueryVariant) {
+    await collectionService.updateIndexability(collection, firestore, {
+      indexable,
+      eligibleCount: ranked.length,
+      fetchedAt: loaded.fetchedAt,
+    });
+  }
+
+  const rendered = renderAnimeCollectionContent({
+    collection,
+    items: page.items,
+    allItems: ranked,
+    page: page.page,
+    totalItems: page.totalItems,
+    totalPages: page.totalPages,
+    selectedGenre,
+    selectedSort,
+    stale: loaded.stale,
+  });
+  const canonical = rendered.canonical;
+  let html = setSeoMetadata(template, rendered);
+  html = setMeta(html, 'name', 'robots', indexable ? 'index, follow' : 'noindex, follow');
+  html = setMeta(html, 'property', 'og:type', 'website');
+  html = setMeta(html, 'property', 'og:image', DEFAULT_SOCIAL_IMAGE);
+  html = setMeta(html, 'property', 'og:image:alt', 'Animoro logo');
+  html = setMeta(html, 'name', 'twitter:image', DEFAULT_SOCIAL_IMAGE);
+  html = setMeta(html, 'name', 'twitter:image:alt', 'Animoro logo');
+  html = replaceElementContents(html, 'animeCatalogue', rendered.content);
+  html = html.replace(/\s*<script id="(?:animeListJsonLd|animeFaqJsonLd)" type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/(<body\b[^>]*)(>)/i, `$1 data-anime-collection="${escapeHtml(collection.id)}"$2`);
+  html = addStructuredData(html, 'animeCollectionJsonLd', rendered.structuredData);
+  return { status: 200, html, canonical };
+}
+
+async function renderAnimeCollection(template, slug, request, collectionService, getServices, logger) {
+  if (slug === 'collections') return renderAnimeCollectionDirectory(template);
+  const collection = getAnimeCollection(slug);
+  if (!collection) return null;
+  const firestore = getOptionalFirestore(getServices, logger);
+  const loaded = await collectionService.load(collection, firestore);
+  return renderCollectionWithData(template, collection, loaded, request, collectionService, firestore);
+}
+
 export function createSeoPageHandler({
   getServices = getAdminServices,
   loadTemplate = type => readFile(TEMPLATES[type], 'utf8'),
   fetchImpl = fetch,
   getManhwaDetails = getManhwaDetailsBySlug,
+  animeCollectionService,
   logger = console,
 } = {}) {
+  const collectionService = animeCollectionService || createAnimeCollectionService({
+    animeService: createAnimeService({
+      anilist: createAniListProvider({ fetchImpl }),
+      jikan: createJikanProvider({ fetchImpl }),
+      cache: new AnimeCache(),
+      ttl: ANIME_CACHE_TTL,
+    }),
+    logger,
+  });
+
   return async function seoPageHandler(request, response) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.setHeader('Allow', 'GET, HEAD');
@@ -458,6 +579,32 @@ export function createSeoPageHandler({
         html = replaceElementContents(html, 'manhwaRecommendations', recommendationMarkup);
         html = revealElement(html, 'manhwaRecommendationsSection');
         html = setStructuredData(html, 'manhwaJsonLd', createManhwaDetailStructuredData(canonicalItem));
+      } else if (type === 'collection') {
+        const result = await renderAnimeCollection(
+          template,
+          getQueryValue(request, 'slug'),
+          request,
+          collectionService,
+          getServices,
+          logger
+        );
+        if (!result) return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
+        if (result.status === 503) return sendHtml(response, 503, request.method === 'HEAD' ? '' : errorDocument(503));
+        html = result.html || result.content;
+        if (result.structuredData) {
+          const directory = result;
+          html = setSeoMetadata(template, directory);
+          html = setMeta(html, 'name', 'robots', 'index, follow');
+          html = setMeta(html, 'property', 'og:type', 'website');
+          html = setMeta(html, 'property', 'og:image', DEFAULT_SOCIAL_IMAGE);
+          html = setMeta(html, 'property', 'og:image:alt', 'Animoro logo');
+          html = setMeta(html, 'name', 'twitter:image', DEFAULT_SOCIAL_IMAGE);
+          html = setMeta(html, 'name', 'twitter:image:alt', 'Animoro logo');
+          html = replaceElementContents(html, 'animeCatalogue', directory.content);
+          html = html.replace(/\s*<script id="(?:animeListJsonLd|animeFaqJsonLd)" type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
+          html = html.replace(/(<body\b[^>]*)(>)/i, '$1 data-anime-collection="directory"$2');
+          html = addStructuredData(html, 'animeCollectionJsonLd', directory.structuredData);
+        }
       } else {
         return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
       }

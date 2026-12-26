@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSeoPageHandler, renderGenrePage } from './seo-page.js';
 import { getGenre } from '../../js/genre-data.js';
+import { ANIME_COLLECTIONS } from '../../js/anime-collections.js';
 
 function createResponse() {
   return {
@@ -60,6 +61,37 @@ const templates = {
   manhwa: '<head><title>Discover Comics</title><meta name="robots" content="index, follow"><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><link rel="canonical" href="generic"><script id="manhwaJsonLd" type="application/ld+json">{"@type":"CollectionPage"}</script></head><div id="manhwaLanding"><h1>Discover Comics</h1></div><section id="manhwaDetailPage" hidden><span id="manhwaBreadcrumbCurrentDetail">Details</span><div id="manhwaDetailContainer"></div></section><section id="manhwaRecommendationsSection" hidden><h2>Similar Recommendations</h2><div id="manhwaRecommendations"></div></section>',
   author: '<head><title>Author — Animoro</title><meta name="description" content="generic"><meta property="og:title" content="generic"><meta property="og:description" content="generic"><meta property="og:url" content="generic"><meta property="og:image" content="generic"><meta name="twitter:title" content="generic"><meta name="twitter:description" content="generic"><meta name="twitter:image" content="generic"><link rel="canonical" href="generic"></head><nav id="authorBreadcrumbCurrent">Author</nav><section id="authorProfile"></section><h2 id="authorArticlesHeading">Latest Articles</h2><div id="authorArticlesContainer"></div><!-- AUTHOR_PAGINATION -->',
 };
+const collectionTemplate = '<!doctype html><html lang="en"><head><title>Anime List</title><meta name="robots" content="index, follow"><meta name="description" content="old"><meta property="og:title" content="old"><meta property="og:description" content="old"><meta property="og:url" content="old"><meta property="og:image" content="old"><meta name="twitter:title" content="old"><meta name="twitter:description" content="old"><meta name="twitter:image" content="old"><link rel="canonical" href="old"></head><body><main><div id="animeCatalogue"><h1 id="animePageTitle">Old title</h1><p>Old catalogue</p></div><script id="animeListJsonLd" type="application/ld+json">{}</script><script id="animeFaqJsonLd" type="application/ld+json">{}</script></main></body></html>';
+
+function collectionItems(count = 12) {
+  return Array.from({ length: count }, (_, index) => ({
+    malId: index + 1,
+    slug: `anime-${index + 1}--${index + 1}`,
+    title: `Anime ${index + 1}`,
+    coverImage: `https://images.example.test/${index + 1}.jpg`,
+    rating: 8.5,
+    ratingProvider: 'MyAnimeList',
+    ratingScale: 10,
+    scoredBy: 1200,
+    members: 15000,
+    popularity: index + 1,
+    source: 'jikan',
+    type: 'TV',
+    releaseYear: '2010',
+    genres: ['Action'],
+  }));
+}
+
+function fakeCollectionService(items, onIndexability = () => {}) {
+  return {
+    async load(collection) {
+      return { items, source: 'jikan', fetchedAt: '2026-10-01T00:00:00.000Z', stale: false };
+    },
+    async updateIndexability(collection, firestore, state) {
+      onIndexability({ collection, firestore, state });
+    },
+  };
+}
 
 test('valid anime detail renders unique metadata and an www self-canonical in the initial response', async () => {
   const handler = createSeoPageHandler({
@@ -532,4 +564,75 @@ test('genre pages are server-rendered with title, canonical, H1, intro and schem
   assert.match(html, /<h1 id="genreTitle">[^<]*Horror[^<]*<\/h1>/);
   assert.match(html, /id="genreJsonLd"/);
   assert.match(html, /<div id="genreIntro"><p>/);
+});
+
+test('anime collection pages render unique canonical SEO, verified-ranking context and server-rendered cards', async () => {
+  const indexabilityUpdates = [];
+  const collectionService = fakeCollectionService(collectionItems(), update => indexabilityUpdates.push(update));
+  const handler = createSeoPageHandler({
+    getServices: () => ({ firestore: {} }),
+    animeCollectionService: collectionService,
+    loadTemplate: async type => type === 'collection' ? collectionTemplate : templates[type],
+    logger: { error() { assert.fail('A valid anime collection must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('collection', { slug: 'best-anime-of-all-time' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<title>Best Anime of All Time \| Animoro<\/title>/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/best-anime-of-all-time\/"/);
+  assert.match(response.body, /<meta name="robots" content="index, follow"/);
+  assert.equal((response.body.match(/<h1\b/g) || []).length, 1);
+  assert.match(response.body, /Anime 1/);
+  assert.match(response.body, /href="\/anime\/anime-1--1"/);
+  assert.match(response.body, /data-anime-collection="best-anime-of-all-time"/);
+  assert.doesNotMatch(response.body, /animeListJsonLd|animeFaqJsonLd/);
+  const schema = JSON.parse(response.body.match(/<script id="animeCollectionJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(schema['@graph'][0]['@type'], 'CollectionPage');
+  assert.equal(schema['@graph'][1]['@type'], 'BreadcrumbList');
+  assert.equal(schema['@graph'][2]['itemListElement'].length, 12);
+  assert.equal(indexabilityUpdates[0].state.indexable, true);
+});
+
+test('anime collection query variants and underfilled collections are noindex with a stable base canonical', async () => {
+  const collectionService = fakeCollectionService(collectionItems());
+  const handler = createSeoPageHandler({
+    getServices: () => ({ firestore: {} }),
+    animeCollectionService: collectionService,
+    loadTemplate: async type => type === 'collection' ? collectionTemplate : templates[type],
+    logger: { error() { assert.fail('Collection filters are not server errors.'); } },
+  });
+  const response = createResponse();
+
+  await handler({
+    method: 'GET',
+    query: { type: 'collection', slug: 'best-anime-of-all-time', genre: 'action' },
+    url: '/best-anime-of-all-time/?genre=action',
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<meta name="robots" content="noindex, follow"/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/best-anime-of-all-time\/"/);
+  assert.match(response.body, /Filter by genre/);
+});
+
+test('collection directory links all ten collections and invalid collection slugs return 404', async () => {
+  const handler = createSeoPageHandler({
+    loadTemplate: async type => type === 'collection' ? collectionTemplate : templates[type],
+    logger: { error() { assert.fail('Directory and invalid collection routes do not require providers.'); } },
+  });
+  const directory = createResponse();
+  await handler(request('collection', { slug: 'collections' }), directory);
+
+  assert.equal(directory.statusCode, 200);
+  assert.match(directory.body, /<title>Anime Collections \| Animoro<\/title>/);
+  assert.match(directory.body, /href="https:\/\/www\.animoro\.in\/collections\/"/);
+  for (const collection of ANIME_COLLECTIONS) {
+    assert.match(directory.body, new RegExp(`href="${collection.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+  }
+
+  const missing = createResponse();
+  await handler(request('collection', { slug: 'not-a-collection' }), missing);
+  assert.equal(missing.statusCode, 404);
 });

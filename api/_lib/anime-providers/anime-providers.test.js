@@ -16,6 +16,7 @@ test('AniList search query declares genre filters with the supported String type
   const query = buildAniListQuery('search', { genreIn: ['Action'] });
   assert.match(query, /\$genreIn: \[String\]/);
   assert.doesNotMatch(query, /\$genreIn: \[Genre\]/);
+  assert.match(query, /stats \{ scoreDistribution \{ amount \} \}/);
 });
 
 function response(status, payload, headers = {}) {
@@ -292,16 +293,19 @@ test('Normalization preserves IDs and safely handles missing fields', () => {
     id: 100,
     idMal: null,
     title: { romaji: null, english: null, native: '未確認' },
+    stats: { scoreDistribution: [{ amount: 125 }, { amount: 75 }] },
   });
   assert.equal(anilist.anilistId, 100);
   assert.equal(anilist.malId, null);
   assert.equal(anilist.coverImage, '');
   assert.equal(anilist.rating, '');
+  assert.equal(anilist.scoredBy, 200);
 
-  const jikan = normalizeJikanAnime({ mal_id: 101, title: 'Missing Data' });
+  const jikan = normalizeJikanAnime({ mal_id: 101, title: 'Missing Data', members: 25000 });
   assert.equal(jikan.malId, 101);
   assert.equal(jikan.coverImage, '');
   assert.equal(jikan.score, null);
+  assert.equal(jikan.members, 25000);
 });
 
 test('Duplicate detection prefers MAL identity and removes duplicate provider records', () => {

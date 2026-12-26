@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSitemapHandler } from '../sitemap.js';
+import { buildSitemap } from './sitemap.js';
 
 function createResponse() {
   return {
@@ -119,8 +120,21 @@ test('sitemap data retrieval includes public anime and upcoming collections with
   await handler({ method: 'GET' }, response);
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(collections.sort(), ['anime', 'authors', 'live_public_events', 'posts', 'upcomingAnime']);
+  assert.deepEqual(collections.sort(), ['anime', 'anime_collection_cache', 'authors', 'live_public_events', 'posts', 'upcomingAnime']);
   assert.match(response.body, /https:\/\/www\.animoro\.in/);
+  assert.match(response.body, /https:\/\/www\.animoro\.in\/collections\//);
+});
+
+test('sitemap includes only eligible canonical collection URLs after the content threshold is met', () => {
+  const xml = buildSitemap([], [], [], [], [], [], [], [
+    { collectionId: 'best-anime-of-all-time', indexable: true, eligibleCount: 12, lastSuccessfulFetchAt: '2026-10-01T00:00:00.000Z' },
+    { collectionId: 'best-action-anime', indexable: true, eligibleCount: 11 },
+    { collectionId: 'best-anime-in-hindi', indexable: false, eligibleCount: 0 },
+    { collectionId: 'not-a-collection', indexable: true, eligibleCount: 20 },
+  ]);
+
+  assert.match(xml, /https:\/\/www\.animoro\.in\/best-anime-of-all-time\//);
+  assert.doesNotMatch(xml, /\/best-action-anime\/|\/best-anime-in-hindi\/|\/not-a-collection/);
 });
 
 test('sitemap includes verified public Live event detail pages', async () => {

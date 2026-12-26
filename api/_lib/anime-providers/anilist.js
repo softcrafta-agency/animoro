@@ -11,6 +11,7 @@ const MEDIA_FIELDS = `
   description(asHtml: false)
   genres
   averageScore
+  stats { scoreDistribution { amount } }
   popularity
   season
   seasonYear
