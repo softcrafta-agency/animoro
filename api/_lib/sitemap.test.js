@@ -217,6 +217,28 @@ test('adds only published anime to the sitemap using slug URLs', () => {
   assert.doesNotMatch(xml, /draft-id|private-anime|search\.html/);
 });
 
+test('uses the same ID-qualified anime canonical in the sitemap as the detail renderer', () => {
+  const xml = buildSitemap([], [], [
+    { slug: 'naruto', malId: 20, visibility: 'published' },
+    {
+      slug: 'kaguya-sama',
+      malId: 456,
+      visibility: 'published',
+      seo: { canonicalUrl: 'https://www.animoro.in/anime/kaguya-sama--456' },
+    },
+    {
+      slug: 'noncanonical-anime',
+      malId: 789,
+      visibility: 'published',
+      canonicalUrl: 'https://www.animoro.in/anime/another-title--789',
+    },
+  ]);
+
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/naruto--20<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/kaguya-sama--456<\/loc>/);
+  assert.doesNotMatch(xml, /\/anime\/naruto<\/loc>|noncanonical-anime/);
+});
+
 test('includes published upcoming records and excludes private or deleted public-looking records', () => {
   const xml = buildSitemap(
     [

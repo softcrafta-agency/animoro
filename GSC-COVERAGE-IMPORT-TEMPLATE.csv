@@ -1,0 +1,9 @@
+issue_category,url,export_date,first_detected,last_crawled,validation_status,google_selected_canonical,user_declared_canonical,redirect_target,notes
+Excluded by noindex,,,,,,,,,
+Page with redirect,,,,,,,,,
+"Crawled, currently not indexed",,,,,,,,,
+"Duplicate, Google chose different canonical",,,,,,,,,
+Not found (404),,,,,,,,,
+Alternative page with canonical,,,,,,,,,
+Soft 404,,,,,,,,,
+"Discovered, currently not indexed",,,,,,,,,

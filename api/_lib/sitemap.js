@@ -5,6 +5,7 @@ import {
   normalizeArticleSlug
 } from '../../js/article-url.js';
 import {
+  getAnimeCanonicalUrl,
   isValidAnimeDetailSlug,
   normalizeAnimeSlug
 } from '../../js/anime-url.js';
@@ -97,10 +98,6 @@ function getLastModified(post) {
 
 function articleUrl(slug) {
   return new URL(`/blog/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
-}
-
-function animeUrl(slug) {
-  return new URL(`/anime/${encodeURIComponent(slug)}`, `${SITE_ORIGIN}/`).toString();
 }
 
 function upcomingAnimeUrl(slug) {
@@ -198,8 +195,10 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
     anime.visibility === 'published' &&
     isPublicRecord(anime) &&
     isValidAnimeDetailSlug(anime.slug) &&
-    (!((anime?.seo?.canonicalUrl || anime?.canonicalUrl) &&
-      (anime?.seo?.canonicalUrl || anime?.canonicalUrl) !== animeUrl(anime.slug)))
+    (() => {
+      const canonical = anime?.seo?.canonicalUrl || anime?.canonicalUrl;
+      return !canonical || canonical === getAnimeCanonicalUrl(anime);
+    })()
   );
   const publicUpcoming = upcomingEntries.filter(anime =>
     anime.status === 'published' &&
@@ -232,7 +231,7 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
     }
   }
 
-  for (const anime of publicAnime) add(animeUrl(anime.slug), getLastModified(anime));
+  for (const anime of publicAnime) add(getAnimeCanonicalUrl(anime), getLastModified(anime));
   for (const anime of publicUpcoming) add(upcomingAnimeUrl(anime.slug), getLastModified(anime));
 
   for (const [name, lastModified] of [...categoryLastModified.entries()].sort(([a], [b]) => a.localeCompare(b))) {
