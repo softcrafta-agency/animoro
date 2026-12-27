@@ -227,6 +227,7 @@ test('Vercel API route source files and browser endpoint paths agree', async () 
   const apiAnalytics = await readFile(new URL('api/analytics.js', root), 'utf8');
   const apiIngestion = await readFile(new URL('api/analytics-event.js', root), 'utf8');
   const apiJikan = await readFile(new URL('api/jikan.js', root), 'utf8');
+  const apiMangaDex = await readFile(new URL('api/_lib/mangadex-handler.js', root), 'utf8');
   const adminClient = await readFile(new URL('js/admin-visitor-analytics.js', root), 'utf8');
   const publicClient = await readFile(new URL('js/visitor-analytics.js', root), 'utf8');
   assert.match(apiAnalytics, /export default function handler/);
@@ -235,6 +236,12 @@ test('Vercel API route source files and browser endpoint paths agree', async () 
     item.source === '/api/seo-copilot' &&
     item.destination === '/api/analytics?service=seo-copilot'
   ));
+  assert.ok(vercel.rewrites.some(item =>
+    item.source === '/api/mangadex' &&
+    item.destination === '/api/analytics?service=mangadex'
+  ));
+  assert.match(apiAnalytics, /request\.query\?\.service === 'mangadex'/);
+  assert.match(apiMangaDex, /getMangaDexRequestUrl/);
   assert.match(apiIngestion, /export default createAnalyticsEventHandler\(\)/);
   assert.match(apiJikan, /export default createJikanHandler\(\)/);
   assert.match(apiJikan, /getJikanRequestUrl/);

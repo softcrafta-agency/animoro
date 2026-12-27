@@ -12,6 +12,7 @@ import { createAdminStatusHandler } from './_lib/admin-status.js';
 import { createLivePublicationHandler } from './_lib/live-publication-handler.js';
 import { createLiveSourceManagementHandler } from './_lib/live-source-management-handler.js';
 import { createLiveReviewHandler } from './_lib/live-review-handler.js';
+import { createMangaDexHandler } from './_lib/mangadex-handler.js';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import { getUtcRankingWindow, RANKING_PERIODS } from './_lib/anime-rankings.js';
 import {
@@ -719,8 +720,12 @@ const adminStatusHandler = createAdminStatusHandler();
 const livePublicationHandler = createLivePublicationHandler();
 const liveSourceManagementHandler = createLiveSourceManagementHandler();
 const liveReviewHandler = createLiveReviewHandler();
+const mangaDexHandler = createMangaDexHandler();
 
 export default function handler(request, response) {
+  if (request.query?.service === 'mangadex') {
+    return mangaDexHandler(request, response);
+  }
   if (request.query?.service === 'seo-copilot') {
     return seoCopilotHandler(request, response);
   }

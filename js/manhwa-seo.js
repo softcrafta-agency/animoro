@@ -1,6 +1,6 @@
 const SITE_ORIGIN = 'https://www.animoro.in';
-const MANHWA_URL = `${SITE_ORIGIN}/manhwa`;
-const FEATURED_URL = `${MANHWA_URL}/the-greatest-estate-developer`;
+const MANHWA_URL = `${SITE_ORIGIN}/manhwa/`;
+const FEATURED_URL = `${MANHWA_URL}the-greatest-estate-developer`;
 const SITE_REFERENCE = { '@id': `${SITE_ORIGIN}/#website` };
 const PUBLISHER_REFERENCE = { '@id': `${SITE_ORIGIN}/#organization` };
 
@@ -9,8 +9,8 @@ export function createManhwaStructuredData(featured = null) {
     {
       '@type': 'CollectionPage',
       '@id': `${MANHWA_URL}#page`,
-      name: 'Discover Comics & Webcomics | Animoro',
-      description: 'Discover comic and webcomic recommendations from around the world, browse genres, and explore country of origin.',
+      name: 'Discover Manhwa, Manga & Webcomics | Animoro',
+      description: 'Explore manhwa, manga, manhua, and webcomics from around the world. Discover verified metadata, genres, creators, and official publishing platforms.',
       url: MANHWA_URL,
       isPartOf: SITE_REFERENCE,
       publisher: PUBLISHER_REFERENCE,
@@ -64,7 +64,7 @@ export function createManhwaStructuredData(featured = null) {
 }
 
 export function createManhwaDetailStructuredData(manhwa) {
-  const canonicalUrl = `${MANHWA_URL}/${encodeURIComponent(manhwa.slug)}`;
+  const canonicalUrl = `${MANHWA_URL}${encodeURIComponent(manhwa.slug)}`;
   return {
     '@context': 'https://schema.org',
     '@graph': [

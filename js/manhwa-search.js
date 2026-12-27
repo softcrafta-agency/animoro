@@ -155,6 +155,7 @@ async function runSearch(page = 1) {
       genre: selectedGenre,
       country: selectedCountry,
       contentType: selectedContentType,
+      sort: selectedSort,
       page,
       perPage: PAGE_SIZE,
     });
@@ -216,14 +217,32 @@ function setSort(sort) {
   runSearch(1);
 }
 
+function clearFilters() {
+  selectedGenre = '';
+  selectedCountry = '';
+  selectedContentType = '';
+  selectedStatus = '';
+  selectedSort = 'popular';
+  byId('manhwaSearchInput').value = '';
+  byId('manhwaCountryFilter').value = '';
+  byId('manhwaContentTypeFilter').value = '';
+  byId('manhwaStatusFilter').value = '';
+  byId('manhwaSort').value = selectedSort;
+  document.querySelectorAll('[data-manhwa-genre]').forEach(button => {
+    button.classList.remove('is-active');
+    button.setAttribute('aria-pressed', 'false');
+  });
+  runSearch(1);
+}
+
 function setPageLandingState() {
   const landing = byId('manhwaLanding');
   const details = byId('manhwaDetailPage');
   if (landing) landing.hidden = false;
   if (details) details.hidden = true;
   setPageMeta({
-    title: 'Discover Comics, Manga & Webcomics | Animoro',
-    description: 'Discover comics and webcomics from Korea, Japan, China, the United States, and beyond. Explore recommendations, genres, and country of origin.',
+    title: 'Discover Manhwa, Manga & Webcomics | Animoro',
+    description: 'Explore manhwa, manga, manhua, and webcomics from around the world. Discover verified metadata, genres, creators, and official publishing platforms.',
     canonical: 'https://www.animoro.in/manhwa/',
   });
 }
@@ -231,11 +250,15 @@ function setPageLandingState() {
 function renderDiscovery(data) {
   updateCountryOptions(data.countries);
   renderFeaturedManhwa(byId('manhwaFeatured'), data.featured, { eager: true });
-  renderManhwaCards(byId('manhwaTrending'), data.trending);
+  renderManhwaCards(byId('manhwaTrending'), data.trending, undefined, { ranked: true });
   byId('manhwaTrendingSection').hidden = !data.trending.length;
   renderManhwaCards(byId('manhwaPopular'), data.popular);
-  renderManhwaCards(byId('manhwaRecommended'), data.recommended,
-    'AniList has no similar comic recommendations for this title right now.');
+  renderManhwaCards(
+    byId('manhwaRecommended'),
+    [data.featured, ...data.recommended.slice(0, 3)],
+    'AniList has no similar comic recommendations for this title right now.',
+    { editorial: true }
+  );
   renderManhwaCards(byId('manhwaRecent'), data.recent);
   latestPagination = data.pagination;
   renderManhwaCards(byId('manhwaSearchResults'), data.results);
@@ -331,6 +354,7 @@ function bindSearch() {
   byId('manhwaContentTypeFilter')?.addEventListener('change', event => setContentType(event.target.value));
   byId('manhwaStatusFilter')?.addEventListener('change', event => setStatus(event.target.value));
   byId('manhwaSort')?.addEventListener('change', event => setSort(event.target.value));
+  byId('manhwaClearFilters')?.addEventListener('click', clearFilters);
   byId('manhwaPrevious')?.addEventListener('click', () => runSearch(Math.max(1, currentPage - 1)));
   byId('manhwaNext')?.addEventListener('click', () => runSearch(currentPage + 1));
   byId('manhwaTrendingPrev')?.addEventListener('click', () => byId('manhwaTrending')?.scrollBy({ left: -360, behavior: 'smooth' }));

@@ -17,13 +17,12 @@ test('searches MangaDex metadata and deduplicates concurrent requests', async ()
   globalThis.fetch = async (url, options) => {
     requests += 1;
     const parsedUrl = new URL(url);
-    assert.equal(parsedUrl.origin, 'https://api.mangadex.org');
-    assert.equal(parsedUrl.pathname, '/manga');
+    assert.equal(parsedUrl.origin, 'https://www.animoro.in');
+    assert.equal(parsedUrl.pathname, '/api/mangadex');
+    assert.equal(parsedUrl.searchParams.get('resource'), 'search');
     assert.equal(parsedUrl.searchParams.get('title'), 'Lore Olympus');
     assert.equal(parsedUrl.searchParams.get('limit'), '12');
-    assert.equal(parsedUrl.searchParams.get('includes[]'), 'cover_art');
-    assert.deepEqual(parsedUrl.searchParams.getAll('contentRating[]'), ['safe', 'suggestive']);
-    assert.equal(options.headers.Accept, 'application/json');
+    assert.equal(options.headers, undefined);
     await new Promise(resolve => globalThis.setTimeout(resolve, 10));
     return response(200, { result: 'ok', response: 'collection', data: [] });
   };
@@ -62,5 +61,16 @@ test('treats a missing MangaDex detail record as confirmed not found', async () 
   await assert.rejects(
     getMangaDexDetails('ef525177-734a-4ae0-bc66-b2d377f3ada9'),
     error => error.status === 404 && error.notFound === true
+  );
+});
+
+test('surfaces MangaDex proxy errors without converting them into empty results', async () => {
+  globalThis.fetch = async () => response(403, {
+    error: 'MangaDex request failed (403).',
+    type: 'UpstreamRequestError',
+  });
+  await assert.rejects(
+    searchMangaDex({ title: 'Lore Olympus' }),
+    error => error.status === 403 && /MangaDex request failed \(403\)/.test(error.message)
   );
 });

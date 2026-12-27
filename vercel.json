@@ -26,6 +26,10 @@
       "destination": "/api/analytics?mode=rankings"
     },
     {
+      "source": "/api/mangadex",
+      "destination": "/api/analytics?service=mangadex"
+    },
+    {
       "source": "/live-discovery.json",
       "destination": "/api/analytics?service=live-discovery"
     },

@@ -20,6 +20,8 @@ const {
   getCountryName,
   getManhwaPath,
   getManhwaSlug,
+  getOfficialPlatformButtonText,
+  getOfficialPlatforms,
   getOfficialWebtoonUrl,
   isConfirmedManhwa,
   normalizeManhwa,
@@ -46,6 +48,7 @@ function manhwaRecord(overrides = {}) {
     genres: ['Comedy', 'Fantasy'],
     tags: [{ name: 'Long Strip' }, { name: 'Isekai' }],
     coverImage: { extraLarge: 'https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx140407-1.jpg' },
+    bannerImage: 'https://s4.anilist.co/file/anilistcdn/media/manga/banner/140407.jpg',
     siteUrl: 'https://anilist.co/manga/140407',
     staff: {
       edges: [
@@ -90,6 +93,10 @@ function response(payload) {
     headers: new Headers(),
     json: async () => payload,
   };
+}
+
+function isMangaDexRequest(url) {
+  return new URL(String(url)).pathname === '/api/mangadex';
 }
 
 test('classifies comics conservatively from origin, format, source, and tags', () => {
@@ -156,21 +163,106 @@ test('normalizes alternative titles, contributors, status, and slug', () => {
   assert.equal(normalized.originalTitle, '역대급 영지 설계사');
   assert.equal(normalized.releaseYear, 2020);
   assert.equal(normalized.rating, 84);
+  assert.equal(normalized.bannerImage, 'https://s4.anilist.co/file/anilistcdn/media/manga/banner/140407.jpg');
   assert.equal(getManhwaSlug(normalized), 'the-greatest-estate-developer');
 });
 
-test('selects a safe English official WEBTOON link from normalized metadata', () => {
+test('normalizes only allowlisted title-specific official platforms and deduplicates them', () => {
   const normalized = normalizeManhwa(manhwaRecord({
+    id: 502,
     externalLinks: [
       { site: 'WEBTOON', url: 'https://www.webtoons.com/es/fantasy/the-greatest-estate-developer/list?title_no=7948' },
       { site: 'WEBTOON', url: 'https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596' },
+      { site: 'Tapas', url: 'https://tapas.io/series/lore-olympus/info' },
+      { site: 'Tappytoon', url: 'https://www.tappytoon.com/en/book/solo-leveling' },
+      { site: 'Manta', url: 'https://www.manta.net/en/series/example-title' },
+      { site: 'Lezhin Comics', url: 'https://www.lezhinus.com/en/comic/example-title' },
+      { site: 'Pocket Comics', url: 'https://www.pocketcomics.com/comic/example-title' },
+      { site: 'Naver Webtoon', url: 'https://comic.naver.com/webtoon/list?titleId=12345' },
+      { site: 'WEBTOON', url: 'http://www.webtoons.com/en/fantasy/wrong-protocol/list?title_no=42' },
+      { site: 'WEBTOON', url: 'https://www.webtoons.com.evil.example/en/fantasy/wrong-host/list?title_no=42' },
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/en/fantasy/not-a-listing' },
+      { site: 'Unknown site', url: 'https://unofficial.example/title/502' },
     ],
   }));
 
+  assert.deepEqual(
+    normalized.officialPlatforms.map(({ name, region }) => [name, region]),
+    [
+      ['WEBTOON', 'GLOBAL'],
+      ['Tapas', 'GLOBAL'],
+      ['Tappytoon', 'GLOBAL'],
+      ['Manta', 'GLOBAL'],
+      ['Lezhin Comics', 'GLOBAL'],
+      ['Pocket Comics', 'GLOBAL'],
+      ['Official publisher website', 'KR'],
+    ],
+  );
+  assert.equal(normalized.officialPlatforms.length, 7);
+  assert.equal(getOfficialPlatformButtonText(normalized.officialPlatforms[4]), 'Read on Lezhin');
+  assert.equal(getOfficialPlatformButtonText(normalized.officialPlatforms[6]), 'Visit Official Site');
   assert.equal(
     getOfficialWebtoonUrl(normalized),
     'https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596',
   );
+});
+
+test('rejects explicitly unverified official platform URLs and duplicate platform entries', () => {
+  assert.deepEqual(getOfficialPlatforms({
+    id: 9,
+    officialPlatforms: [
+      { name: 'WEBTOON', url: 'https://www.webtoons.com/en/fantasy/title/list?title_no=1', verified: false },
+      { name: 'WEBTOON', url: 'javascript:alert(1)', verified: true },
+      { name: 'Tapas', url: 'https://tapas.io/', verified: true },
+    ],
+  }), []);
+
+  assert.deepEqual(getOfficialPlatforms({
+    id: 9,
+    externalLinks: [
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/en/fantasy/title/list?title_no=5', verified: false },
+      { site: 'Tapas', url: 'https://tapas.io/series/first-title/info?utm_source=comick#episode' },
+      { site: 'Tapas', url: 'https://tapas.io/series/second-title/info' },
+    ],
+  }), [{
+    name: 'Tapas',
+    url: 'https://tapas.io/series/first-title/info',
+    verified: true,
+    region: 'GLOBAL',
+  }]);
+});
+
+test('accepts title-specific publisher catalogue URLs and rejects publisher homepages', () => {
+  const links = [
+    { site: 'Naver Series', url: 'https://series.naver.com/comic/detail.series?productNo=6448122' },
+    { site: 'Kakao Webtoon', url: 'https://webtoon.kakao.com/content/title-slug/4175?tab=episode' },
+    { site: 'MANGA Plus', url: 'https://mangaplus.shueisha.co.jp/titles/100020' },
+    { site: 'Piccoma', url: 'https://jp.piccoma.com/web/product/175288' },
+    { site: 'Lezhin', url: 'https://www.lezhinfr.com/detail/daf_1000914' },
+    { site: 'VIZ', url: 'https://www.viz.com/shonenjump/chapters/one-piece' },
+  ];
+  for (const link of links) {
+    assert.deepEqual(getOfficialPlatforms({ id: 321, externalLinks: [link] }), [{
+      name: link.site === 'Lezhin' ? 'Lezhin Comics' : 'Official publisher website',
+      url: link.url,
+      verified: true,
+      region: link.site === 'Naver Series' ? 'KR'
+        : link.site === 'Kakao Webtoon' ? 'KR'
+          : link.site === 'MANGA Plus' ? 'GLOBAL'
+            : link.site === 'Piccoma' ? 'JP'
+              : link.site === 'Lezhin' ? 'GLOBAL'
+                : 'US',
+    }]);
+  }
+
+  assert.deepEqual(getOfficialPlatforms({
+    id: 321,
+    externalLinks: [{ site: 'Official Site', url: 'https://one-piece.com/' }],
+  }), []);
+  assert.deepEqual(getOfficialPlatforms({
+    id: 321,
+    externalLinks: [{ site: 'Young Animal', url: 'https://younganimal.com/series/f68f676b354d4/' }],
+  }), []);
 });
 
 test('preserves the featured title details route and official WEBTOON destination', async () => {
@@ -185,6 +277,12 @@ test('preserves the featured title details route and official WEBTOON destinatio
   assert.equal(result.item.title, 'The Greatest Estate Developer');
   assert.equal(result.item.contentType, 'Manhwa');
   assert.equal(result.item.countryName, 'South Korea');
+  assert.deepEqual(result.item.officialPlatforms, [{
+    name: 'WEBTOON',
+    url: OFFICIAL_FEATURED_URL,
+    verified: true,
+    region: 'GLOBAL',
+  }]);
   assert.equal(OFFICIAL_FEATURED_URL, 'https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596');
 });
 
@@ -288,7 +386,7 @@ test('does not turn a partial provider outage into a legacy-slug 404', async () 
   const originalSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
   globalThis.fetch = async url => {
-    if (String(url).startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: [], total: 0 });
     }
     return {
@@ -314,7 +412,7 @@ test('resolves existing title-only URLs to the matching AniList record ID', asyn
   const requestedIds = [];
   globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
   globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: [], total: 0 });
     }
     const request = JSON.parse(options.body);
@@ -378,8 +476,8 @@ test('resolves an exact MangaDex alternate title slug to the MangaDex canonical 
   };
   globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
   globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.mangadex.org')) {
-      if (new URL(url).pathname === '/manga') {
+    if (isMangaDexRequest(url)) {
+      if (new URL(url).searchParams.get('resource') === 'search') {
         return response({ result: 'ok', data: [record], total: 1 });
       }
       return response({ result: 'ok', data: record });
@@ -473,6 +571,7 @@ test('search combines alternate-title, genre, country, content-type filters, and
     genre: 'Isekai',
     country: 'KR',
     contentType: 'Manhwa',
+    sort: 'rating',
     page: 2,
     perPage: 24,
   });
@@ -486,17 +585,87 @@ test('search combines alternate-title, genre, country, content-type filters, and
     genreIn: null,
     tagIn: ['Isekai'],
     countryOfOrigin: 'KR',
+    sort: ['SCORE_DESC'],
   });
+  assert.match(body.query, /sort:\s*\$sort/);
   assert.deepEqual(result.items.map(item => item.title), ['The Greatest Estate Developer']);
   assert.deepEqual(result.countries, ['KR', 'JP']);
   assert.equal(result.pagination.hasNextPage, true);
+});
+
+test('search sends each selected sort to AniList without inventing sort metrics', async () => {
+  storage.clear();
+  const originalSetTimeout = globalThis.setTimeout;
+  const sorts = [];
+  globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
+  globalThis.fetch = async (url, options) => {
+    if (isMangaDexRequest(url)) {
+      return response({ result: 'ok', data: [], total: 0 });
+    }
+    const request = JSON.parse(options.body);
+    sorts.push(request.variables.sort);
+    return response({
+      data: {
+        Page: {
+          pageInfo: { currentPage: 1, hasNextPage: false, total: 0 },
+          media: [],
+        },
+      },
+    });
+  };
+
+  try {
+    for (const [sort, expected] of [
+      ['popular', ['POPULARITY_DESC']],
+      ['rating', ['SCORE_DESC']],
+      ['latest', ['ID_DESC']],
+      ['title', ['TITLE_ENGLISH']],
+    ]) {
+      const result = await searchManhwa({ query: 'comic', sort });
+      assert.deepEqual(result.items, []);
+      assert.deepEqual(sorts.at(-1), expected);
+    }
+    assert.equal(sorts.length, 4);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test('unfiltered searches omit AniList country arguments and retain returned title matches', async () => {
+  storage.clear();
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (callback, _delay, ...args) => originalSetTimeout(callback, 0, ...args);
+  let request;
+  globalThis.fetch = async (url, options) => {
+    if (isMangaDexRequest(url)) {
+      return response({ result: 'ok', data: [], total: 0 });
+    }
+    request = JSON.parse(options.body);
+    return response({
+      data: {
+        Page: {
+          pageInfo: { currentPage: 1, hasNextPage: false, total: 1 },
+          media: [manhwaRecord()],
+        },
+      },
+    });
+  };
+
+  try {
+    const result = await searchManhwa({ query: 'Legendary Estate' });
+    assert.deepEqual(result.items.map(item => item.title), ['The Greatest Estate Developer']);
+    assert.equal(Object.hasOwn(request.variables, 'countryOfOrigin'), false);
+    assert.doesNotMatch(request.query, /countryOfOrigin\s*:/);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
 });
 
 test('search accepts a content type or country name and supports unknown country metadata', async () => {
   storage.clear();
   let body;
   globalThis.fetch = async (url, options) => {
-    if (url.startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: [mangaDexRecord()], total: 1 });
     }
     body = JSON.parse(options.body);
@@ -533,7 +702,7 @@ test('discovers Western webcomics by content type without a title-only API reque
   storage.clear();
   let variables;
   globalThis.fetch = async (url, options) => {
-    if (url.startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: [mangaDexRecord()], total: 1 });
     }
     variables = JSON.parse(options.body).variables;
@@ -560,7 +729,7 @@ test('discovers Western webcomics by content type without a title-only API reque
 test('resolves MangaDex recommendations through the existing detail route without reader links', async () => {
   storage.clear();
   globalThis.fetch = async url => {
-    assert.match(url, /^https:\/\/api\.mangadex\.org\/manga\//);
+    assert.equal(new URL(url).searchParams.get('resource'), 'detail');
     return response({ result: 'ok', response: 'entity', data: mangaDexRecord() });
   };
   const slug = 'previous-title-md-ef525177-734a-4ae0-bc66-b2d377f3ada9';
@@ -577,7 +746,7 @@ test('reuses cached metadata for the exact same query', async () => {
   let aniListRequests = 0;
   let mangaDexRequests = 0;
   globalThis.fetch = async url => {
-    if (url.startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       mangaDexRequests += 1;
       return response({ result: 'ok', data: [], total: 0 });
     }
@@ -607,7 +776,10 @@ test('excludes explicit comics from discovery lists and cached recommendations',
       tags: [{ name: 'Long Strip' }],
     }),
   ];
-  const recommendations = recommendationRecords.map(mediaRecommendation => ({ mediaRecommendation }));
+  const recommendations = [
+    ...recommendationRecords.map(mediaRecommendation => ({ mediaRecommendation })),
+    { mediaRecommendation: recommendationRecords.at(-1) },
+  ];
   const aniListRecords = [
     ...recommendationRecords,
     manhwaRecord({
@@ -629,7 +801,7 @@ test('excludes explicit comics from discovery lists and cached recommendations',
     }),
   ];
   globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: mangaDexRecords, total: mangaDexRecords.length });
     }
     assert.match(JSON.parse(options.body).query, /isAdult:\s*false/);
@@ -679,7 +851,7 @@ test('filters search pages and related-comic recommendations without dropping ge
     }),
   ];
   globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.mangadex.org')) {
+    if (isMangaDexRequest(url)) {
       return response({ result: 'ok', data: [], total: 0 });
     }
     const request = JSON.parse(options.body);
@@ -702,6 +874,7 @@ test('filters search pages and related-comic recommendations without dropping ge
             nodes: [
               { mediaRecommendation: manhwaRecord({ id: 603, title: { english: 'Hentai Related' }, tags: [{ name: 'Hentai' }] }) },
               { mediaRecommendation: manhwaRecord({ id: 604, title: { english: 'Safe Drama Related' }, genres: ['Drama'] }) },
+                { mediaRecommendation: manhwaRecord({ id: 605, title: { english: 'Safe Drama Related' }, genres: ['Drama'] }) },
             ],
           },
         }),

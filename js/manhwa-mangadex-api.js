@@ -1,4 +1,3 @@
-const API_ORIGIN = 'https://api.mangadex.org';
 const MIN_REQUEST_GAP_MS = 1100;
 
 let requestChain = Promise.resolve();
@@ -26,7 +25,6 @@ async function fetchMangaDex(url) {
   let response;
   try {
     response = await fetch(url, {
-      headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
   } catch (error) {
@@ -42,25 +40,29 @@ async function fetchMangaDex(url) {
     globalThis.clearTimeout(timeout);
   }
 
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    if (response.ok) {
+      const error = new Error(`MangaDex returned an invalid response (${response.status}).`);
+      error.status = response.status;
+      throw error;
+    }
+  }
+
   if (!response.ok) {
     const error = new Error(
-      response.status === 429
+      payload?.error ||
+      (response.status === 429
         ? 'MangaDex rate limit reached. Please wait a moment and retry.'
-        : `MangaDex request failed (${response.status}).`
+        : `MangaDex request failed (${response.status}).`)
     );
     error.status = response.status;
     error.retryAfter = response.status === 429 ? getRetryDelay(response) : 0;
     throw error;
   }
 
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    const error = new Error(`MangaDex returned an invalid response (${response.status}).`);
-    error.status = response.status;
-    throw error;
-  }
   if (payload?.result !== 'ok' || !Array.isArray(payload.data) && !payload.data) {
     throw new Error('MangaDex returned an invalid metadata response.');
   }
@@ -89,12 +91,20 @@ export async function requestMangaDex(path, params = {}) {
     throw new TypeError('A valid MangaDex manga endpoint is required.');
   }
   const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (Array.isArray(value)) value.forEach(item => searchParams.append(key, String(item)));
-    else if (value !== null && value !== undefined && value !== '') searchParams.set(key, String(value));
+  const detailId = path.match(/^\/manga\/([0-9a-f-]{36})$/i)?.[1];
+  searchParams.set('resource', detailId ? 'detail' : 'search');
+  if (detailId) {
+    searchParams.set('id', detailId);
+  } else {
+    for (const name of ['title', 'limit', 'offset']) {
+      const value = params[name];
+      if (value !== null && value !== undefined && value !== '') {
+        searchParams.set(name, String(value));
+      }
+    }
   }
-  const query = searchParams.toString();
-  const url = `${API_ORIGIN}${path}${query ? `?${query}` : ''}`;
+  const origin = globalThis.window?.location?.origin || 'https://www.animoro.in';
+  const url = `${new URL('/api/mangadex', origin)}?${searchParams.toString()}`;
   const pendingRequest = inFlightRequests.get(url);
   if (pendingRequest) return pendingRequest;
 
@@ -113,16 +123,9 @@ export function searchMangaDex({ title = '', limit = 12, offset = 0 } = {}) {
   const params = {
     limit: safeLimit,
     offset: safeOffset,
-    'contentRating[]': ['safe', 'suggestive'],
-    'includes[]': ['cover_art', 'author', 'artist'],
-    'order[updatedAt]': 'desc',
   };
   const query = String(title || '').trim();
-  if (query) {
-    params.title = query;
-    params['order[relevance]'] = 'desc';
-    delete params['order[updatedAt]'];
-  }
+  if (query) params.title = query;
   return requestMangaDex('/manga', params);
 }
 

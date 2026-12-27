@@ -23,7 +23,9 @@ const featured = {
 test('creates a collection page with featured series and breadcrumbs', () => {
   const data = createManhwaStructuredData(featured);
   assert.equal(data['@context'], 'https://schema.org');
-  assert.ok(data['@graph'].some(item => item['@type'] === 'CollectionPage'));
+  const page = data['@graph'].find(item => item['@type'] === 'CollectionPage');
+  assert.equal(page.url, 'https://www.animoro.in/manhwa/');
+  assert.ok(page);
   const featuredList = data['@graph'].find(item => item['@type'] === 'ItemList');
   assert.equal(featuredList.itemListElement[0].item['@type'], 'ComicSeries');
   assert.equal(featuredList.itemListElement[0].item.name, featured.title);

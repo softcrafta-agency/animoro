@@ -25,9 +25,10 @@ test('manhwa detail markup escapes metadata and preserves the My List action', (
   assert.match(html, /data-manhwa-my-list/);
   assert.doesNotMatch(html, /src="javascript:/);
   assert.doesNotMatch(html, /<script>alert/);
+  assert.doesNotMatch(html, /class="manhwa-platform-link"/);
 });
 
-test('manhwa detail markup adds the verified official WEBTOON URL', () => {
+test('manhwa detail markup adds verified official platform links with external-link security', () => {
   const html = renderManhwaDetailsHtml({
     id: 21,
     title: 'A Webtoon Title',
@@ -46,7 +47,53 @@ test('manhwa detail markup adds the verified official WEBTOON URL', () => {
   });
 
   assert.match(html, /href="https:\/\/www\.webtoons\.com\/en\/comedy\/a-webtoon-title\/list\?title_no=456"/);
-  assert.match(html, /View on WEBTOON/);
+  assert.match(html, /Read on WEBTOON/);
+  assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /class="manhwa-external-link-icon"/);
+});
+
+test('manhwa cards hide unverified external links and preserve Animoro detail navigation', () => {
+  const html = renderManhwaCardHtml({
+    id: 33,
+    title: 'A Webtoon Title',
+    contentType: 'Manhwa',
+    countryName: 'South Korea',
+    originalLanguageName: 'Korean',
+    coverImage: '',
+    synopsis: '',
+    genres: [],
+    status: '',
+    externalLinks: [
+      { site: 'WEBTOON', url: 'https://webtoons.com/' },
+      { site: 'WEBTOON', url: 'https://untrusted.example/title/33' },
+    ],
+  });
+
+  assert.match(html, /href="\/manhwa\/a-webtoon-title--33"/);
+  assert.match(html, /View Details/);
+  assert.doesNotMatch(html, /Read on WEBTOON/);
+  assert.doesNotMatch(html, /target="_blank"/);
+});
+
+test('manhwa cards use the validated platform label and keep its canonical detail link', () => {
+  const html = renderManhwaCardHtml({
+    id: 34,
+    title: 'Publisher Listing',
+    contentType: 'Manhwa',
+    countryName: 'South Korea',
+    originalLanguageName: 'Korean',
+    coverImage: '',
+    synopsis: '',
+    genres: [],
+    status: '',
+    externalLinks: [
+      { site: 'Tapas', url: 'https://tapas.io/series/publisher-listing/info' },
+    ],
+  });
+
+  assert.match(html, /Read on Tapas/);
+  assert.match(html, /href="https:\/\/tapas\.io\/series\/publisher-listing\/info" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /href="\/manhwa\/publisher-listing--34"/);
 });
 
 test('recommendation cards link to their canonical manhwa detail path', () => {

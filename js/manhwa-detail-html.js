@@ -1,4 +1,8 @@
-import { FEATURED_MANHWA_ID, getManhwaPath, getOfficialWebtoonUrl, OFFICIAL_FEATURED_URL } from './manhwa-service.js';
+import {
+  getManhwaPath,
+  getOfficialPlatforms,
+  getOfficialPlatformButtonText,
+} from './manhwa-service.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -36,6 +40,16 @@ function renderFacts(facts) {
     .join('')}</dl>`;
 }
 
+function renderOfficialPlatformLinks(manhwa) {
+  return getOfficialPlatforms(manhwa)
+    .filter(platform => platform.verified)
+    .map(platform => {
+      const label = getOfficialPlatformButtonText(platform);
+      return `<a class="btn-outline manhwa-platform-link" href="${escapeHtml(platform.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(label)} for ${escapeHtml(manhwa.title)}">${escapeHtml(label)}<svg class="manhwa-external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3h7v7m-1-6L10 14M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"></path></svg></a>`;
+    })
+    .join('');
+}
+
 export function renderManhwaDetailsHtml(manhwa) {
   const genres = Array.isArray(manhwa.genres) ? manhwa.genres : [];
   const tags = Array.isArray(manhwa.tags) ? manhwa.tags : [];
@@ -54,11 +68,7 @@ export function renderManhwaDetailsHtml(manhwa) {
     ? renderTags(tags)
     : '<p>Tag information is not available.</p>';
   const rating = manhwa.rating ? `${(manhwa.rating / 10).toFixed(1)} / 10` : '';
-  const webtoonUrl = getOfficialWebtoonUrl(manhwa)
-    || (Number(manhwa.id) === FEATURED_MANHWA_ID ? OFFICIAL_FEATURED_URL : '');
-  const webtoonButton = webtoonUrl
-    ? `<a class="btn-cta" href="${escapeHtml(webtoonUrl)}" target="_blank" rel="noopener noreferrer" aria-label="View ${escapeHtml(manhwa.title)} on the official WEBTOON platform">View on WEBTOON</a>`
-    : '';
+  const officialPlatformLinks = renderOfficialPlatformLinks(manhwa);
 
   return `<article class="manhwa-detail-layout">
     <div class="manhwa-detail-cover-wrap">${renderCover(manhwa, 'manhwa-detail-cover')}</div>
@@ -82,7 +92,7 @@ export function renderManhwaDetailsHtml(manhwa) {
       <section class="manhwa-detail-copy"><h2>Tags</h2>${tagMarkup}</section>
       <div class="manhwa-actions">
         <button class="btn-outline" type="button" data-manhwa-my-list aria-label="Add ${escapeHtml(manhwa.title)} to My List">＋ Add to My List</button>
-        ${webtoonButton}
+        ${officialPlatformLinks}
         <a class="btn-outline" href="/manhwa/">Back to Comics &amp; Webcomics</a>
       </div>
     </div>
@@ -115,6 +125,7 @@ export function renderManhwaCardHtml(manhwa) {
       <h3 class="manhwa-card-title"><a href="${path}">${title}</a></h3>
       <p class="manhwa-card-metadata">${metadata}</p>
       ${synopsis}${genres}${status}
+      ${renderOfficialPlatformLinks(manhwa)}
       <a class="btn-outline manhwa-card-link" href="${path}">View Details</a>
     </div>
   </article>`;

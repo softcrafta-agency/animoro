@@ -24,6 +24,418 @@ const GENRES = new Set([
 const EXPLICIT_CONTENT_LABEL =
   /\b(?:hentai|erotica|pornographic|pornography|explicit)\b|(?:^|[^a-z0-9])(?:r[\s-]?18\+?|18\s*\+|18\s+plus|nc[\s-]?17)(?:$|[^a-z0-9])/i;
 
+const OFFICIAL_PLATFORM_RULES = [
+  {
+    name: 'WEBTOON',
+    aliases: ['webtoon'],
+    hosts: ['webtoons.com', 'www.webtoons.com'],
+    path: /^\/[^/]+\/[^/]+\/[^/]+\/list\/?$/,
+    query: url => /^\d+$/.test(url.searchParams.get('title_no') || ''),
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Tapas',
+    aliases: ['tapas'],
+    hosts: ['tapas.io', 'www.tapas.io'],
+    path: /^\/series\/[^/]+\/info\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Tappytoon',
+    aliases: ['tappytoon'],
+    hosts: ['tappytoon.com', 'www.tappytoon.com'],
+    path: /^\/en\/(?:book|comics)\/[^/]+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Manta',
+    aliases: ['manta'],
+    hosts: ['manta.net', 'www.manta.net'],
+    path: /^\/en\/series\/[^/]+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Lezhin Comics',
+    aliases: ['lezhin', 'lezhin comics'],
+    hosts: [
+      'lezhinus.com', 'www.lezhinus.com', 'lezhin.com', 'www.lezhin.com',
+      'www.lezhinfr.com', 'www.delitoon.com', 'www.delitoon.de',
+    ],
+    path: /^\/(?:(?:en|ko)\/comics?\/[^/]+|detail\/[^/]+)\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Pocket Comics',
+    aliases: ['pocket comics'],
+    hosts: ['pocketcomics.com', 'www.pocketcomics.com'],
+    path: /^\/comics?\/[^/]+(?:\/[^/]+)*\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['naver webtoon'],
+    hosts: ['comic.naver.com'],
+    path: /^\/webtoon\/list\/?$/,
+    query: url => /^\d+$/.test(url.searchParams.get('titleId') || ''),
+    region: 'KR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['naver series'],
+    hosts: ['series.naver.com'],
+    path: /^\/comic\/detail\.series\/?$/,
+    query: url => /^\d+$/.test(url.searchParams.get('productNo') || ''),
+    region: 'KR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['kakao page', 'kakaopage'],
+    hosts: ['page.kakao.com'],
+    path: /^\/content\/\d+\/?$/,
+    region: 'KR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['kakao webtoon', 'kakaowebtoon'],
+    hosts: ['webtoon.kakao.com', 'th.kakaowebtoon.com'],
+    path: /^\/content\/(?:[^/]+\/)?\d+\/?$/,
+    region: 'KR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['manga plus', 'mangaplus'],
+    hosts: ['mangaplus.shueisha.co.jp'],
+    path: /^\/titles\/\d+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['shonen jump'],
+    hosts: ['shonenjump.com', 'www.shonenjump.com'],
+    path: /^\/j\/rensai\/[^/]+\.html$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['viz'],
+    hosts: ['viz.com', 'www.viz.com'],
+    path: /^\/(?:shonenjump\/chapters\/)?[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['shonen jump plus'],
+    hosts: ['shonenjumpplus.com', 'www.shonenjumpplus.com'],
+    path: /^\/episode\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['manga million'],
+    hosts: ['mangamillion.shueisha.co.jp'],
+    path: /^\/en\/title\/\d+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['bilibili'],
+    hosts: ['manga.bilibili.com'],
+    path: /^\/detail\/mc\d+\/?$/,
+    region: 'CN',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['piccoma'],
+    hosts: ['piccoma.com', 'jp.piccoma.com'],
+    path: /^\/web\/product\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['comikey'],
+    hosts: ['comikey.com', 'www.comikey.com', 'br.comikey.com'],
+    path: /^\/comics\/[^/]+\/\d+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['kadocomi'],
+    hosts: ['comic-walker.com'],
+    path: /^\/contents\/detail\/[a-z0-9_-]+\/?$/i,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['yen press'],
+    hosts: ['yenpress.com', 'www.yenpress.com'],
+    path: /^\/\d+\/[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['yanmaga'],
+    hosts: ['yanmaga.jp'],
+    path: /^\/comics\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['k manga', 'kmanga'],
+    hosts: ['kmanga.kodansha.com'],
+    path: /^\/title\/\d+(?:\/episode\/\d+)?\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['pocket magazine'],
+    hosts: ['pocket.shonenmagazine.com'],
+    path: /^\/title\/\d+\/episode\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['comic days'],
+    hosts: ['comic-days.com'],
+    path: /^\/episode\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['seven seas entertainment'],
+    hosts: ['sevenseasentertainment.com', 'www.sevenseasentertainment.com'],
+    path: /^\/series\/[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['kodansha usa'],
+    hosts: ['kodansha.us', 'www.kodansha.us'],
+    path: /^\/series\/[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['mangaplaza'],
+    hosts: ['mangaplaza.com', 'www.mangaplaza.com'],
+    path: /^\/title\/\d+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['inkr'],
+    hosts: ['comics.inkr.com'],
+    path: /^\/title\/\d+-[^/]+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['omoi'],
+    hosts: ['omoi.com', 'www.omoi.com'],
+    path: /^\/series\/[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['manga up'],
+    hosts: ['global.manga-up.com'],
+    path: /^\/manga\/\d+\/?$/,
+    region: 'GLOBAL',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['mangas io', 'mangas.io'],
+    hosts: ['mangas.io', 'www.mangas.io'],
+    path: /^\/lire\/[^/]+\/?$/,
+    region: 'FR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['pixiv comic'],
+    hosts: ['comic.pixiv.net'],
+    path: /^\/works\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['tonari no young jump'],
+    hosts: ['tonarinoyj.jp'],
+    path: /^\/episode\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['big comics'],
+    hosts: ['bigcomics.jp'],
+    path: /^\/series\/[a-z0-9]+\/?$/i,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['ridibooks', 'ridi books'],
+    hosts: ['ridibooks.com', 'www.ridibooks.com'],
+    path: /^\/books\/\d+\/?$/,
+    region: 'KR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.kadokawa.com.tw'],
+    path: /^\/collections\/[^/]+\/products\/\d+\/?$/,
+    region: 'TW',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['ebook.tongli.com.tw'],
+    path: /^\/book\/?$/,
+    query: url => /^[a-f0-9-]+$/i.test(url.searchParams.get('id') || ''),
+    region: 'TW',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['zebrack-comic.shueisha.co.jp'],
+    path: /^\/title\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.shueisha.co.jp'],
+    path: /^\/books\/search\/search\.html\/?$/,
+    query: url => /^\d+$/.test(url.searchParams.get('seriesid') || ''),
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.normaeditorial.com'],
+    path: /^\/catalogo\/manga\/serie\/[^/]+\/?$/,
+    region: 'ES',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.darkhorse.com'],
+    path: /^\/books\/[^/]+\/[^/]+\/?$/,
+    region: 'US',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.glenat.com'],
+    path: /^\/glenat-manga\/series-[^/]+\/?$/,
+    region: 'FR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['magazine.younganimal.com'],
+    path: /^\/title\/?$/,
+    query: url => /^\d+$/.test(url.searchParams.get('id') || ''),
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.kodansha.co.jp'],
+    path: /^\/titles\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['shonenmagazine.com'],
+    path: /^\/special_page\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['ynjn.jp'],
+    path: /^\/title\/\d+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['shogakukan-comic.jp'],
+    path: /^\/book\/?$/,
+    query: url => /^\d{10,13}$/.test(url.searchParams.get('isbn') || ''),
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['morning.kodansha.co.jp'],
+    path: /^\/c\/[^/]+\.html$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['afternoon.kodansha.co.jp'],
+    path: /^\/c\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.pika.fr'],
+    path: /^\/livres-series-[^/]+\/?$/,
+    region: 'FR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['magazine.jp.square-enix.com'],
+    path: /^\/gfantasy\/story\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.nobi-nobi.fr'],
+    path: /^\/livres-series-[^/]+\/?$/,
+    region: 'FR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.ivrea.com.ar'],
+    path: /^\/titulo\/[^/]+\/?$/,
+    region: 'AR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['youngjump.jp'],
+    path: /^\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['kazemanga.fr'],
+    path: /^\/products\/\d+\/?$/,
+    region: 'FR',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['sp.shonenjump.com'],
+    path: /^\/p\/sp\/\d+\/[^/]+\/?$/,
+    region: 'JP',
+  },
+  {
+    name: 'Official publisher website',
+    aliases: ['official site'],
+    hosts: ['www.shogakukan.co.jp'],
+    path: /^\/books\/volume\/\d+\/?$/,
+    region: 'JP',
+  },
+];
+
 const CARD_FIELDS = `
   fragment ManhwaCardFields on Media {
     id
@@ -40,6 +452,7 @@ const CARD_FIELDS = `
     tags { name }
     meanScore
     coverImage { extraLarge large }
+    bannerImage
     siteUrl
     externalLinks { site url }
     trending
@@ -80,18 +493,21 @@ const DISCOVERY_QUERY = `
   ${CARD_FIELDS}
 `;
 
-const SEARCH_QUERY = `
-  query SearchManhwa($page: Int!, $perPage: Int!, $search: String, $genreIn: [String], $tagIn: [String], $countryOfOrigin: CountryCode) {
+function getSearchQuery(includeCountry) {
+  const countryVariable = includeCountry ? ', $countryOfOrigin: CountryCode' : '';
+  const countryArgument = includeCountry ? 'countryOfOrigin: $countryOfOrigin' : '';
+  return `
+  query SearchManhwa($page: Int!, $perPage: Int!, $search: String, $genreIn: [String], $tagIn: [String]${countryVariable}, $sort: [MediaSort]) {
     Page(page: $page, perPage: $perPage) {
       pageInfo { currentPage hasNextPage total }
       media(
         type: MANGA
         isAdult: false
-        countryOfOrigin: $countryOfOrigin
+        ${countryArgument}
         search: $search
         genre_in: $genreIn
         tag_in: $tagIn
-        sort: POPULARITY_DESC
+        sort: $sort
       ) {
         ...ManhwaCardFields
       }
@@ -99,6 +515,7 @@ const SEARCH_QUERY = `
   }
   ${CARD_FIELDS}
 `;
+}
 
 const DETAIL_QUERY = `
   query ManhwaDetails($id: Int!) {
@@ -181,19 +598,87 @@ function uniqueNames(values) {
 }
 
 export function getOfficialWebtoonUrl(manhwa) {
-  const links = Array.isArray(manhwa?.externalLinks) ? manhwa.externalLinks : [];
-  const webtoonLinks = links
-    .map(link => ({
-      site: typeof link?.site === 'string' ? link.site : '',
-      url: typeof link?.url === 'string' ? link.url : '',
-    }))
-    .filter(link => {
-      if (!/^https:\/\/(?:www\.)?webtoons\.com\//i.test(link.url)) return false;
-      return /webtoon/i.test(link.site) || link.url.includes('webtoons.com');
+  return getOfficialPlatforms(manhwa).find(platform => platform.name === 'WEBTOON')?.url || '';
+}
+
+function normalizeOfficialPlatform(link) {
+  if (!link || typeof link !== 'object' || link.verified === false) return null;
+  const site = normalizedText(link.site || link.name).replace(/[^a-z0-9]+/g, ' ').trim();
+  let url;
+  try {
+    url = new URL(link.url);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) {
+    return null;
+  }
+
+  const rule = OFFICIAL_PLATFORM_RULES.find(candidate =>
+    candidate.aliases.includes(site) &&
+    candidate.hosts.includes(url.hostname.toLowerCase()) &&
+    candidate.path.test(url.pathname) &&
+    (!candidate.query || candidate.query(url))
+  ) || (site === 'official publisher website'
+    ? OFFICIAL_PLATFORM_RULES.find(candidate =>
+      candidate.name === 'Official publisher website' &&
+      candidate.hosts.includes(url.hostname.toLowerCase()) &&
+      candidate.path.test(url.pathname) &&
+      (!candidate.query || candidate.query(url))
+    )
+    : null);
+  if (!rule) return null;
+
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(?:utm_.+|fbclid|gclid|ref|referrer|source|campaign|affiliate(?:_id)?)$/i.test(key)) {
+      url.searchParams.delete(key);
+    }
+  }
+  url.hash = '';
+
+  return {
+    name: rule.name,
+    url: url.href,
+    verified: true,
+    region: rule.region,
+  };
+}
+
+export function getOfficialPlatforms(manhwa) {
+  const sourceLinks = Array.isArray(manhwa?.externalLinks) && manhwa.externalLinks.length
+    ? manhwa.externalLinks
+    : Array.isArray(manhwa?.officialPlatforms)
+      ? manhwa.officialPlatforms.filter(platform => platform?.verified === true)
+      : [];
+  const platforms = [];
+  const seenNames = new Set();
+  const verified = sourceLinks.map(normalizeOfficialPlatform).filter(Boolean);
+  verified.sort((left, right) => {
+    const leftEnglishWebtoon = left.name === 'WEBTOON' && new URL(left.url).pathname.startsWith('/en/');
+    const rightEnglishWebtoon = right.name === 'WEBTOON' && new URL(right.url).pathname.startsWith('/en/');
+    return Number(rightEnglishWebtoon) - Number(leftEnglishWebtoon);
+  });
+  for (const platform of verified) {
+    if (!platform || seenNames.has(platform.name)) continue;
+    seenNames.add(platform.name);
+    platforms.push(platform);
+  }
+
+  if (Number(manhwa?.id) === FEATURED_MANHWA_ID && !seenNames.has('WEBTOON')) {
+    platforms.unshift({
+      name: 'WEBTOON',
+      url: OFFICIAL_FEATURED_URL,
+      verified: true,
+      region: 'GLOBAL',
     });
-  return webtoonLinks.find(link => /^https:\/\/(?:www\.)?webtoons\.com\/en\//i.test(link.url))?.url
-    || webtoonLinks[0]?.url
-    || '';
+  }
+  return platforms;
+}
+
+export function getOfficialPlatformButtonText(platform) {
+  if (platform?.name === 'Official publisher website') return 'Visit Official Site';
+  if (platform?.name === 'Lezhin Comics') return 'Read on Lezhin';
+  return `Read on ${platform?.name || 'official platform'}`;
 }
 
 function numericValue(value) {
@@ -330,6 +815,15 @@ export function normalizeManhwa(media) {
   const contributors = getContributors(media.staff);
   const tags = getTagNames(media.tags);
   const image = media.coverImage?.extraLarge || media.coverImage?.large || '';
+  const externalLinks = Array.isArray(media.externalLinks)
+    ? media.externalLinks
+      .filter(link => link && typeof link === 'object')
+      .map(link => ({
+        site: typeof link.site === 'string' ? link.site : '',
+        url: typeof link.url === 'string' ? link.url : '',
+      }))
+      .filter(link => link.url)
+    : [];
 
   return {
     id: Number(media.id) || 0,
@@ -356,16 +850,10 @@ export function normalizeManhwa(media) {
     releaseYear: numericValue(media.startDate?.year),
     rating: numericValue(media.meanScore ?? media.rating),
     coverImage: typeof image === 'string' ? image : '',
+    bannerImage: typeof media.bannerImage === 'string' ? media.bannerImage : '',
     siteUrl: typeof media.siteUrl === 'string' ? media.siteUrl : '',
-    externalLinks: Array.isArray(media.externalLinks)
-      ? media.externalLinks
-        .filter(link => link && typeof link === 'object')
-        .map(link => ({
-          site: typeof link.site === 'string' ? link.site : '',
-          url: typeof link.url === 'string' ? link.url : '',
-        }))
-        .filter(link => link.url)
-      : [],
+    externalLinks,
+    officialPlatforms: getOfficialPlatforms({ id: media.id, externalLinks }),
     trending: numericValue(media.trending),
     popularity: numericValue(media.popularity),
     startDate: media.startDate || null,
@@ -519,6 +1007,21 @@ function interleaveComics(primary, secondary, limit = Infinity) {
   return merged;
 }
 
+function uniqueComics(items) {
+  const seenIds = new Set();
+  const seenTitles = new Set();
+  return items.filter(item => {
+    const id = item.provider === 'mangadex'
+      ? `mangadex:${String(item.providerId || '').toLowerCase()}`
+      : `anilist:${item.id}`;
+    const title = normalizedText(item.title).replace(/[^\p{L}\p{N}]+/gu, '');
+    if (seenIds.has(id) || (title && seenTitles.has(title))) return false;
+    seenIds.add(id);
+    if (title) seenTitles.add(title);
+    return true;
+  });
+}
+
 function normalizeGenre(genre) {
   const value = String(genre || '').trim();
   if (value && !GENRES.has(value)) throw new TypeError(`Unsupported comic genre: ${value}`);
@@ -612,9 +1115,9 @@ export async function getManhwaDiscovery() {
   }
   const trending = normalizeResults(data.trending?.media);
   const popular = normalizeResults(data.popular?.media);
-  const recommended = featured.recommendations.filter(item =>
+  const recommended = uniqueComics(featured.recommendations.filter(item =>
     item.type === 'MANGA' && !['NOVEL', 'LIGHT_NOVEL'].includes(item.format) && item.id !== featured.id
-  );
+  ));
   const recent = normalizeResults(data.recent?.media);
   const mangaDexErrors = [];
   let mangaDexResult = null;
@@ -655,6 +1158,7 @@ export async function searchManhwa({
   genre = '',
   country = '',
   contentType = '',
+  sort = 'popular',
   page = 1,
   perPage = 24,
 } = {}) {
@@ -664,6 +1168,12 @@ export async function searchManhwa({
   const normalizedContentType = normalizeContentType(contentType || intent.contentType);
   const safePage = Math.max(1, Math.floor(Number(page) || 1));
   const safePerPage = Math.min(50, Math.max(1, Math.floor(Number(perPage) || 24)));
+  const apiSort = {
+    popular: ['POPULARITY_DESC'],
+    rating: ['SCORE_DESC'],
+    latest: ['ID_DESC'],
+    title: ['TITLE_ENGLISH'],
+  }[sort] || ['POPULARITY_DESC'];
   const search = String(query || '').trim();
   const apiSearch = Object.keys(intent).length ? '' : search;
   const apiCountry = /^[A-Z]{2}$/.test(normalizedCountry) ? normalizedCountry : null;
@@ -675,11 +1185,12 @@ export async function searchManhwa({
     search: apiSearch || null,
     genreIn: normalizedGenre && normalizedGenre !== 'Isekai' ? [normalizedGenre] : null,
     tagIn: normalizedGenre === 'Isekai' ? ['Isekai'] : null,
-    countryOfOrigin: apiCountry,
+    sort: apiSort,
   };
+  if (apiCountry) variables.countryOfOrigin = apiCountry;
   const key = `search:${JSON.stringify(variables)}`;
   const requests = [
-    cachedQuery(key, SEARCH_QUERY, variables),
+    cachedQuery(key, getSearchQuery(Boolean(apiCountry)), variables),
   ];
   if (includeMangaDex) {
     requests.push(cachedValue(
@@ -704,7 +1215,7 @@ export async function searchManhwa({
   const rawItems = Array.isArray(aniListResult?.data?.Page?.media) ? aniListResult.data.Page.media : [];
   const aniListItems = normalizeResults(rawItems);
   const mangaDexItems = normalizeMangaDexResults(mangaDexResult?.data?.data);
-  const items = interleaveComics(aniListItems, mangaDexItems);
+  const items = uniqueComics(interleaveComics(aniListItems, mangaDexItems));
   const matchingItems = filterComicsByContentType(
     filterComicsByCountry(filterManhwaByGenre(items, normalizedGenre), normalizedCountry),
     normalizedContentType
@@ -769,9 +1280,9 @@ export async function getManhwaDetailsBySlug(slug) {
       if (cachedItem?.contentType === 'Manhwa' && cachedItem.id === FEATURED_MANHWA_ID) {
         return {
           item: cachedItem,
-          recommendations: cachedItem.recommendations.filter(candidate =>
+          recommendations: uniqueComics(cachedItem.recommendations.filter(candidate =>
             candidate.type === 'MANGA' && !['NOVEL', 'LIGHT_NOVEL'].includes(candidate.format) && candidate.id !== cachedItem.id
-          ),
+          )),
           stale: discoveryCache.expiresAt < Date.now(),
           cached: true,
         };
@@ -817,9 +1328,9 @@ export async function getManhwaDetailsBySlug(slug) {
   }
   return {
     item,
-    recommendations: item.recommendations.filter(candidate =>
+    recommendations: uniqueComics(item.recommendations.filter(candidate =>
       candidate.type === 'MANGA' && !['NOVEL', 'LIGHT_NOVEL'].includes(candidate.format) && candidate.id !== item.id
-    ),
+    )),
     stale: result.stale,
     cached: result.cached,
   };
