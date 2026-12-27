@@ -245,7 +245,7 @@ export function normalizeJikanAnime(item, kind = 'anime') {
   return {
     id: malId ? `jikan-${malId}` : baseSlug,
     malId: Number.isInteger(malId) && malId > 0 ? malId : null,
-    slug: malId ? `${baseSlug}--${malId}` : baseSlug,
+    slug: baseSlug,
     source: 'jikan',
     sourceLabel: 'Jikan / MyAnimeList data',
     title,

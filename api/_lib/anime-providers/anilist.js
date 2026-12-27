@@ -179,9 +179,12 @@ export function createAniListProvider({
     return post(buildAniListQuery(operation, variables), variables);
   }
 
-  function listResult(data, kind = 'anime') {
+  function listResult(data, kind = 'anime', { preserveSlugCollisions = false } = {}) {
     const page = data?.Page;
-    const items = deduplicateAnime((page?.media || []).map(item => normalizeAniListAnime(item, kind)).filter(Boolean));
+    const items = deduplicateAnime(
+      (page?.media || []).map(item => normalizeAniListAnime(item, kind)).filter(Boolean),
+      { preserveSlugCollisions }
+    );
     return {
       items,
       pagination: {
@@ -206,6 +209,7 @@ export function createAniListProvider({
       year = '',
       orderBy = 'popularity',
       sort = 'asc',
+      preserveSlugCollisions = false,
     } = {}) {
       const search = String(query).trim().slice(0, 100);
       const genreNames = [...new Set([
@@ -235,7 +239,7 @@ export function createAniListProvider({
         sort: [sortMap[String(orderBy).toLowerCase()] || 'POPULARITY'],
       };
       const data = await execute('search', variables);
-      return listResult(data);
+      return listResult(data, 'anime', { preserveSlugCollisions });
     },
     async details(id, malId = null) {
       const anilistId = positiveInteger(id);

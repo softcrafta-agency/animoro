@@ -95,9 +95,12 @@ export function createJikanProvider({
     return request;
   }
 
-  function listResult(payload, kind = 'anime') {
+  function listResult(payload, kind = 'anime', { preserveSlugCollisions = false } = {}) {
     return {
-      items: deduplicateAnime((payload.data || []).map(item => normalizeJikanAnime(item, kind)).filter(Boolean)),
+      items: deduplicateAnime(
+        (payload.data || []).map(item => normalizeJikanAnime(item, kind)).filter(Boolean),
+        { preserveSlugCollisions }
+      ),
       pagination: payload.pagination || {},
     };
   }
@@ -112,6 +115,7 @@ export function createJikanProvider({
       orderBy = '',
       order_by = '',
       sort = '',
+      preserveSlugCollisions = false,
     } = {}) {
       const payload = await fetchPayload({
         resource: 'anime',
@@ -123,7 +127,7 @@ export function createJikanProvider({
         order_by: orderBy || order_by,
         sort,
       });
-      return listResult(payload);
+      return listResult(payload, 'anime', { preserveSlugCollisions });
     },
     async details(id) {
       const malId = Number(id);

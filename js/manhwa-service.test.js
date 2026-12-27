@@ -20,6 +20,7 @@ const {
   getCountryName,
   getManhwaPath,
   getManhwaSlug,
+  getOfficialWebtoonUrl,
   isConfirmedManhwa,
   normalizeManhwa,
   OFFICIAL_FEATURED_URL,
@@ -156,6 +157,20 @@ test('normalizes alternative titles, contributors, status, and slug', () => {
   assert.equal(normalized.releaseYear, 2020);
   assert.equal(normalized.rating, 84);
   assert.equal(getManhwaSlug(normalized), 'the-greatest-estate-developer');
+});
+
+test('selects a safe English official WEBTOON link from normalized metadata', () => {
+  const normalized = normalizeManhwa(manhwaRecord({
+    externalLinks: [
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/es/fantasy/the-greatest-estate-developer/list?title_no=7948' },
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596' },
+    ],
+  }));
+
+  assert.equal(
+    getOfficialWebtoonUrl(normalized),
+    'https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596',
+  );
 });
 
 test('preserves the featured title details route and official WEBTOON destination', async () => {

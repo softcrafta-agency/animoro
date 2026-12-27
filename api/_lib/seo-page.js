@@ -5,7 +5,14 @@ import { renderArticleList } from './article-list-html.js';
 import { getCategoryMetadata } from '../../js/category-seo.js';
 import { isValidArticleSlug } from '../../js/article-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
-import { getAnimeCanonicalUrl, isValidAnimeDetailSlug } from '../../js/anime-url.js';
+import {
+  getAnimeCanonicalUrl,
+  getAnimePath,
+  getAnimeSlug,
+  isValidAnimeDetailSlug,
+  isValidAnimeSlug,
+  normalizeAnimeSlug,
+} from '../../js/anime-url.js';
 import { getUpcomingAnimeCanonicalUrl } from '../../js/upcoming-url.js';
 import { formatAuthorDisplayName, isValidAuthorSlug } from '../../js/author-data.js';
 import { normalizeAnime } from '../../js/anime-api.js';
@@ -42,6 +49,15 @@ const TEMPLATES = {
   manhwa: resolve(process.cwd(), 'dist', 'manhwa.html'),
 };
 const ANIME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*--([1-9]\d*)$/i;
+const ANIME_DETAIL_FIELDS = [
+  'id', 'malId', 'anilistId', 'slug', 'title', 'titleEnglish', 'titleRomaji', 'titleNative',
+  'englishTitle', 'japaneseTitle', 'alternativeTitles', 'coverImage', 'poster', 'bannerImage',
+  'synopsis', 'description', 'shortDescription', 'genres', 'themes', 'type', 'status',
+  'releaseStatus', 'releaseDate', 'releaseDatePrecision', 'releaseDateSource', 'releaseYear',
+  'season', 'rating', 'ratingProvider', 'ratingScale', 'scoredBy', 'popularity', 'episodes',
+  'studio', 'producers', 'sourceMaterial', 'ageRating', 'trailerUrl', 'malUrl', 'broadcast',
+  'airing', 'nextEpisode', 'duration', 'airedLabel', 'relations', 'streaming',
+];
 const TENRAI_TIMEOUT_MS = 10000;
 const CATEGORY_PAGE_SIZE = 9;
 const MAX_CATEGORY_PAGE = 100;
@@ -68,6 +84,13 @@ function sendHtml(response, statusCode, html, cacheControl = 'no-store') {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.statusCode = statusCode;
   return response.end(html);
+}
+
+function redirectAnime(response, path) {
+  response.setHeader('Location', path);
+  response.setHeader('Cache-Control', 'public, max-age=86400');
+  response.statusCode = 301;
+  return response.end('');
 }
 
 function errorDocument(statusCode) {
@@ -108,6 +131,17 @@ function addStructuredData(html, id, value) {
   return html.replace(/<\/head>/i, `${script}\n</head>`);
 }
 
+function addAnimeDetailData(html, anime) {
+  const data = Object.fromEntries(ANIME_DETAIL_FIELDS
+    .filter(field => anime[field] !== undefined)
+    .map(field => [field, anime[field]]));
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  const script = `<script id="animeDetailData" type="application/json">${json}</script>`;
+  return /<\/body>/i.test(html)
+    ? html.replace(/<\/body>/i, `${script}\n</body>`)
+    : `${html}${script}`;
+}
+
 function createCategoryBreadcrumbSchema(category, canonical) {
   return {
     '@context': 'https://schema.org',
@@ -126,6 +160,7 @@ function setSeoMetadata(template, { title, description, canonical }) {
   html = setMeta(html, 'property', 'og:title', title);
   html = setMeta(html, 'property', 'og:description', description);
   html = setMeta(html, 'property', 'og:url', canonical);
+  html = setMeta(html, 'name', 'twitter:url', canonical);
   html = setMeta(html, 'name', 'twitter:card', 'summary_large_image');
   html = setMeta(html, 'name', 'twitter:title', title);
   html = setMeta(html, 'name', 'twitter:description', description);
@@ -208,78 +243,166 @@ function renderUpcomingDetails(anime) {
   };
 }
 
-async function loadAnimeBySlug(slug, { firestore, fetchImpl }) {
-  const match = ANIME_ID_PATTERN.exec(slug);
-  let manual = null;
-  if (firestore) {
-    const snapshot = await firestore.collection('anime')
-      .where('visibility', '==', 'published')
-      .where('slug', '==', slug)
-      .limit(1)
-      .get();
-    const document = snapshot.docs.find(item =>
-      item.data()?.visibility === 'published' && item.data()?.slug === slug
-    );
-    manual = document ? { id: document.id, source: 'manual', sourceLabel: 'Animoro editorial', ...document.data() } : null;
-  }
-  if (match) {
-    let providerAnime = null;
-    let providerError = null;
-    try {
-      const cache = new AnimeCache();
-      const service = createAnimeService({
-        anilist: createAniListProvider({ fetchImpl }),
-        jikan: createJikanProvider({ fetchImpl }),
-        cache,
-        ttl: ANIME_CACHE_TTL,
-      });
-      const result = await service.details(null, Number(match[1]));
-      providerAnime = result?.item || null;
-    } catch (error) {
-      providerError = error;
-    }
+function createProviderService(fetchImpl) {
+  return createAnimeService({
+    anilist: createAniListProvider({ fetchImpl }),
+    jikan: createJikanProvider({ fetchImpl }),
+    cache: new AnimeCache(),
+    ttl: ANIME_CACHE_TTL,
+  });
+}
 
-    if (!providerAnime) {
-      try {
-        const url = getTenraiRequestUrl({ resource: 'detail', id: match[1] });
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), TENRAI_TIMEOUT_MS);
-        try {
-          const response = await fetchImpl(url, {
-            headers: { Accept: 'application/json' },
-            signal: controller.signal,
-          });
-          if (response.status === 404) return manual ? mergeManualAnimeDetail(null, manual) : null;
-          if (!response.ok) {
-            const error = new Error(`Anime provider request failed (${response.status}).`);
-            error.status = response.status >= 500 || response.status === 429 ? 503 : 502;
-            throw error;
-          }
-          const payload = await response.json();
-          if (!isValidTenraiPayload(payload, 'detail')) {
-            throw new Error('Anime provider returned an invalid detail response.');
-          }
-          if (Number(payload.data.mal_id) !== Number(match[1])) return null;
-          providerAnime = normalizeAnime(payload.data);
-        } finally {
-          clearTimeout(timeout);
-        }
-      } catch (error) {
-        if (manual) return mergeManualAnimeDetail(null, manual);
-        if (providerError?.type === 'ProvidersUnavailable' || error.status === 503) {
-          const unavailable = new Error('Anime detail providers are temporarily unavailable.');
-          unavailable.status = 503;
-          throw unavailable;
-        }
+function isPublishedAnime(record) {
+  return record?.visibility === 'published' &&
+    record.deleted !== true &&
+    record.isDeleted !== true &&
+    record.deletedAt == null &&
+    record.isPrivate !== true &&
+    record.private !== true &&
+    record.isPublic !== false &&
+    record.public !== false &&
+    !['draft', 'private', 'deleted', 'archived'].includes(record.status);
+}
+
+async function loadPublishedAnimeRecords(firestore) {
+  if (!firestore) return [];
+  const snapshot = await firestore.collection('anime')
+    .where('visibility', '==', 'published')
+    .get();
+  return snapshot.docs
+    .map(document => ({ ...document.data(), id: document.id, source: 'manual', sourceLabel: 'Animoro editorial' }))
+    .filter(isPublishedAnime);
+}
+
+async function loadAnimeByMalId(malId, { fetchImpl, service }) {
+  let providerError = null;
+  try {
+    const result = await service.details(null, Number(malId));
+    const anime = result?.item || null;
+    if (anime?.malId && Number(anime.malId) !== Number(malId)) return null;
+    if (anime) return anime;
+  } catch (error) {
+    providerError = error;
+  }
+
+  try {
+    const url = getTenraiRequestUrl({ resource: 'detail', id: malId });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TENRAI_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        const error = new Error(`Anime provider request failed (${response.status}).`);
+        error.status = response.status >= 500 || response.status === 429 ? 503 : 502;
         throw error;
       }
+      const payload = await response.json();
+      if (!isValidTenraiPayload(payload, 'detail')) {
+        throw new Error('Anime provider returned an invalid detail response.');
+      }
+      if (Number(payload.data.mal_id) !== Number(malId)) return null;
+      return normalizeAnime(payload.data);
+    } finally {
+      clearTimeout(timeout);
     }
-
-    if (!providerAnime) return manual ? mergeManualAnimeDetail(null, manual) : null;
-    if (providerAnime.malId && Number(providerAnime.malId) !== Number(match[1])) return null;
-    return mergeManualAnimeDetail(providerAnime, manual);
+  } catch (error) {
+    if (error.status === 404) return null;
+    if (providerError?.type === 'ProvidersUnavailable' || error.status === 503) {
+      const unavailable = new Error('Anime detail providers are temporarily unavailable.');
+      unavailable.status = 503;
+      throw unavailable;
+    }
+    throw error;
   }
-  return manual;
+}
+
+async function loadAnimeByCleanSlug(slug, { fetchImpl, service }) {
+  let providerError = null;
+  try {
+    const result = await service.search({
+      query: slug,
+      limit: 50,
+      preserveSlugCollisions: true,
+    });
+    const matches = (result?.items || []).filter(anime => getAnimeSlug(anime) === slug);
+    const identities = new Map(matches.map(anime => [
+      anime.malId ? `mal:${anime.malId}` : `anilist:${anime.anilistId}`,
+      anime,
+    ]));
+    if (identities.size > 1) return null;
+    const match = identities.values().next().value;
+    if (match) {
+      const detailed = await service.details(match.anilistId, match.malId);
+      const anime = detailed?.item || match;
+      return getAnimeSlug(anime) === slug ? anime : null;
+    }
+  } catch (error) {
+    providerError = error;
+  }
+
+  try {
+    const url = getTenraiRequestUrl({ resource: 'anime', q: slug, page: 1, limit: 50 });
+    const response = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(TENRAI_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const error = new Error(`Anime provider request failed (${response.status}).`);
+      error.status = response.status >= 500 || response.status === 429 ? 503 : response.status;
+      throw error;
+    }
+    const payload = await response.json();
+    if (!isValidTenraiPayload(payload, 'anime')) {
+      throw new Error('Anime provider returned an invalid anime search response.');
+    }
+    const matches = payload.data.map(item => normalizeAnime(item))
+      .filter(anime => getAnimeSlug(anime) === slug);
+    const identities = new Map(matches.map(anime => [`mal:${anime.malId}`, anime]));
+    if (identities.size > 1) return null;
+    return identities.values().next().value || null;
+  } catch (error) {
+    if (error.status === 404) return null;
+    if (providerError?.type === 'ProvidersUnavailable' || error.status === 503) {
+      const unavailable = new Error('Anime detail providers are temporarily unavailable.');
+      unavailable.status = 503;
+      throw unavailable;
+    }
+    throw error;
+  }
+}
+
+async function loadAnimeBySlug(slug, { firestore, fetchImpl }) {
+  const legacyMatch = ANIME_ID_PATTERN.exec(slug);
+  const canonicalSlug = legacyMatch ? normalizeAnimeSlug(slug) : slug;
+  if (!isValidAnimeSlug(canonicalSlug)) return null;
+  const records = await loadPublishedAnimeRecords(firestore);
+  const matchingManualRecords = records.filter(record =>
+    legacyMatch
+      ? Number(record.malId) === Number(legacyMatch[1]) ||
+        (!Number(record.malId) && record.slug === slug)
+      : typeof record.slug === 'string' && getAnimeSlug(record) === canonicalSlug
+  );
+  if (matchingManualRecords.length > 1) return null;
+  const manual = matchingManualRecords[0] || null;
+  const service = createProviderService(fetchImpl);
+
+  if (legacyMatch) {
+    let providerAnime;
+    try {
+      providerAnime = await loadAnimeByMalId(legacyMatch[1], { fetchImpl, service });
+    } catch (error) {
+      if (!manual) throw error;
+    }
+    if (providerAnime?.malId && Number(providerAnime.malId) !== Number(legacyMatch[1])) return null;
+    if (providerAnime) return mergeManualAnimeDetail(providerAnime, manual);
+    return manual ? mergeManualAnimeDetail(null, manual) : null;
+  }
+  if (manual) return manual;
+  return loadAnimeByCleanSlug(canonicalSlug, { fetchImpl, service });
 }
 
 async function loadUpcomingBySlug(firestore, slug) {
@@ -512,11 +635,21 @@ export function createSeoPageHandler({
           ? await loadAnimeBySlug(slug, { firestore, fetchImpl })
           : await loadUpcomingBySlug(firestore, slug);
         if (!record) return sendHtml(response, 404, request.method === 'HEAD' ? '' : errorDocument(404));
+        if (type === 'anime') {
+          const canonicalPath = getAnimePath(record);
+          if (slug !== canonicalPath.slice('/anime/'.length)) {
+            return redirectAnime(response, canonicalPath);
+          }
+        }
         const metadata = type === 'anime' ? renderAnimeDetails(record) : renderUpcomingDetails(record);
         const canonical = type === 'anime'
           ? getAnimeCanonicalUrl(record)
           : getUpcomingAnimeCanonicalUrl(record);
         html = setSeoMetadata(template, { ...metadata, canonical });
+        if (type === 'anime') {
+          const robots = record.seo?.robots || record.robots || 'index, follow';
+          html = setMeta(html, 'name', 'robots', robots);
+        }
         const image = getSeoImageUrl(record.coverImage || record.poster);
         const shareImage = image || DEFAULT_SOCIAL_IMAGE;
         const imageAlt = image ? `${record.title || 'Anime'} poster` : 'Animoro logo';
@@ -534,6 +667,7 @@ export function createSeoPageHandler({
           // The catalogue's ItemList and FAQ schema describe /anime-list, not this title.
           html = html.replace(/\s*<script id="(?:animeListJsonLd|animeFaqJsonLd)" type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
           html = addStructuredData(html, 'animeDetailJsonLd', createAnimeStructuredData({ ...record, slug: record.slug || slug }));
+          html = addAnimeDetailData(html, record);
         } else {
           html = replaceElementContents(html, 'upcomingDetail', metadata.content);
           html = hideElement(html, 'upcomingPageHeader');

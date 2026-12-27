@@ -50,9 +50,8 @@ function releaseYearFromJikan(item) {
   return year;
 }
 
-function stableSlug(title, malId) {
-  const base = normalizeAnimeSlug(title) || 'anime';
-  return malId ? `${base}--${malId}` : base;
+function stableSlug(title) {
+  return normalizeAnimeSlug(title) || 'anime';
 }
 
 export function normalizeAniListAnime(item, kind = 'anime') {
@@ -91,7 +90,7 @@ export function normalizeAniListAnime(item, kind = 'anime') {
     japaneseTitle: titleNative,
     englishTitle: titleEnglish,
     alternativeTitles: uniqueStrings([titleEnglish, titleRomaji, titleNative].filter(value => value !== title)),
-    slug: stableSlug(titleEnglish || titleRomaji || titleNative, malId),
+    slug: stableSlug(titleEnglish || titleRomaji || titleNative),
     coverImage,
     poster: coverImage,
     bannerImage,
@@ -154,7 +153,7 @@ export function normalizeJikanAnime(item, kind = 'anime') {
     japaneseTitle: text(item.title_japanese),
     englishTitle: text(item.title_english),
     alternativeTitles: uniqueStrings((Array.isArray(item.titles) ? item.titles : []).map(entry => entry?.title)),
-    slug: stableSlug(item.title_english || item.title || title, malId),
+    slug: stableSlug(item.title_english || item.title || title),
     coverImage,
     poster: coverImage,
     bannerImage: '',
@@ -185,9 +184,9 @@ export function normalizeJikanAnime(item, kind = 'anime') {
   };
 }
 
-export function deduplicateAnime(items) {
+export function deduplicateAnime(items, { preserveSlugCollisions = false } = {}) {
   const seen = new Set();
-  return (Array.isArray(items) ? items : []).filter(item => {
+  const uniqueById = (Array.isArray(items) ? items : []).filter(item => {
     if (!item || typeof item !== 'object') return false;
     const key = item.malId
       ? `mal:${item.malId}`
@@ -200,4 +199,13 @@ export function deduplicateAnime(items) {
     seen.add(key);
     return true;
   });
+  const slugCounts = new Map();
+  for (const item of uniqueById) {
+    const slug = normalizeAnimeSlug(item.slug || item.title);
+    slugCounts.set(slug, (slugCounts.get(slug) || 0) + 1);
+  }
+  if (preserveSlugCollisions) return uniqueById;
+  return uniqueById.filter(item =>
+    slugCounts.get(normalizeAnimeSlug(item.slug || item.title)) === 1
+  );
 }

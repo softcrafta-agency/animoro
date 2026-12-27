@@ -58,7 +58,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.match(xml, /<lastmod>2026-10-01<\/lastmod>/);
   assert.match(xml, /<lastmod>2026-09-30<\/lastmod>/);
   assert.doesNotMatch(xml, /draft-1|not-public|category=Private/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 42);
+  assert.equal((xml.match(/<loc>/g) || []).length, 43);
 });
 
 test('escapes XML characters in public URLs and omits invalid lastmod values', () => {
@@ -79,7 +79,7 @@ test('escapes XML characters in public URLs and omits invalid lastmod values', (
   assert.match(xml, /category=Drama%20%26%20%3CReviews%3E/);
   assert.doesNotMatch(xml, /<lastmod>/);
   assert.doesNotMatch(xml, /<loc>[^<]*&(?!amp;|lt;|gt;|quot;|apos;)/);
-  assert.equal((xml.match(/<loc>/g) || []).length, 40);
+  assert.equal((xml.match(/<loc>/g) || []).length, 41);
 });
 
 test('includes eligible discovery paths and de-duplicates sitemap URLs', () => {
@@ -94,7 +94,7 @@ test('includes eligible discovery paths and de-duplicates sitemap URLs', () => {
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/year\/2026<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/top-rated<\/loc>/);
   assert.equal((xml.match(/\/anime\/genre\/action/g) || []).length, 1);
-  assert.equal((xml.match(/<loc>/g) || []).length, 41);
+  assert.equal((xml.match(/<loc>/g) || []).length, 42);
 });
 
 test('sitemap includes only verified public Live event detail pages', () => {
@@ -217,26 +217,26 @@ test('adds only published anime to the sitemap using slug URLs', () => {
   assert.doesNotMatch(xml, /draft-id|private-anime|search\.html/);
 });
 
-test('uses the same ID-qualified anime canonical in the sitemap as the detail renderer', () => {
+test('uses clean anime canonicals and excludes mismatched canonical URLs', () => {
   const xml = buildSitemap([], [], [
     { slug: 'naruto', malId: 20, visibility: 'published' },
     {
       slug: 'kaguya-sama',
       malId: 456,
       visibility: 'published',
-      seo: { canonicalUrl: 'https://www.animoro.in/anime/kaguya-sama--456' },
+      seo: { canonicalUrl: 'https://www.animoro.in/anime/kaguya-sama' },
     },
     {
       slug: 'noncanonical-anime',
       malId: 789,
       visibility: 'published',
-      canonicalUrl: 'https://www.animoro.in/anime/another-title--789',
+      canonicalUrl: 'https://www.animoro.in/anime/another-title',
     },
   ]);
 
-  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/naruto--20<\/loc>/);
-  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/kaguya-sama--456<\/loc>/);
-  assert.doesNotMatch(xml, /\/anime\/naruto<\/loc>|noncanonical-anime/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/naruto<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/anime\/kaguya-sama<\/loc>/);
+  assert.doesNotMatch(xml, /noncanonical-anime/);
 });
 
 test('includes published upcoming records and excludes private or deleted public-looking records', () => {
@@ -263,7 +263,7 @@ test('includes published upcoming records and excludes private or deleted public
 
   assert.match(xml, /https:\/\/www\.animoro\.in\/blog\/public-story/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/anime\/public-anime/);
-  assert.match(xml, /https:\/\/www\.animoro\.in\/anime\/naruto--20/);
+  assert.match(xml, /https:\/\/www\.animoro.in\/anime\/naruto/);
   assert.match(xml, /https:\/\/www\.animoro\.in\/upcoming-anime\/public-upcoming/);
   assert.match(xml, /<lastmod>2026-11-15<\/lastmod>/);
   assert.doesNotMatch(xml, /deleted-story|private-story|archived-story|deleted-anime|private-anime|deleted-upcoming|draft-upcoming/);

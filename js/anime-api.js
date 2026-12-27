@@ -43,7 +43,7 @@ function normalizeUnifiedAnime(item, kind = 'anime') {
   const title = String(item.title || item.titleEnglish || item.titleRomaji || 'Untitled anime').trim();
   const anilistId = Number(item.anilistId);
   const slug = typeof item.slug === 'string' && item.slug
-    ? item.slug
+    ? normalizeAnimeSlug(item.slug)
     : normalizeAnimeSlug(title);
   const coverImage = String(item.coverImage || item.poster || item.image || '');
   return {
@@ -307,7 +307,7 @@ export function normalizeAnime(item, kind = 'anime') {
   return {
     id: Number.isInteger(malId) && malId > 0 ? `tenrai-${malId}` : slugBase,
     malId: Number.isInteger(malId) && malId > 0 ? malId : null,
-    slug: Number.isInteger(malId) && malId > 0 ? `${slugBase}--${malId}` : slugBase,
+    slug: slugBase,
     source: 'tenrai',
     sourceLabel: 'Tenrai / MyAnimeList catalogue data',
     title,
@@ -685,7 +685,7 @@ export async function getAnimeDirectory(options = {}) {
 
 function deduplicateAnimeItems(items) {
   const seen = new Set();
-  return (Array.isArray(items) ? items : []).filter(item => {
+  const uniqueById = (Array.isArray(items) ? items : []).filter(item => {
     const key = item?.malId
       ? `mal:${item.malId}`
       : item?.anilistId
@@ -697,6 +697,14 @@ function deduplicateAnimeItems(items) {
     seen.add(key);
     return true;
   });
+  const slugCounts = new Map();
+  for (const item of uniqueById) {
+    const slug = normalizeAnimeSlug(item?.slug || item?.title);
+    slugCounts.set(slug, (slugCounts.get(slug) || 0) + 1);
+  }
+  return uniqueById.filter(item =>
+    slugCounts.get(normalizeAnimeSlug(item?.slug || item?.title)) === 1
+  );
 }
 
 export async function getTopAnime(limit = 6) {
@@ -883,9 +891,6 @@ export async function getAnimeDetails(malId) {
       anime.slug = typeof anime.slug === 'string' && anime.slug
         ? anime.slug
         : normalizeAnimeSlug(anime.title);
-    }
-    if (anime.slug && !anime.slug.endsWith(`--${id}`)) {
-      anime.slug = `${anime.slug}--${id}`;
     }
     return { anime, stale: Boolean(payload.stale) };
   } catch (error) {

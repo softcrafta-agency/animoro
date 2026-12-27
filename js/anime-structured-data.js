@@ -9,6 +9,7 @@ export function createAnimeStructuredData(anime) {
     '@id': `${url}#work`,
     name: anime?.title || 'Anime',
     url,
+    mainEntityOfPage: { '@id': url },
     genre: (anime?.genres || []).slice(0, 8),
   };
   if (anime?.alternativeTitles?.length) work.alternateName = anime.alternativeTitles.slice(0, 5);

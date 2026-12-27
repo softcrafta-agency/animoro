@@ -41,6 +41,7 @@ const CARD_FIELDS = `
     meanScore
     coverImage { extraLarge large }
     siteUrl
+    externalLinks { site url }
     trending
     popularity
     startDate { year month day }
@@ -177,6 +178,22 @@ function comicNotFoundError(message) {
 
 function uniqueNames(values) {
   return [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
+}
+
+export function getOfficialWebtoonUrl(manhwa) {
+  const links = Array.isArray(manhwa?.externalLinks) ? manhwa.externalLinks : [];
+  const webtoonLinks = links
+    .map(link => ({
+      site: typeof link?.site === 'string' ? link.site : '',
+      url: typeof link?.url === 'string' ? link.url : '',
+    }))
+    .filter(link => {
+      if (!/^https:\/\/(?:www\.)?webtoons\.com\//i.test(link.url)) return false;
+      return /webtoon/i.test(link.site) || link.url.includes('webtoons.com');
+    });
+  return webtoonLinks.find(link => /^https:\/\/(?:www\.)?webtoons\.com\/en\//i.test(link.url))?.url
+    || webtoonLinks[0]?.url
+    || '';
 }
 
 function numericValue(value) {
@@ -340,6 +357,15 @@ export function normalizeManhwa(media) {
     rating: numericValue(media.meanScore ?? media.rating),
     coverImage: typeof image === 'string' ? image : '',
     siteUrl: typeof media.siteUrl === 'string' ? media.siteUrl : '',
+    externalLinks: Array.isArray(media.externalLinks)
+      ? media.externalLinks
+        .filter(link => link && typeof link === 'object')
+        .map(link => ({
+          site: typeof link.site === 'string' ? link.site : '',
+          url: typeof link.url === 'string' ? link.url : '',
+        }))
+        .filter(link => link.url)
+      : [],
     trending: numericValue(media.trending),
     popularity: numericValue(media.popularity),
     startDate: media.startDate || null,

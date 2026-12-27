@@ -2,6 +2,7 @@ import {
   FEATURED_MANHWA_ID,
   getManhwaSlug,
   getManhwaPath,
+  getOfficialWebtoonUrl,
   OFFICIAL_FEATURED_URL,
 } from './manhwa-service.js';
 import { attachMyListToggle } from './my-list.js';
@@ -52,12 +53,15 @@ function createTagList(labels, className = 'manhwa-tag-list') {
   return list;
 }
 
-function addExternalPlatformButton(parent) {
+function addExternalPlatformButton(parent, manhwa) {
+  const webtoonUrl = getOfficialWebtoonUrl(manhwa)
+    || (Number(manhwa.id) === FEATURED_MANHWA_ID ? OFFICIAL_FEATURED_URL : '');
+  if (!webtoonUrl) return;
   const link = element('a', 'btn-cta', 'View on WEBTOON');
-  link.href = OFFICIAL_FEATURED_URL;
+  link.href = webtoonUrl;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.setAttribute('aria-label', 'View The Greatest Estate Developer on the official WEBTOON platform');
+  link.setAttribute('aria-label', `View ${manhwa.title} on the official WEBTOON platform`);
   parent.appendChild(link);
 }
 
@@ -143,7 +147,7 @@ export function renderFeaturedManhwa(container, manhwa, { linkToDetails = true, 
     details.href = getManhwaPath(manhwa);
     actions.appendChild(details);
   }
-  if (Number(manhwa.id) === FEATURED_MANHWA_ID) addExternalPlatformButton(actions);
+  addExternalPlatformButton(actions, manhwa);
   content.appendChild(actions);
   card.appendChild(content);
   container.appendChild(card);

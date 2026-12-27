@@ -184,14 +184,43 @@ test('Upcoming Anime rewrites and redirects do not target one another', () => {
   }
 });
 
-test('Jikan detail links produce slugs accepted by the detail-page parser', () => {
+test('anime detail links use clean slugs while legacy ID-qualified slugs remain parseable', () => {
   const path = getAnimePath({ title: 'Naruto', malId: 20 });
   const slug = path.slice('/anime/'.length);
 
-  assert.equal(path, '/anime/naruto--20');
+  assert.equal(path, '/anime/naruto');
   assert.equal(isValidAnimeDetailSlug(slug), true);
+  assert.equal(isValidAnimeDetailSlug('naruto--20'), true);
   assert.equal(isValidAnimeDetailSlug('naruto--0'), false);
   assert.equal(isValidAnimeDetailSlug('naruto--20/other'), false);
+});
+
+test('anime cards, search, calendar, recommendations, editorial, and SSR links share clean URL generation', async () => {
+  const modules = [
+    'js/components.js',
+    'js/anime.js',
+    'js/anime-calendar.js',
+    'js/anime-collection-page.js',
+    'js/search.js',
+    'js/global-search.js',
+    'js/blog.js',
+    'js/anime-page-seo.js',
+    'api/_lib/anime-discovery.js',
+    'api/_lib/anime-collection-html.js',
+    'api/_lib/article-html.js',
+  ];
+  const contents = await Promise.all(modules.map(file =>
+    readFile(new URL(`../../${file}`, import.meta.url), 'utf8')
+  ));
+
+  assert.ok(contents.every(source => source.includes('getAnimePath')));
+  for (const anime of [
+    { title: 'Attack on Titan', malId: 16498 },
+    { title: 'Attack on Titan', slug: 'attack-on-titan--16498', malId: 16498 },
+    { title: 'Editor Pick', slug: 'my-manual-slug', malId: 16498 },
+  ]) {
+    assert.doesNotMatch(getAnimePath(anime), /--\d+$/);
+  }
 });
 
 test('Vercel API route source files and browser endpoint paths agree', async () => {

@@ -46,7 +46,7 @@ test('anime ItemList mirrors actual directory entries and links to their detail 
       '@type': 'ListItem',
       position: 1,
       name: 'Cowboy Bebop',
-      url: 'https://www.animoro.in/anime/cowboy-bebop--1',
+      url: 'https://www.animoro.in/anime/cowboy-bebop',
     },
     {
       '@type': 'ListItem',
@@ -57,12 +57,12 @@ test('anime ItemList mirrors actual directory entries and links to their detail 
   ]);
 });
 
-test('anime detail canonical URLs preserve an existing ID-qualified slug', () => {
+test('anime detail canonical URLs remove legacy ID suffixes', () => {
   const slug = 'oha-suta-dai-go-gakuen--65485';
 
   assert.equal(
     getAnimeCanonicalUrl({ title: slug, slug, malId: 65485 }),
-    `https://www.animoro.in/anime/${slug}`
+    'https://www.animoro.in/anime/oha-suta-dai-go-gakuen'
   );
 });
 

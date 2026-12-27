@@ -3,7 +3,8 @@ import { normalizeArticleSlug } from './article-url.js';
 const JIKAN_DETAIL_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*--[1-9]\d*$/i;
 
 export function normalizeAnimeSlug(value) {
-  return normalizeArticleSlug(value);
+  const withoutMalId = String(value ?? '').trim().replace(/--[1-9]\d*$/i, '');
+  return normalizeArticleSlug(withoutMalId);
 }
 
 export function isValidAnimeSlug(value) {
@@ -21,18 +22,14 @@ export function isValidAnimeDetailSlug(value) {
 }
 
 export function getAnimeSlug(anime) {
-  return isValidAnimeDetailSlug(anime?.slug)
-    ? anime.slug
+  return typeof anime?.slug === 'string' && anime.slug.trim()
+    ? normalizeAnimeSlug(anime.slug)
     : normalizeAnimeSlug(anime?.title);
 }
 
 export function getAnimePath(anime) {
   const slug = getAnimeSlug(anime) || 'anime';
-  const malId = Number.parseInt(String(anime?.malId || ''), 10);
-  const stableSlug = Number.isInteger(malId) && malId > 0 && !slug.endsWith(`--${malId}`)
-    ? `${slug}--${malId}`
-    : slug;
-  return `/anime/${encodeURIComponent(stableSlug)}`;
+  return `/anime/${encodeURIComponent(slug)}`;
 }
 
 export const ANIMORO_SITE_ORIGIN = 'https://www.animoro.in';

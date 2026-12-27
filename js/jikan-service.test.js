@@ -79,7 +79,7 @@ test('normalizes Jikan anime data with a stable internal MAL identifier and post
 
   assert.equal(anime.id, 'jikan-20');
   assert.equal(anime.malId, 20);
-  assert.equal(anime.slug, 'naruto--20');
+  assert.equal(anime.slug, 'naruto');
   assert.equal(anime.coverImage, 'https://cdn.example.test/naruto.jpg');
   assert.deepEqual(anime.genres, ['Action', 'Martial Arts']);
   assert.equal(anime.status, 'completed');

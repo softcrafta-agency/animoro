@@ -93,26 +93,36 @@ function fakeCollectionService(items, onIndexability = () => {}) {
   };
 }
 
-test('valid anime detail renders unique metadata and an www self-canonical in the initial response', async () => {
+test('valid anime detail renders clean canonical and social URLs in the initial response', async () => {
   const handler = createSeoPageHandler({
-    getServices: () => ({ firestore: createFirestore() }),
-    loadTemplate: async type => templates[type],
-    fetchImpl: async () => ({
-      status: 200,
-      ok: true,
-      async json() {
-        return { data: { mal_id: 20, title: 'Naruto', synopsis: 'Ninja story', type: 'TV' } };
-      },
+    getServices: () => ({
+      firestore: createFirestore({
+        anime: [{
+          title: 'Naruto',
+          slug: 'naruto',
+          visibility: 'published',
+          synopsis: 'Ninja story',
+          type: 'TV',
+          malId: 20,
+        }],
+      }),
     }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async () => assert.fail('A published Firestore profile should not need a provider request.'),
     logger: { error() { assert.fail('Valid anime details must not fail.'); } },
   });
   const response = createResponse();
 
-  await handler(request('anime', { slug: 'naruto--20' }), response);
+  await handler(request('anime', { slug: 'naruto' }), response);
 
   assert.equal(response.statusCode, 200);
   assert.match(response.body, /<title>Naruto \| Animoro<\/title>/);
-  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto--20"/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto"/);
+  assert.match(response.body, /<meta property="og:url" content="https:\/\/www\.animoro\.in\/anime\/naruto"/);
+  assert.match(response.body, /<meta name="twitter:url" content="https:\/\/www\.animoro\.in\/anime\/naruto"/);
+  assert.match(response.body, /"mainEntityOfPage":\{"@id":"https:\/\/www\.animoro\.in\/anime\/naruto"\}/);
+  assert.match(response.body, /<meta name="robots" content="index, follow"/);
+  assert.match(response.body, /id="animeDetailData" type="application\/json"/);
   assert.match(response.body, /<meta name="twitter:title" content="Naruto \| Animoro"/);
   assert.match(response.body, /<meta name="twitter:description" content="Ninja story"/);
   assert.match(response.body, /<meta name="twitter:image" content="https:\/\/www\.animoro\.in\/animoro-logo-social\.png"/);
@@ -149,7 +159,7 @@ test('valid Firestore anime profiles render with their stored slug and no synthe
   assert.match(response.body, /Editor-managed profile\./);
 });
 
-test('MAL detail profiles merge Firestore manual fields without replacing the canonical MAL slug', async () => {
+test('legacy MAL detail URLs permanently redirect to the clean Firestore slug', async () => {
   const handler = createSeoPageHandler({
     getServices: () => ({
       firestore: createFirestore({
@@ -179,11 +189,183 @@ test('MAL detail profiles merge Firestore manual fields without replacing the ca
   const response = createResponse();
   await handler(request('anime', { slug: 'naruto--20' }), response);
 
+  assert.equal(response.statusCode, 301);
+  assert.equal(response.headers.location, '/anime/naruto');
+  assert.equal(response.body, '');
+
+  const canonical = createResponse();
+  await handler(request('anime', { slug: 'naruto' }), canonical);
+  assert.equal(canonical.statusCode, 200);
+  assert.equal(canonical.headers.location, undefined);
+});
+
+test('clean slugs resolve manually configured details and reject duplicate slug mappings', async () => {
+  const handler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        anime: [{
+          title: 'Manually Edited Naruto',
+          slug: 'naruto--20',
+          visibility: 'published',
+          malId: 20,
+          synopsis: 'Manual synopsis must be preserved.',
+          coverImage: 'https://images.example.test/manual-naruto.jpg',
+        }],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async () => assert.fail('The stored published detail should be used directly.'),
+    logger: { error() { assert.fail('A published anime profile must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('anime', { slug: 'naruto' }), response);
+
   assert.equal(response.statusCode, 200);
   assert.match(response.body, /<title>Manually Edited Naruto \| Animoro<\/title>/);
-  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto--20"/);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto"/);
   assert.match(response.body, /Manual synopsis must be preserved/);
-  assert.match(response.body, /https:\/\/images\.example\.test\/manual-naruto\.jpg/);
+  assert.ok(response.body.includes('https://images.example.test/manual-naruto.jpg'));
+
+  const duplicateHandler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        anime: [
+          { title: 'First', slug: 'same-anime', visibility: 'published' },
+          { title: 'Second', slug: 'same-anime', visibility: 'published' },
+        ],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async () => assert.fail('An ambiguous slug must not fall through to providers.'),
+  });
+  const duplicate = createResponse();
+  await duplicateHandler(request('anime', { slug: 'same-anime' }), duplicate);
+  assert.equal(duplicate.statusCode, 404);
+});
+
+test('provider detail fallback resolves the exact clean slug and preserves both provider IDs', async () => {
+  const media = {
+    id: 100,
+    idMal: 20,
+    title: { english: 'Naruto', romaji: 'Naruto', native: 'ナルト' },
+    description: 'Ninja story',
+    coverImage: { large: 'https://images.example.test/naruto.jpg' },
+    genres: ['Action'],
+    averageScore: 80,
+    status: 'FINISHED',
+    episodes: 220,
+    format: 'TV',
+  };
+  const handler = createSeoPageHandler({
+    getServices: () => ({ firestore: createFirestore() }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async (_url, options) => {
+      const queryText = JSON.parse(options.body).query;
+      const data = queryText.includes('AnimeDetail')
+        ? { Media: media }
+        : {
+          Page: {
+            pageInfo: { total: 1, currentPage: 1, lastPage: 1, hasNextPage: false },
+            media: [media],
+          },
+        };
+      return { status: 200, ok: true, async json() { return { data }; } };
+    },
+    logger: { error() { assert.fail('A matching provider anime must render.'); } },
+  });
+  const response = createResponse();
+
+  await handler(request('anime', { slug: 'naruto' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/anime\/naruto"/);
+  const data = JSON.parse(response.body.match(/id="animeDetailData" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(data.malId, 20);
+  assert.equal(data.anilistId, 100);
+});
+
+test('provider slug collisions return 404 instead of selecting an arbitrary anime', async () => {
+  const media = {
+    id: 100,
+    idMal: 20,
+    title: { english: 'Same Title', romaji: 'Same Title' },
+    coverImage: { large: 'https://images.example.test/same-title.jpg' },
+    status: 'FINISHED',
+    format: 'TV',
+  };
+  let providerCalls = 0;
+  const handler = createSeoPageHandler({
+    getServices: () => ({ firestore: createFirestore() }),
+    loadTemplate: async type => templates[type],
+    fetchImpl: async (_url, options) => {
+      providerCalls += 1;
+      assert.equal(JSON.parse(options.body).query.includes('SearchAnime'), true);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            data: {
+              Page: {
+                pageInfo: { total: 2, currentPage: 1, lastPage: 1, hasNextPage: false },
+                media: [media, { ...media, id: 101, idMal: 21 }],
+              },
+            },
+          };
+        },
+      };
+    },
+  });
+  const response = createResponse();
+
+  await handler(request('anime', { slug: 'same-title' }), response);
+
+  assert.equal(response.statusCode, 404);
+  assert.equal(providerCalls, 1);
+});
+
+test('sitemap excludes unpublished, noindex, duplicate, and non-canonical anime records', async () => {
+  const { buildSitemap } = await import('./sitemap.js');
+  const xml = buildSitemap([], [], [
+    { slug: 'public-title', visibility: 'published' },
+    { slug: 'hidden-title', visibility: 'published', seo: { robots: 'noindex, follow' } },
+    { slug: 'hidden-title', visibility: 'published' },
+    { slug: 'draft-title', visibility: 'draft' },
+    { visibility: 'published', title: 'Missing Slug' },
+    {
+      slug: 'wrong-canonical',
+      visibility: 'published',
+      canonicalUrl: 'https://www.animoro.in/anime/another-title',
+    },
+  ]);
+  const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
+
+  assert.ok(locations.includes('https://www.animoro.in/anime/public-title'));
+  assert.ok(!locations.some(location => /hidden-title|draft-title|missing-slug|wrong-canonical/.test(location)));
+  assert.equal(new Set(locations).size, locations.length);
+});
+
+test('published anime with noindex metadata is explicitly non-indexable', async () => {
+  const handler = createSeoPageHandler({
+    getServices: () => ({
+      firestore: createFirestore({
+        anime: [{
+          title: 'Noindex Anime',
+          slug: 'noindex-anime',
+          visibility: 'published',
+          seo: { robots: 'noindex, nofollow' },
+        }],
+      }),
+    }),
+    loadTemplate: async type => templates[type],
+  });
+  const response = createResponse();
+
+  await handler(request('anime', { slug: 'noindex-anime' }), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /<meta name="robots" content="noindex, nofollow"/);
 });
 
 test('invalid anime and upcoming detail records return HTTP 404', async () => {
@@ -585,7 +767,7 @@ test('anime collection pages render unique canonical SEO, verified-ranking conte
   assert.match(response.body, /<meta name="robots" content="index, follow"/);
   assert.equal((response.body.match(/<h1\b/g) || []).length, 1);
   assert.match(response.body, /Anime 1/);
-  assert.match(response.body, /href="\/anime\/anime-1--1"/);
+  assert.match(response.body, /href="\/anime\/anime-1"/);
   assert.match(response.body, /data-anime-collection="best-anime-of-all-time"/);
   assert.doesNotMatch(response.body, /animeListJsonLd|animeFaqJsonLd/);
   const schema = JSON.parse(response.body.match(/<script id="animeCollectionJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);

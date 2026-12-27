@@ -10,7 +10,7 @@ test('merges manual anime fields over provider fields and preserves provider ide
 
   assert.equal(merged.id, 'manual-1');
   assert.equal(merged.malId, 16498);
-  assert.equal(merged.slug, 'attack-on-titan--16498');
+  assert.equal(merged.slug, 'attack-on-titan');
   assert.equal(merged.title, 'Manual title');
   assert.equal(merged.synopsis, 'Manual synopsis');
   assert.equal(merged.rating, 9);

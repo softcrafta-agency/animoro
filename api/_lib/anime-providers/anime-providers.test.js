@@ -61,7 +61,7 @@ test('AniList search succeeds and normalizes MAL and AniList identities', async 
   const result = await provider.search({ query: 'Naruto', page: 1, limit: 24 });
   assert.equal(result.items[0].anilistId, 20);
   assert.equal(result.items[0].malId, 20);
-  assert.equal(result.items[0].slug, 'naruto--20');
+  assert.equal(result.items[0].slug, 'naruto');
   assert.equal(result.items[0].source, 'anilist');
   assert.equal(result.items[0].rating, 8);
 });
@@ -314,6 +314,21 @@ test('Duplicate detection prefers MAL identity and removes duplicate provider re
     id: 20,
     idMal: 20,
     title: { romaji: 'Naruto', english: 'Naruto' },
+  });
+
+  test('duplicate clean slugs are omitted rather than linking to an ambiguous anime profile', () => {
+    const duplicates = [
+      normalizeJikanAnime({ mal_id: 20, title: 'Same Title' }),
+      normalizeJikanAnime({ mal_id: 21, title: 'Same Title' }),
+      normalizeJikanAnime({ mal_id: 22, title: 'Unique Title' }),
+    ];
+    const items = deduplicateAnime(duplicates);
+
+    assert.deepEqual(items.map(item => item.malId), [22]);
+    assert.deepEqual(
+      deduplicateAnime(duplicates, { preserveSlugCollisions: true }).map(item => item.malId),
+      [20, 21, 22]
+    );
   });
   assert.equal(deduplicateAnime([first, duplicate]).length, 1);
 });

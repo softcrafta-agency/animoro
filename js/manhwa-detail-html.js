@@ -1,4 +1,4 @@
-import { FEATURED_MANHWA_ID, getManhwaPath } from './manhwa-service.js';
+import { FEATURED_MANHWA_ID, getManhwaPath, getOfficialWebtoonUrl, OFFICIAL_FEATURED_URL } from './manhwa-service.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -54,6 +54,11 @@ export function renderManhwaDetailsHtml(manhwa) {
     ? renderTags(tags)
     : '<p>Tag information is not available.</p>';
   const rating = manhwa.rating ? `${(manhwa.rating / 10).toFixed(1)} / 10` : '';
+  const webtoonUrl = getOfficialWebtoonUrl(manhwa)
+    || (Number(manhwa.id) === FEATURED_MANHWA_ID ? OFFICIAL_FEATURED_URL : '');
+  const webtoonButton = webtoonUrl
+    ? `<a class="btn-cta" href="${escapeHtml(webtoonUrl)}" target="_blank" rel="noopener noreferrer" aria-label="View ${escapeHtml(manhwa.title)} on the official WEBTOON platform">View on WEBTOON</a>`
+    : '';
 
   return `<article class="manhwa-detail-layout">
     <div class="manhwa-detail-cover-wrap">${renderCover(manhwa, 'manhwa-detail-cover')}</div>
@@ -77,7 +82,7 @@ export function renderManhwaDetailsHtml(manhwa) {
       <section class="manhwa-detail-copy"><h2>Tags</h2>${tagMarkup}</section>
       <div class="manhwa-actions">
         <button class="btn-outline" type="button" data-manhwa-my-list aria-label="Add ${escapeHtml(manhwa.title)} to My List">＋ Add to My List</button>
-        ${Number(manhwa.id) === FEATURED_MANHWA_ID ? '<a class="btn-cta" href="https://www.webtoons.com/en/fantasy/the-greatest-estate-developer/list?title_no=3596" target="_blank" rel="noopener noreferrer" aria-label="View The Greatest Estate Developer on the official WEBTOON platform">View on WEBTOON</a>' : ''}
+        ${webtoonButton}
         <a class="btn-outline" href="/manhwa/">Back to Comics &amp; Webcomics</a>
       </div>
     </div>

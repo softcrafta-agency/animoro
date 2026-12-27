@@ -1,3 +1,5 @@
+import { normalizeAnimeSlug } from './anime-url.js';
+
 export function mergeManualAnimeDetail(providerAnime, manualRecord) {
   if (!manualRecord || typeof manualRecord !== 'object') return providerAnime;
   const provider = providerAnime && typeof providerAnime === 'object' ? providerAnime : {};
@@ -19,9 +21,9 @@ export function mergeManualAnimeDetail(providerAnime, manualRecord) {
     : Number(manualRecord.malId) > 0
       ? Number(manualRecord.malId)
       : null;
-  merged.slug = provider.malId
-    ? (provider.slug || manualRecord.slug)
-    : (manualRecord.slug || provider.slug);
+  merged.slug = manualRecord.slug
+    ? normalizeAnimeSlug(manualRecord.slug)
+    : normalizeAnimeSlug(provider.slug || '');
 
   const rating = Number(merged.rating);
   if (Number.isFinite(rating) && rating > 0) {

@@ -62,7 +62,7 @@ test('unified catalogue responses normalize real catalogue fields and preserve M
   assert.equal(new URL(requestUrl, 'https://www.animoro.in').searchParams.get('q'), 'naruto');
   assert.equal(result.items[0].source, 'tenrai');
   assert.equal(result.items[0].malId, 20);
-  assert.equal(result.items[0].slug, 'naruto--20');
+  assert.equal(result.items[0].slug, 'naruto');
   assert.equal(result.items[0].releaseDate, '2002-10-03');
   assert.equal(result.items[0].coverImage, 'https://images.example/naruto.webp');
   assert.equal(result.items[0].popularity, '');
@@ -446,7 +446,7 @@ test('Tenrai upcoming catalogue omits unsupported ordering and maps real anime r
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].title, 'Dandadan 3rd Season');
   assert.equal(result.items[0].malId, 62516);
-  assert.equal(getAnimePath(result.items[0]), '/anime/dandadan-3rd-season--62516');
+  assert.equal(getAnimePath(result.items[0]), '/anime/dandadan-3rd-season');
   assert.equal(result.items[0].poster, 'https://images.example/dandadan.webp');
   assert.equal(result.items[0].releaseDate, '2027');
   assert.equal(result.items[0].releaseDatePrecision, 'year');

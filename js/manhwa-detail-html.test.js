@@ -27,6 +27,28 @@ test('manhwa detail markup escapes metadata and preserves the My List action', (
   assert.doesNotMatch(html, /<script>alert/);
 });
 
+test('manhwa detail markup adds the verified official WEBTOON URL', () => {
+  const html = renderManhwaDetailsHtml({
+    id: 21,
+    title: 'A Webtoon Title',
+    contentType: 'Manhwa',
+    countryName: 'South Korea',
+    originalLanguageName: 'Korean',
+    authors: [],
+    artists: [],
+    genres: [],
+    tags: [],
+    coverImage: '',
+    externalLinks: [
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/ja/comedy/a-webtoon-title/list?title_no=123' },
+      { site: 'WEBTOON', url: 'https://www.webtoons.com/en/comedy/a-webtoon-title/list?title_no=456' },
+    ],
+  });
+
+  assert.match(html, /href="https:\/\/www\.webtoons\.com\/en\/comedy\/a-webtoon-title\/list\?title_no=456"/);
+  assert.match(html, /View on WEBTOON/);
+});
+
 test('recommendation cards link to their canonical manhwa detail path', () => {
   const html = renderManhwaCardHtml({
     id: 140407,

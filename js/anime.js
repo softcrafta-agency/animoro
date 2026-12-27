@@ -3,9 +3,9 @@
  * Catalogue uses the shared browse controller; detail renders a cinematic profile
  * from the cached Tenrai service, with Firestore-managed records as fallback.
  */
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db, isConfigured, handleFirestoreError } from './firebase-init.js';
-import { getAnimeCanonicalUrl, getAnimePath, isValidAnimeDetailSlug } from './anime-url.js';
+import { getAnimeCanonicalUrl, getAnimePath, getAnimeSlug, isValidAnimeDetailSlug } from './anime-url.js';
 import { createArticleCard, setupMobileNav } from './ui.js';
 import { attachMyListToggle, isFavorite, toggleFavorite } from './my-list.js';
 import {
@@ -103,12 +103,18 @@ function initCatalogue() {
 /* ===================== Detail ===================== */
 async function loadManualAnimeDetail(slug) {
   if (!isConfigured || !db) return null;
-  const snapshot = await getDocs(query(collection(db, 'anime'), where('visibility', '==', 'published'), where('slug', '==', slug), limit(1)));
-  if (snapshot.empty) return null;
-  const manual = snapshot.docs[0].data();
+  const snapshot = await getDocs(query(collection(db, 'anime'), where('visibility', '==', 'published')));
+  const matches = snapshot.docs.filter(document => {
+    const record = document.data();
+    return typeof record.slug === 'string' &&
+      record.deleted !== true && record.isDeleted !== true && record.deletedAt == null &&
+      getAnimeSlug(record) === slug;
+  });
+  if (matches.length !== 1) return null;
+  const manual = matches[0].data();
   const rating = Number(manual.rating);
   return {
-    id: snapshot.docs[0].id,
+    id: matches[0].id,
     source: 'manual',
     ...manual,
     ratingProvider: Number.isFinite(rating) && rating > 0 ? 'Animoro editorial' : '',
@@ -350,16 +356,39 @@ async function loadDetail(slug) {
     .forEach(id => { const node = $(id); if (node) node.hidden = true; });
   try {
     const match = ANIME_ID_PATTERN.exec(slug);
-    let anime;
-    const manual = await loadManualAnimeDetail(slug).catch(manualError => {
+    let anime = null;
+    const renderedData = $('animeDetailData')?.textContent;
+    if (renderedData) {
+      try {
+        const record = JSON.parse(renderedData);
+        if (record && getAnimeSlug(record) === (match ? getAnimeSlug({ slug }) : slug)) anime = record;
+      } catch (error) {
+        console.warn('Server-rendered anime data was invalid.', error);
+      }
+    }
+    const cleanSlug = getAnimeSlug({ slug });
+    const manual = await loadManualAnimeDetail(cleanSlug).catch(manualError => {
       handleFirestoreError?.(manualError, 'fetch', `anime/${slug}`);
       return null;
     });
-    if (match?.groups?.id) {
+    if (!anime && match?.groups?.id) {
       ({ anime } = await getAnimeDetails(match.groups.id));
+      if (Number(anime.malId) !== Number(match.groups.id)) {
+        window.location.replace('/404.html');
+        return;
+      }
       anime = mergeManualAnimeDetail(anime, manual);
-    } else {
+    } else if (!anime && manual) {
       anime = manual;
+    } else if (!anime) {
+      const { items } = await getAnimeDirectory({ query: slug, limit: 50 });
+      const matches = items.filter(item => getAnimeSlug(item) === slug);
+      if (matches.length === 1 && matches[0].malId) {
+        const result = await getAnimeDetails(matches[0].malId);
+        if (getAnimeSlug(result.anime) === slug) {
+          anime = mergeManualAnimeDetail(result.anime, manual);
+        }
+      }
     }
     if (!anime) { window.location.replace('/404.html'); return; }
     try {
@@ -411,7 +440,7 @@ function initAnimePage() {
   $('animeListJsonLd')?.remove();
   const slug = getRequestedAnimeSlug();
   if (!slug) { window.location.replace('/404.html'); return; }
-  const canonical = getAnimeCanonicalUrl({ title: slug, slug, malId: Number.parseInt(String(slug.match(/--(\d+)$/)?.[1] || ''), 10) || undefined });
+  const canonical = getAnimeCanonicalUrl({ title: slug, slug });
   if (window.location.pathname !== new URL(canonical).pathname) {
     window.history.replaceState(window.history.state, '', new URL(canonical).pathname);
   }

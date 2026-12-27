@@ -372,15 +372,17 @@ async function resolveAnimeIdentity(firestore, page, fetchImpl = fetch) {
     try {
       const manualSnapshot = await firestore.collection('anime')
         .where('visibility', '==', 'published')
-        .where('slug', '==', page.animeSlug)
-        .limit(1)
         .get();
-      const manual = manualSnapshot.docs.find(item =>
-        item.data()?.visibility === 'published' &&
-        item.data()?.slug === page.animeSlug &&
-        Number(item.data()?.malId) === Number(malId)
-      );
-      if (manual) return { valid: true, ...page };
+      const manuals = manualSnapshot.docs.filter(item => {
+        const record = item.data();
+        return record?.visibility === 'published' &&
+          record.deleted !== true && record.isDeleted !== true &&
+          record.isPrivate !== true && record.private !== true &&
+          Number(record.malId) === Number(malId) &&
+          normalizeAnimeSlug(record.slug) === normalizeAnimeSlug(page.animeSlug);
+      });
+      if (manuals.length === 1) return { valid: true, ...page };
+      if (manuals.length > 1) return { valid: false };
     } catch {}
     try {
       const response = await fetchImpl(getTenraiRequestUrl({ resource: 'detail', id: malId }), {
@@ -394,8 +396,7 @@ async function resolveAnimeIdentity(firestore, page, fetchImpl = fetch) {
       if (Number(record.mal_id) !== Number(malId)) return { valid: false };
       const expectedBase = normalizeAnimeSlug(record.title_english || record.title || '');
       if (!expectedBase) return { valid: false };
-      const expectedSlug = `${expectedBase}--${malId}`;
-      if (page.animeSlug !== expectedSlug) return { valid: false };
+      if (normalizeAnimeSlug(page.animeSlug) !== expectedBase) return { valid: false };
       return { valid: true, ...page };
     } catch {
       return { valid: false };
@@ -407,19 +408,48 @@ async function resolveAnimeIdentity(firestore, page, fetchImpl = fetch) {
   try {
     const snapshot = await firestore.collection('anime')
       .where('visibility', '==', 'published')
-      .where('slug', '==', page.animeSlug)
-      .limit(1)
       .get();
-    const document = snapshot.docs.find(item =>
-      item.data()?.visibility === 'published' &&
-      item.data()?.slug === page.animeSlug
+    const matches = snapshot.docs.filter(item => {
+      const record = item.data();
+      return record?.visibility === 'published' &&
+        record.deleted !== true && record.isDeleted !== true &&
+        record.isPrivate !== true && record.private !== true &&
+        normalizeAnimeSlug(record.slug) === page.animeSlug;
+    });
+    if (matches.length > 1) return { valid: false };
+    if (matches.length === 1) {
+      const malId = Number(matches[0].data()?.malId);
+      return {
+        valid: true,
+        ...page,
+        animeId: Number.isInteger(malId) && malId > 0 ? `mal:${malId}` : `slug:${page.animeSlug}`,
+      };
+    }
+  } catch {
+    return { valid: false };
+  }
+
+  try {
+    const url = getTenraiRequestUrl({ resource: 'anime', q: page.animeSlug, page: 1, limit: 50 });
+    const response = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return { valid: false };
+    const payload = await response.json();
+    if (!isValidTenraiPayload(payload, 'anime')) return { valid: false };
+    const matches = payload.data.filter(record =>
+      normalizeAnimeSlug(record.title_english || record.title || '') === page.animeSlug &&
+      Number.isInteger(Number(record.mal_id)) && Number(record.mal_id) > 0
     );
-    if (!document) return { valid: false };
-    const malId = Number(document.data()?.malId);
+    const byId = new Map(matches.map(record => [Number(record.mal_id), record]));
+    if (byId.size !== 1) return { valid: false };
+    const [malId, record] = byId.entries().next().value;
     return {
       valid: true,
       ...page,
-      animeId: Number.isInteger(malId) && malId > 0 ? `mal:${malId}` : `slug:${page.animeSlug}`,
+      animeId: `mal:${malId}`,
+      animeTitle: sanitizeLabel(record.title_english || record.title, 200),
     };
   } catch {
     return { valid: false };

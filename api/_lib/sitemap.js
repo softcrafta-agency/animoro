@@ -6,7 +6,9 @@ import {
 } from '../../js/article-url.js';
 import {
   getAnimeCanonicalUrl,
+  isValidAnimeSlug,
   isValidAnimeDetailSlug,
+  getAnimeSlug,
   normalizeAnimeSlug
 } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
@@ -42,14 +44,7 @@ const STATIC_PATHS = [
 ];
 const MAX_SITEMAP_URLS = 50000;
 
-function isPublicRecord(record) {
-  const seo = record?.seo && typeof record.seo === 'object' ? record.seo : {};
-  const robots = typeof seo.robots === 'string'
-    ? seo.robots.toLowerCase().replace(/\s+/g, '')
-    : typeof record?.robots === 'string'
-      ? record.robots.toLowerCase().replace(/\s+/g, '')
-      : '';
-  if (robots.includes('noindex')) return false;
+function isPublicRecordIdentity(record) {
   return record.deleted !== true &&
     record.isDeleted !== true &&
     record.isPrivate !== true &&
@@ -64,6 +59,16 @@ function isPublicRecord(record) {
     record.status !== 'private' &&
     record.status !== 'deleted' &&
     record.status !== 'archived';
+}
+
+function isPublicRecord(record) {
+  const seo = record?.seo && typeof record.seo === 'object' ? record.seo : {};
+  const robots = typeof seo.robots === 'string'
+    ? seo.robots.toLowerCase().replace(/\s+/g, '')
+    : typeof record?.robots === 'string'
+      ? record.robots.toLowerCase().replace(/\s+/g, '')
+      : '';
+  return !robots.includes('noindex') && isPublicRecordIdentity(record);
 }
 
 function escapeXml(value) {
@@ -132,16 +137,28 @@ export function assignPostSlugs(posts) {
 }
 
 export function assignAnimeSlugs(entries) {
-  const reservedSlugs = new Set(
-    entries.map(entry => entry.slug).filter(isValidAnimeDetailSlug)
+  const configuredSlugs = entries.map(entry =>
+    typeof entry?.slug === 'string' && entry.slug.trim() ? getAnimeSlug(entry) : ''
   );
+  const counts = new Map();
+  configuredSlugs.filter(Boolean).forEach(slug => counts.set(slug, (counts.get(slug) || 0) + 1));
+  const reservedSlugs = new Set([...counts].filter(([, count]) => count === 1).map(([slug]) => slug));
 
-  return entries.map(entry => {
-    if (isValidAnimeDetailSlug(entry.slug)) return entry;
+  return entries.map((entry, index) => {
+    const existing = configuredSlugs[index];
+    if (isValidAnimeSlug(existing) && counts.get(existing) === 1) {
+      return { ...entry, slug: existing };
+    }
     const slug = createUniqueArticleSlug(normalizeAnimeSlug(entry.title), reservedSlugs);
     reservedSlugs.add(slug);
     return { ...entry, slug };
   });
+}
+
+function getStoredAnimeSlug(record) {
+  return typeof record?.slug === 'string' && record.slug.trim()
+    ? getAnimeSlug(record)
+    : '';
 }
 
 function categoryUrl(name) {
@@ -202,15 +219,31 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
       return !canonical || canonical === articleUrl(post.slug);
     })()
   );
-  const publicAnime = animeEntries.filter(anime =>
+  const animeSlugCounts = new Map();
+  for (const anime of animeEntries.filter(record =>
+    record.visibility === 'published' &&
+    isPublicRecordIdentity(record) &&
+    isValidAnimeSlug(getStoredAnimeSlug(record))
+  )) {
+    const slug = getStoredAnimeSlug(anime);
+    animeSlugCounts.set(slug, (animeSlugCounts.get(slug) || 0) + 1);
+  }
+  const eligibleAnime = animeEntries.filter(anime =>
     anime.visibility === 'published' &&
     isPublicRecord(anime) &&
-    isValidAnimeDetailSlug(anime.slug) &&
+    isValidAnimeSlug(getStoredAnimeSlug(anime)) &&
+    animeSlugCounts.get(getStoredAnimeSlug(anime)) === 1 &&
     (() => {
       const canonical = anime?.seo?.canonicalUrl || anime?.canonicalUrl;
       return !canonical || canonical === getAnimeCanonicalUrl(anime);
     })()
   );
+  const slugCounts = new Map();
+  for (const anime of eligibleAnime) {
+    const slug = getAnimeSlug(anime);
+    slugCounts.set(slug, (slugCounts.get(slug) || 0) + 1);
+  }
+  const publicAnime = eligibleAnime.filter(anime => slugCounts.get(getAnimeSlug(anime)) === 1);
   const publicUpcoming = upcomingEntries.filter(anime =>
     anime.status === 'published' &&
     isPublicRecord(anime) &&
