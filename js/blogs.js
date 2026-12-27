@@ -1,5 +1,6 @@
 import { createArticleCard, setupMobileNav } from './ui.js';
 import { isValidArticleSlug } from './article-url.js';
+import { isValidAnimeSlug } from './anime-url.js';
 import {
   articleMatchesCategory,
   getBlogArticlePage,
@@ -11,6 +12,7 @@ let firestoreRuntime = null;
 let publishedPostsPromise = null;
 let publishedPostsCache = null;
 let selectedCategory = 'all';
+let selectedAnimeSlug = '';
 let currentSort = 'latest';
 let displayedArticleCount = 0;
 let renderGeneration = 0;
@@ -75,7 +77,9 @@ function renderListing(container, { append = false } = {}) {
     displayedArticleCount = 0;
   }
   const filteredAndSorted = sortBlogArticles(
-    publishedPostsCache.filter(post => articleMatchesCategory(post, selectedCategory)),
+    publishedPostsCache.filter(post =>
+      articleMatchesCategory(post, selectedCategory) &&
+      (!selectedAnimeSlug || post.animeSlug === selectedAnimeSlug)),
     currentSort
   );
   const page = Math.floor(displayedArticleCount / PAGE_SIZE) + 1;
@@ -84,8 +88,8 @@ function renderListing(container, { append = false } = {}) {
   if (!posts.length && !displayedArticleCount) {
     container.innerHTML = `
       <div class="empty-state" style="grid-column: 1 / -1;">
-        <h3 class="empty-state-title">No stories found</h3>
-        <p class="empty-state-desc">There are no articles published in this category yet. Check back soon!</p>
+        <h3 class="empty-state-title">${selectedAnimeSlug ? 'No related articles found' : 'No stories found'}</h3>
+        <p class="empty-state-desc">${selectedAnimeSlug ? 'There are no published Animoro articles linked to this anime yet.' : 'There are no articles published in this category yet. Check back soon!'}</p>
       </div>
     `;
   } else {
@@ -196,6 +200,8 @@ function initBlogsPage() {
   setupMobileNav();
   const params = new URLSearchParams(window.location.search);
   selectedCategory = normalizeBlogCategory(params.get('category')) || 'all';
+  const anime = params.get('anime');
+  selectedAnimeSlug = isValidAnimeSlug(anime) ? anime : '';
 
   const sortSelect = document.getElementById('sortFilterSelect');
   if (sortSelect) sortSelect.value = currentSort;

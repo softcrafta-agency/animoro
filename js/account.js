@@ -2,10 +2,11 @@
 import { setupMobileNav } from './ui.js';
 import { auth } from './auth-init.js';
 import { logoutUser, requestPasswordReset, sendVerificationEmail, updateUserProfile, watchAuthState } from './auth.js';
-import { getMyList } from './my-list.js';
+import { readFavorites, readUserList } from './my-list.js';
 
 const $ = id => document.getElementById(id);
 const PREF_MOTION = 'animoro_pref_reduced_motion';
+let statsRequest = 0;
 
 function setStatus(message, type = 'error') {
   const status = $('accountStatus');
@@ -15,7 +16,7 @@ function setStatus(message, type = 'error') {
   status.setAttribute('role', type === 'success' ? 'status' : 'alert');
 }
 
-function renderUser(user) {
+async function renderUser(user) {
   if (!user) {
     window.location.href = `/login.html?redirect=${encodeURIComponent('/account.html')}`;
     return;
@@ -33,10 +34,28 @@ function renderUser(user) {
   $('accountName').textContent = name;
   $('accountEmail').textContent = `${user.email || 'No email on file'}${user.emailVerified ? ' · verified' : ''}`;
   $('displayNameInput').value = name;
-  const list = getMyList();
-  const count = status => list.filter(item => item.watchStatus === status).length;
-  $('accountStats').innerHTML = [['Saved', list.length], ['Watching', count('watching')], ['Completed', count('completed')]]
-    .map(([label, value]) => `<div><strong>${value}</strong><span>${label}</span></div>`).join('');
+  const request = ++statsRequest;
+  $('accountStats').textContent = 'Loading your library…';
+  try {
+    const [list, favourites] = await Promise.all([readUserList(user), readFavorites(user)]);
+    if (request !== statsRequest) return;
+    $('accountStats').replaceChildren(...[
+      ['Saved Anime', list.filter(item => item.kind !== 'comic').length],
+      ['Favourite Items', favourites.length],
+    ].map(([label, value]) => {
+      const stat = document.createElement('div');
+      const count = document.createElement('strong');
+      const caption = document.createElement('span');
+      count.textContent = Number(value).toLocaleString();
+      caption.textContent = label;
+      stat.append(count, caption);
+      return stat;
+    }));
+  } catch (error) {
+    if (request !== statsRequest) return;
+    console.error('Could not load account library statistics.', error);
+    $('accountStats').textContent = 'Library statistics are unavailable.';
+  }
   $('verifyEmailBtn').hidden = Boolean(user.emailVerified);
 }
 

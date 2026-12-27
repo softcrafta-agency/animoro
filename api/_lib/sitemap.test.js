@@ -45,6 +45,7 @@ test('builds a sitemap with public URLs and excludes unpublished posts', () => {
   assert.doesNotMatch(xml, /https:\/\/www\.animoro\.in\/upcoming-anime\.html/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/about<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/contact<\/loc>/);
+  assert.doesNotMatch(xml, /https:\/\/www\.animoro\.in\/my-list|https:\/\/www\.animoro\.in\/account\.html/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/privacy<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/editorial-policy<\/loc>/);
   assert.match(xml, /<loc>https:\/\/www\.animoro\.in\/copyright<\/loc>/);

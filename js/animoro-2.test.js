@@ -5,7 +5,6 @@ import { GENRES, FEATURED_GENRE_SLUGS, getGenre, getGenrePath, getRelatedGenres,
 import { PROFILES, getProfile, getProfilesByGroup, isHiddenGem, scoreAgainstProfile } from './discovery-profiles.js';
 import { isSafeForDiscovery, safeList } from './anime-filters.js';
 import { createAnimeStructuredData } from './anime-structured-data.js';
-import { WATCH_STATUSES, normalizeWatchStatus, normalizeEpisodeCount } from './watch-status.js';
 import { TENRAI_GENRES } from './tenrai-genres.js';
 
 test('browse state round-trips through the URL and drops invalid values', () => {
@@ -81,13 +80,4 @@ test('anime structured data has no invented rating and a three-level breadcrumb'
   assert.equal(work.numberOfEpisodes, 28);
   assert.equal('aggregateRating' in work, false);
   assert.equal(crumbs.itemListElement.length, 3);
-});
-
-test('My List statuses and episode counts normalise safely', () => {
-  assert.deepEqual(WATCH_STATUSES.map(status => status.id), ['watching', 'completed', 'plan_to_watch', 'on_hold', 'dropped']);
-  assert.equal(normalizeWatchStatus('Plan to Watch'), 'plan_to_watch');
-  assert.equal(normalizeWatchStatus('nonsense'), 'plan_to_watch');
-  assert.equal(normalizeEpisodeCount(-3), 0);
-  assert.equal(normalizeEpisodeCount('12.9'), 12);
-  assert.equal(normalizeEpisodeCount(1e9), 5000);
 });

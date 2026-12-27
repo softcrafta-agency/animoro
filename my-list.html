@@ -7,18 +7,18 @@
   <meta name="google-adsense-account" content="ca-pub-6469955513672349">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6469955513672349"
     crossorigin="anonymous"></script>
-  <title>My List: Your Anime Watchlist | Animoro</title>
-  <meta name="description" content="Track the anime you are watching, completed, planning or dropped, count episodes and keep favourites on Animoro." />
+  <title>My List: Your Anime &amp; Articles | Animoro</title>
+  <meta name="description" content="A private library for anime you discover and Animoro articles you want to save and read." />
   <meta name="robots" content="noindex, nofollow" />
-  <meta property="og:title" content="My List: Your Anime Watchlist | Animoro" />
-  <meta property="og:description" content="Track the anime you are watching, completed, planning or dropped, count episodes and keep favourites on Animoro." />
+  <meta property="og:title" content="My List: Your Anime &amp; Articles | Animoro" />
+  <meta property="og:description" content="A private library for anime you discover and Animoro articles you want to save and read." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.animoro.in/my-list" />
   <meta property="og:image" content="https://www.animoro.in/animoro-logo-social.png" />
   <meta property="og:site_name" content="Animoro" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="My List: Your Anime Watchlist | Animoro" />
-  <meta name="twitter:description" content="Track the anime you are watching, completed, planning or dropped, count episodes and keep favourites on Animoro." />
+  <meta name="twitter:title" content="My List: Your Anime &amp; Articles | Animoro" />
+  <meta name="twitter:description" content="A private library for anime you discover and Animoro articles you want to save and read." />
   <meta name="twitter:image" content="https://www.animoro.in/animoro-logo-social.png" />
   <meta name="theme-color" content="#07070a" />
   <link rel="canonical" href="https://www.animoro.in/my-list" />
@@ -84,34 +84,40 @@
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">My List</span></nav>
       <section class="signin-gate" id="listGate" hidden aria-labelledby="gateHeading">
-        <div><h1 id="gateHeading">Track every anime you watch</h1>
-          <p>Sign in to save anime, mark what you are watching, count episodes and keep favourites in sync across devices.</p></div>
+        <div><h1 id="gateHeading">Your personal discovery library</h1>
+          <p>Sign in to keep your saved anime, favourite titles and reading collections private and in sync across devices.</p></div>
         <div class="btn-row"><a class="btn btn-primary" href="/login.html?redirect=%2Fmy-list">Log in</a><a class="btn btn-ghost" href="/register.html?redirect=%2Fmy-list">Create account</a></div>
       </section>
       <div id="listApp">
         <section class="profile-bar" aria-label="Your profile">
           <div class="profile-avatar" id="listAvatar" aria-hidden="true"></div>
-          <div><h1 id="listName">My List</h1><p>Your watchlist, progress and favourites. <a class="auth-link" href="/account.html">Profile settings</a></p></div>
+          <div><h1 id="listName">My Anime &amp; Articles</h1><p>Your private anime discovery and reading library. <a class="auth-link" href="/account.html">Profile settings</a></p></div>
           <div class="profile-stats" id="listStats"></div>
         </section>
         <div id="myListNotice"></div>
         <div class="list-tools">
-          <div class="tabs" role="tablist" aria-label="List status" id="listTabs"></div>
+          <div class="tabs library-tabs" role="tablist" aria-label="Your library" id="listTabs"></div>
           <div class="btn-row">
-            <form class="searchbar" id="listSearchForm" role="search"><label class="sr-only" for="listSearch">Search your list</label>
-              <input id="listSearch" type="search" placeholder="Search your list" autocomplete="off" /></form>
-            <label class="sr-only" for="listSort">Sort</label>
+            <form class="searchbar" id="listSearchForm" role="search"><label class="sr-only" for="listSearch">Search your anime and articles</label>
+              <input id="listSearch" type="search" placeholder="Search your library" autocomplete="off" /></form>
+            <label class="sr-only" for="listType">Filter by item type</label>
+            <select class="select" id="listType">
+              <option value="all">All types</option><option value="anime">Anime</option><option value="article">Articles</option>
+            </select>
+            <label class="sr-only" for="listSort">Sort your library</label>
             <select class="select" id="listSort">
-              <option value="updated">Recently updated</option><option value="title">Title A to Z</option>
-              <option value="score">Highest score</option><option value="progress">Most progress</option>
+              <option value="recent-added">Recently added</option>
+              <option value="recent-updated">Recently updated</option>
+              <option value="alphabetical">Alphabetically</option>
+              <option value="publication-date">Publication date</option>
             </select>
           </div>
         </div>
-        <div id="animeReminderNotifications" aria-live="polite"></div>
-        <div id="myListContainer" role="tabpanel" aria-live="polite" aria-busy="true">
+        <p id="libraryStatus" class="library-status" role="status" aria-live="polite" hidden></p>
+        <div id="myListContainer" class="library-grid" role="tabpanel" aria-live="polite" aria-busy="true">
           <div class="home-loading-state" role="status" aria-label="Loading your list"><span class="home-loading-line"></span><span class="home-loading-line"></span><span class="home-loading-line"></span></div>
         </div>
-        <p class="tz-note" style="margin-top:20px">Reminders use listed weekly broadcast times or exact release dates and appear while Animoro is open in this browser.</p>
+        <div class="library-load-more-wrap"><button class="btn btn-ghost" id="libraryLoadMore" type="button" hidden>Load more</button></div>
       </div>
     </div>
   </main>

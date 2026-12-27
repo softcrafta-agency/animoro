@@ -34,7 +34,10 @@ test('renders published article content, metadata, canonical URL, and structured
   assert.match(html, /class="article-cover-img"[^>]+loading="eager" fetchpriority="high"/);
   assert.match(html, /<figure class="article-featured-media">[\s\S]*?<div class="article-cover-wrap">/);
   assert.match(html, /class="article-info-row"/);
-  assert.match(html, /data-article-bookmark/);
+  assert.match(html, /data-article-library-action="saved"/);
+  assert.match(html, /data-article-library-action="readLater"/);
+  assert.match(html, /data-article-library-action="favorite"/);
+  assert.doesNotMatch(html, /data-article-bookmark/);
   assert.match(html, /data-share-article/);
   assert.match(html, /class="article-footer"[\s\S]*?Back to Articles/);
   assert.match(html, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/blog\/great-anime-story"/);

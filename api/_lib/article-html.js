@@ -401,14 +401,20 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
           <span class="article-reading-time">${readingTime} min read</span>
         </div>
         <div class="article-actions">
-          <button class="article-action-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${bookmarkAttributes}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
+          <button class="article-action-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-library-action="saved" ${bookmarkAttributes}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-article-action-label>Save</span>
+          </button>
+          <button class="article-action-btn" type="button" aria-label="Add to Read Later" aria-pressed="false" data-article-library-action="readLater" ${bookmarkAttributes}>
+            <span data-article-action-label>Read Later</span>
+          </button>
+          <button class="article-action-btn" type="button" aria-label="Add to favourites" aria-pressed="false" data-article-library-action="favorite" ${bookmarkAttributes}>
+            <span data-article-action-label>Favourite</span>
           </button>
           <button class="article-action-btn" type="button" data-share-article data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}" aria-label="Share article">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.6 6.8-4.2m-6.8 7 6.8 4.2"></path></svg><span>Share</span>
           </button>
         </div>
-        <p class="article-action-status" id="articleActionStatus" role="status" aria-live="polite" hidden></p>
+        <p class="article-action-status" id="articleActionStatus" data-article-action-status role="status" aria-live="polite" hidden></p>
       </div>
     </header>
     <div class="article-reading-progress" role="progressbar" aria-label="Article reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% read">
@@ -432,8 +438,8 @@ function renderArticleBody(post, canonicalUrl, relatedPosts, currentId) {
         <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link" data-article-url="${escapeHtml(canonicalUrl)}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span id="copyBtnText">Copy link</span>
         </button>
-        <button class="share-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${bookmarkAttributes}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
+        <button class="share-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-library-action="saved" ${bookmarkAttributes}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-article-action-label>Save</span>
         </button>
       </div>
     </footer>`;

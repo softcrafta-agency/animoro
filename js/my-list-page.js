@@ -1,98 +1,173 @@
-/**
- * /my-list — personal tracker: status tabs, episode progress, search, sort, favourites and reminders.
- * Data: users/{uid}/myList and users/{uid}/favorites (owner-only Firestore rules, unchanged).
- */
-import { setupMobileNav } from './ui.js';
-import { getManhwaPath } from './manhwa-service.js';
-import {
-  getListKey, readUserList, readFavorites, updateMyListEntry, removeFromMyList, toggleFavorite,
-  showPendingMyListActionNotice, getMyListActionErrorMessage, WATCH_STATUSES, normalizeWatchStatus,
-} from './my-list.js';
 import { watchAuthState } from './auth.js';
 import { auth } from './auth-init.js';
 import { isConfigured } from './firebase-init.js';
-import { getAllAnimeSchedules } from './anime-api.js';
 import {
-  getAnimeReminderLastNotified, getNextAnimeReminder, isAnimeReminderEnabled,
-  markAnimeReminderNotified, setAnimeReminderEnabled,
-} from './anime-reminders.js';
-import { el, icon, animeHref, formatScore, toast, showState, debounce } from './components.js';
+  getFavoriteState,
+  getFavorites,
+  getLibraryCounts,
+  getMyListActionErrorMessage,
+  markArticleAsRead,
+  migrateLocalArticleBookmarks,
+  readAllLibraryItems,
+  readLibraryPage,
+  removeFromMyList,
+  showPendingMyListActionNotice,
+  toggleArticleLibraryAction,
+  toggleFavorite,
+} from './my-list.js';
+import { getManhwaPath } from './manhwa-service.js';
+import { MY_LIST_TABS, filterLibraryItems, getLibraryTabCounts, sortLibraryItems } from './my-list-core.js';
+import { animeHref, debounce, el, formatScore, toast } from './components.js';
+import { getArticlePath } from './article-url.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 
 const $ = id => document.getElementById(id);
 const AUTH_TIMEOUT_MS = 10000;
-const LIST_TIMEOUT_MS = 12000;
-const TABS = [{ id: 'all', label: 'All' }, ...WATCH_STATUSES, { id: 'favourites', label: 'Favourites' }];
-const SORTS = {
-  updated: (a, b) => stamp(b.updatedAt || b.addedAt) - stamp(a.updatedAt || a.addedAt),
-  title: (a, b) => String(a.title).localeCompare(String(b.title)),
-  score: (a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0),
-  progress: (a, b) => progressRatio(b) - progressRatio(a),
+const PAGE_SIZE = 40;
+const COLLECTIONS_BY_TAB = {
+  all: ['anime', 'articles'],
+  anime: ['anime'],
+  articles: ['articles'],
+  favourites: ['favourites'],
+  'read-later': ['readLater'],
+  history: ['history'],
+};
+const DEFAULT_COUNTS = {
+  anime: 0,
+  comics: 0,
+  articles: 0,
+  favourites: 0,
+  readLater: 0,
+  history: 0,
 };
 
-let list = [];
-let favourites = [];
 let userId = '';
-let scheduleByMalId = new Map();
-let reminderTimer = null;
 let started = false;
-const view = { tab: 'all', q: '', sort: 'updated' };
+let booting = false;
+let counts = { ...DEFAULT_COUNTS };
+let favorites = [];
+const collections = new Map();
+const view = { tab: 'all', type: 'all', query: '', sort: 'recent-added' };
 
-function stamp(value) {
-  if (!value) return 0;
-  if (typeof value.toMillis === 'function') return value.toMillis();
-  if (typeof value.seconds === 'number') return value.seconds * 1000;
-  const time = new Date(value).getTime();
-  return Number.isNaN(time) ? 0 : time;
+function collectionState(key) {
+  if (!collections.has(key)) {
+    collections.set(key, {
+      items: [],
+      cursor: null,
+      hasMore: true,
+      loaded: false,
+      loading: false,
+      complete: false,
+    });
+  }
+  return collections.get(key);
 }
 
-function progressRatio(item) {
-  const total = Number(item.episodes) || 0;
-  return total ? Math.min(1, (Number(item.episodesWatched) || 0) / total) : 0;
+function clearCollectionData() {
+  collections.clear();
+  counts = { ...DEFAULT_COUNTS };
+  favorites = [];
+}
+
+function stamp(value) {
+  if (!value) return null;
+  const date = typeof value.toDate === 'function' ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function dateLabel(value) {
+  const date = stamp(value);
+  return date ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+}
+
+function articleHref(item) {
+  return getArticlePath({ slug: item.slug });
 }
 
 function itemHref(item) {
+  if (item.kind === 'article') return articleHref(item);
   return item.kind === 'comic' ? getManhwaPath(item) : animeHref(item);
 }
 
-function getMalId(item) {
-  const stored = Number(item?.malId);
-  if (Number.isInteger(stored) && stored > 0) return stored;
-  const fromSlug = String(item?.slug || '').match(/--([1-9]\d*)$/)?.[1];
-  return fromSlug ? Number(fromSlug) : null;
+function currentCollectionKeys() {
+  return COLLECTIONS_BY_TAB[view.tab] || COLLECTIONS_BY_TAB.all;
 }
 
-function withSchedule(item) {
-  if (typeof item?.broadcast?.day === 'string' && item.broadcast.day.trim()) return item;
-  const scheduled = scheduleByMalId.get(getMalId(item));
-  return scheduled ? { ...item, broadcast: scheduled.broadcast } : item;
+async function loadCollectionPage(key, { reset = false, size = PAGE_SIZE } = {}) {
+  const state = collectionState(key);
+  if (state.loading || (state.loaded && !reset)) return;
+  if (reset) {
+    state.items = [];
+    state.cursor = null;
+    state.hasMore = true;
+    state.loaded = false;
+    state.complete = false;
+  }
+  if (!state.hasMore) return;
+  state.loading = true;
+  try {
+    const page = await readLibraryPage(auth.currentUser, key, {
+      sort: view.sort,
+      cursor: state.cursor,
+      pageSize: size,
+    });
+    state.items.push(...page.items);
+    state.cursor = page.cursor;
+    state.hasMore = page.hasMore;
+    state.loaded = true;
+    if (key === 'favourites') favorites = state.items;
+  } finally {
+    state.loading = false;
+  }
 }
 
-/* ---------- URL state ---------- */
-function readView() {
-  const params = new URLSearchParams(window.location.search);
-  const tab = String(params.get('tab') || '').replace(/-/g, '_');
-  view.tab = TABS.some(item => item.id === tab) ? tab : 'all';
-  view.q = String(params.get('q') || '').slice(0, 80);
-  view.sort = Object.hasOwn(SORTS, params.get('sort')) ? params.get('sort') : 'updated';
+async function loadEntireCollection(key) {
+  const state = collectionState(key);
+  if (state.complete) return;
+  state.loading = true;
+  try {
+    state.items = await readAllLibraryItems(auth.currentUser, key);
+    state.cursor = null;
+    state.hasMore = false;
+    state.loaded = true;
+    state.complete = true;
+    if (key === 'favourites') favorites = state.items;
+  } finally {
+    state.loading = false;
+  }
 }
 
-function writeView() {
-  const params = new URLSearchParams();
-  if (view.tab !== 'all') params.set('tab', view.tab);
-  if (view.q) params.set('q', view.q);
-  if (view.sort !== 'updated') params.set('sort', view.sort);
-  const query = params.toString();
-  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+async function prepareView({ reset = false } = {}) {
+  const keys = currentCollectionKeys();
+  const needsAll = Boolean(view.query || view.type !== 'all' || view.sort !== 'recent-added');
+  if (reset) {
+    keys.forEach(key => {
+      const state = collectionState(key);
+      state.loaded = false;
+      state.complete = false;
+      state.items = [];
+      state.cursor = null;
+      state.hasMore = true;
+    });
+  }
+  await Promise.all(keys.map(key => needsAll ? loadEntireCollection(key) : loadCollectionPage(key)));
 }
 
-/* ---------- Rendering ---------- */
 function renderProfile(user) {
-  const name = user.displayName || (user.email ? user.email.split('@')[0] : 'Your list');
+  const name = user.displayName || user.email?.split('@')[0] || 'Your library';
   const avatar = $('listAvatar');
-  avatar.textContent = '';
+  avatar.replaceChildren();
   if (/^https:\/\//.test(user.photoURL || '')) {
-    avatar.append(el('img', { src: user.photoURL, alt: '', width: 64, height: 64, referrerpolicy: 'no-referrer' }));
+    const image = el('img', {
+      src: getSafeImageUrl(user.photoURL, '/favicon.svg'),
+      alt: '',
+      width: 64,
+      height: 64,
+      loading: 'lazy',
+      referrerpolicy: 'no-referrer',
+    });
+    image.addEventListener('error', () => { image.src = '/favicon.svg'; }, { once: true });
+    avatar.append(image);
   } else {
     avatar.textContent = name.charAt(0).toUpperCase();
   }
@@ -100,247 +175,206 @@ function renderProfile(user) {
 }
 
 function renderStats() {
-  const count = id => list.filter(item => normalizeWatchStatus(item.watchStatus) === id).length;
-  const episodes = list.reduce((sum, item) => sum + (Number(item.episodesWatched) || 0), 0);
-  $('listStats').innerHTML = [
-    ['Saved', list.length], ['Watching', count('watching')], ['Completed', count('completed')], ['Episodes watched', episodes],
-  ].map(([label, value]) => `<div><strong>${value.toLocaleString()}</strong><span>${label}</span></div>`).join('');
-}
-
-function tabCount(id) {
-  if (id === 'all') return list.length;
-  if (id === 'favourites') return favourites.length;
-  return list.filter(item => normalizeWatchStatus(item.watchStatus) === id).length;
+  $('listStats').replaceChildren(...[
+    ['Saved Anime', counts.anime],
+    ['Saved Articles', counts.articles],
+    ['Favourite Items', counts.favourites],
+    ['Articles Read', counts.history],
+  ].map(([label, value]) => {
+    const stat = el('div');
+    stat.append(el('strong', { text: Number(value).toLocaleString() }), el('span', { text: label }));
+    return stat;
+  }));
 }
 
 function renderTabs() {
-  $('listTabs').replaceChildren(...TABS.map(tab => {
-    const button = el('button', { type: 'button', className: 'tab', role: 'tab', id: `tab-${tab.id}`, 'aria-selected': String(view.tab === tab.id), 'aria-controls': 'myListContainer', 'data-tab': tab.id, tabindex: view.tab === tab.id ? '0' : '-1' });
-    button.innerHTML = `${escapeHtml(tab.label)} <span class="count">${tabCount(tab.id)}</span>`;
+  const tabCounts = getLibraryTabCounts(counts);
+  $('listTabs').replaceChildren(...MY_LIST_TABS.map(tab => {
+    const button = el('button', {
+      type: 'button',
+      className: 'tab',
+      role: 'tab',
+      id: `tab-${tab.id}`,
+      'aria-selected': String(view.tab === tab.id),
+      'aria-controls': 'myListContainer',
+      'data-tab': tab.id,
+      tabindex: view.tab === tab.id ? '0' : '-1',
+    });
+    button.append(document.createTextNode(`${tab.label} `), el('span', { className: 'count', text: Number(tabCounts[tab.id] || 0).toLocaleString() }));
     return button;
   }));
 }
 
-function visibleItems() {
-  const source = view.tab === 'favourites' ? favourites
-    : view.tab === 'all' ? list
-      : list.filter(item => normalizeWatchStatus(item.watchStatus) === view.tab);
-  const query = view.q.toLowerCase();
-  return source
-    .filter(item => !query || [item.title, item.japaneseTitle, item.originalTitle].some(value => String(value || '').toLowerCase().includes(query)))
-    .slice()
-    .sort(SORTS[view.sort]);
+function setStatus(message, isError = false) {
+  const status = $('libraryStatus');
+  status.textContent = message;
+  status.hidden = !message;
+  status.classList.toggle('is-error', isError);
 }
 
-function reminderButton(item) {
-  const scheduled = withSchedule(item);
-  const reminder = getNextAnimeReminder(scheduled);
-  const key = getListKey(item);
-  const enabled = isAnimeReminderEnabled(key, userId);
-  const button = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-pressed': String(enabled), 'data-action': 'reminder', 'data-key': key });
-  button.innerHTML = `${icon('bell')}${enabled ? 'Reminder on' : 'Remind me'}`;
-  button.disabled = !reminder?.canRemind;
-  button.title = reminder
-    ? (reminder.kind === 'broadcast' ? `Next listed broadcast: ${reminder.label}` : `Listed release: ${reminder.label}`)
-    : 'Needs a listed weekly broadcast time or exact release date.';
-  return button;
+function imageMarkup(item, alt, className) {
+  return `<img class="${className}" src="${escapeHtml(getSafeImageUrl(item.coverImage, '/favicon.svg'))}" alt="${escapeHtml(alt)}" width="${item.kind === 'article' ? 800 : 320}" height="${item.kind === 'article' ? 450 : 480}" loading="lazy" decoding="async" />`;
 }
 
-function listRow(item) {
+function safeButton(label, action, active = false, extraClass = '') {
+  return `<button class="library-action-button ${extraClass}" type="button" data-action="${action}" aria-pressed="${active}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+}
+
+function animeCard(item) {
   const href = itemHref(item);
-  const key = getListKey(item);
-  const inList = list.some(entry => getListKey(entry) === key);
-  const listed = inList ? list.find(entry => getListKey(entry) === key) : item;
-  const row = el('article', { className: 'list-row', 'data-key': key });
-  const total = Number(listed.episodes) || 0;
-  const watched = Number(listed.episodesWatched) || 0;
-  const score = formatScore(listed.rating);
-  const meta = [listed.type, listed.releaseYear, (listed.genres || []).slice(0, 2).join(', ')].filter(Boolean);
-  row.innerHTML = `
-    <a href="${escapeHtml(href)}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(getSafeImageUrl(listed.coverImage, '/favicon.svg'))}" alt="" width="64" height="90" loading="lazy" /></a>
-    <div>
-      <h3><a href="${escapeHtml(href)}">${escapeHtml(listed.title || 'Untitled')}</a></h3>
-      <p class="poster-meta">${score ? `<span class="score">${icon('star')}${escapeHtml(score)}</span>` : ''}${meta.map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p>
-      ${inList && listed.kind !== 'comic' ? `<div class="progress-bar" aria-hidden="true"><span style="width:${(progressRatio(listed) * 100).toFixed(1)}%"></span></div>` : ''}
-    </div>`;
-  const controls = el('div', { className: 'list-controls' });
-  if (inList) {
-    const select = el('select', { className: 'select', 'data-action': 'status', 'aria-label': `Status for ${listed.title}` });
-    select.innerHTML = WATCH_STATUSES.map(status => `<option value="${status.id}"${normalizeWatchStatus(listed.watchStatus) === status.id ? ' selected' : ''}>${escapeHtml(status.label)}</option>`).join('');
-    controls.append(select);
-    if (listed.kind !== 'comic') {
-      const progress = el('div', { className: 'progress', role: 'group', 'aria-label': `Episodes watched for ${listed.title}` });
-      progress.innerHTML = `<button type="button" data-action="minus" aria-label="One fewer episode watched"${watched <= 0 ? ' disabled' : ''}>−</button>
-        <output aria-live="polite">${watched}${total ? ` / ${total}` : ''} ep</output>
-        <button type="button" data-action="plus" aria-label="One more episode watched"${total && watched >= total ? ' disabled' : ''}>+</button>`;
-      controls.append(progress);
-      if (listed.kind !== 'upcoming' || listed.releaseDate) controls.append(reminderButton(listed));
-    }
-  } else {
-    controls.append(el('span', { className: 'tag', text: 'Favourite only' }));
+  const fav = favorites.some(entry => entry.kind === item.kind && entry.slug === item.slug);
+  const score = formatScore(item.rating);
+  const details = [
+    score ? `★ ${score}` : '',
+    item.releaseYear,
+    ...(Array.isArray(item.genres) ? item.genres.slice(0, 3) : []),
+  ].filter(Boolean);
+  const relatedHref = `/blogs.html?anime=${encodeURIComponent(item.slug)}`;
+  return `<article class="library-card anime-library-card" data-key="${escapeHtml(item.slug)}">
+    <a class="library-card-media anime-library-media" href="${escapeHtml(href)}">${imageMarkup(item, `${item.title} poster`, 'library-card-image')}</a>
+    <div class="library-card-body">
+      <h2 class="library-card-title"><a href="${escapeHtml(href)}">${escapeHtml(item.title || 'Untitled anime')}</a></h2>
+      <p class="library-card-meta">${details.map(value => `<span>${escapeHtml(String(value))}</span>`).join('')}</p>
+      <div class="library-card-actions">
+        <a class="btn btn-primary btn-sm" href="${escapeHtml(href)}">View Anime</a>
+        <a class="btn btn-ghost btn-sm" href="${escapeHtml(relatedHref)}">Explore Articles</a>
+        ${safeButton(fav ? 'Favourited' : 'Favourite', 'favorite', fav)}
+        ${safeButton('Remove bookmark', 'remove')}
+      </div>
+    </div>
+  </article>`;
+}
+
+function articleCard(item) {
+  const href = articleHref(item);
+  const collection = item.collection;
+  const date = dateLabel(item.publishedAt);
+  const categories = Array.isArray(item.categories) ? item.categories.slice(0, 2).join(', ') : '';
+  const isHistory = collection === 'history';
+  const isReadLater = collection === 'readLater';
+  const isFavourite = collection === 'favourites';
+  const dateText = isHistory
+    ? `Last opened ${dateLabel(item.lastOpenedAt) || 'recently'}`
+    : date ? `Published ${date}` : '';
+  const extra = [
+    dateText,
+    Number(item.readingTime) > 0 ? `${item.readingTime} min read` : '',
+    categories,
+  ].filter(Boolean);
+  const actions = [];
+  actions.push(`<a class="btn btn-primary btn-sm" href="${escapeHtml(href)}">Read Article</a>`);
+  if (isReadLater) {
+    actions.push(safeButton('Mark as Read', 'mark-read'));
+    actions.push(safeButton('Remove from Read Later', 'remove-read-later'));
   }
-  const fav = favourites.some(entry => getListKey(entry) === key);
-  controls.append(el('button', { type: 'button', className: 'icon-btn', 'data-action': 'favourite', 'aria-pressed': String(fav), 'aria-label': fav ? `Remove ${listed.title} from favourites` : `Add ${listed.title} to favourites` }, icon('heart')));
-  if (inList) controls.append(el('button', { type: 'button', className: 'icon-btn', 'data-action': 'remove', 'aria-label': `Remove ${listed.title} from My List` }, icon('trash')));
-  row.append(controls);
-  return row;
+  if (isFavourite) actions.push(safeButton('Remove from favourites', 'favorite', true));
+  else {
+    actions.push(safeButton('Favourite', 'favorite'));
+    if (collection === 'articles') actions.push(safeButton('Remove bookmark', 'remove-article'));
+  }
+  return `<article class="library-card article-library-card" data-key="${escapeHtml(item.slug)}">
+    <a class="library-card-media article-library-media" href="${escapeHtml(href)}">${imageMarkup(item, `${item.title} cover`, 'library-card-image')}</a>
+    <div class="library-card-body">
+      ${categories ? `<p class="library-card-category">${escapeHtml(categories)}</p>` : ''}
+      <h2 class="library-card-title"><a href="${escapeHtml(href)}">${escapeHtml(item.title || 'Untitled article')}</a></h2>
+      ${item.excerpt ? `<p class="library-card-excerpt">${escapeHtml(item.excerpt)}</p>` : ''}
+      ${extra.length ? `<p class="library-card-meta">${extra.map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p>` : ''}
+      <div class="library-card-actions">${actions.join('')}</div>
+    </div>
+  </article>`;
+}
+
+function itemCard(item) {
+  return item.kind === 'article' ? articleCard(item) : animeCard(item);
+}
+
+function emptyState() {
+  const messages = {
+    all: ['Your library is empty', 'Discover anime and save articles to build your personal collection.'],
+    anime: ['No saved anime yet.', 'Discover anime and add your favourites to your personal library.'],
+    articles: ['No saved articles yet.', 'Bookmark Animoro articles to keep them close for later.'],
+    favourites: ['No favourites yet.', 'Add anime or articles to your favourites from their pages.'],
+    'read-later': ['Nothing in Read Later.', 'Save an article for when you have more time.'],
+    history: ['No reading history yet.', 'Articles you open while signed in appear here.'],
+  };
+  const [title, description] = messages[view.tab] || messages.all;
+  const primary = view.tab === 'articles' || view.tab === 'read-later' || view.tab === 'history'
+    ? '<a class="btn btn-primary" href="/blogs.html">Explore Articles</a>'
+    : '<a class="btn btn-primary" href="/discover">Discover Anime</a>';
+  return `<div class="empty-state library-empty-state"><h2 class="empty-state-title">${escapeHtml(title)}</h2><p class="empty-state-desc">${escapeHtml(description)}</p>${primary}</div>`;
+}
+
+function currentItems() {
+  return currentCollectionKeys().flatMap(key => collectionState(key).items);
+}
+
+function renderItems() {
+  const container = $('myListContainer');
+  const filtered = filterLibraryItems(currentItems(), {
+    tab: view.tab,
+    type: view.type,
+    query: view.query,
+  });
+  const visible = sortLibraryItems(filtered, view.sort);
+  if (!visible.length) {
+    container.innerHTML = view.query
+      ? `<div class="empty-state library-empty-state"><h2 class="empty-state-title">No matching items</h2><p class="empty-state-desc">Try another search or clear your filters.</p><button class="btn btn-ghost" type="button" data-action="clear-search">Clear search</button></div>`
+      : emptyState();
+  } else {
+    container.innerHTML = visible.map(itemCard).join('');
+    container.querySelectorAll('.library-card-image').forEach(image => {
+      image.addEventListener('error', () => { image.src = '/favicon.svg'; }, { once: true });
+    });
+    container.querySelectorAll('[data-action="favorite"]').forEach(button => {
+      const card = button.closest('.library-card');
+      const item = visible.find(entry => String(entry.slug) === card?.dataset.key);
+      if (item?.kind === 'article') {
+        void syncArticleFavourite(button, item);
+      } else if (item) {
+        void syncAnimeFavourite(button, item);
+      }
+    });
+  }
+  container.removeAttribute('aria-busy');
+  container.setAttribute('aria-labelledby', `tab-${view.tab}`);
+  const hasMore = currentCollectionKeys().some(key => collectionState(key).hasMore);
+  $('libraryLoadMore').hidden = Boolean(view.query || view.sort !== 'recent-added' || view.type !== 'all' || !hasMore);
+}
+
+async function syncAnimeFavourite(button, item) {
+  try {
+    const active = item.collection === 'favourites' || await getFavoriteState(item);
+    button.textContent = active ? 'Favourited' : 'Favourite';
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? `Remove ${item.title} from favourites` : `Add ${item.title} to favourites`);
+  } catch (error) {
+    console.error('Could not load anime favourite status:', error);
+  }
+}
+
+async function syncArticleFavourite(button, item) {
+  try {
+    const active = item.collection === 'favourites' || await getFavoriteState(item);
+    button.textContent = active ? 'Favourited' : 'Favourite';
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? `Remove ${item.title} from favourites` : `Add ${item.title} to favourites`);
+  } catch (error) {
+    console.error('Could not load article favourite status:', error);
+    button.disabled = true;
+  }
 }
 
 function render() {
   renderStats();
   renderTabs();
-  const container = $('myListContainer');
-  container.setAttribute('aria-labelledby', `tab-${view.tab}`);
-  const items = visibleItems();
-  if (!items.length) {
-    const emptyTab = TABS.find(tab => tab.id === view.tab)?.label || 'this tab';
-    if (view.q) showState(container, { title: `Nothing matches “${view.q}”`, message: 'Clear the search to see everything in this tab.', actionLabel: 'Clear search', onAction: () => { $('listSearch').value = ''; view.q = ''; writeView(); render(); } });
-    else if (!list.length && !favourites.length) showState(container, { title: 'Your list is empty', message: 'Save anime from any poster or detail page and track every episode here.', actionLabel: 'Discover anime', href: '/discover' });
-    else showState(container, { title: `No titles in ${emptyTab}`, message: view.tab === 'favourites' ? 'Tap the heart on any anime page to add a favourite.' : 'Change a title’s status from its row to move it here.' });
-    return;
-  }
-  container.removeAttribute('aria-busy');
-  container.replaceChildren(...items.map(listRow));
-  checkReminders();
+  renderItems();
 }
 
-/* ---------- Actions ---------- */
-function findItem(key) {
-  return list.find(entry => getListKey(entry) === key) || favourites.find(entry => getListKey(entry) === key);
-}
-
-async function patch(item, changes, message) {
-  const previous = { ...item };
-  Object.assign(item, changes);
-  if (changes.episodesWatched !== undefined && Number(item.episodes) && item.episodesWatched >= Number(item.episodes) && changes.watchStatus === undefined) item.watchStatus = 'completed';
-  render();
-  try {
-    await updateMyListEntry(item, changes);
-    if (message) toast(message);
-  } catch (error) {
-    Object.assign(item, previous);
-    render();
-    toast(getMyListActionErrorMessage(error));
-  }
-}
-
-async function onAction(event) {
-  const control = event.target.closest('[data-action]');
-  const row = event.target.closest('.list-row');
-  if (!control || !row || (event.type === 'click' && control.tagName === 'SELECT')) return;
-  const item = findItem(row.dataset.key);
-  if (!item) return;
-  const action = control.dataset.action;
-  const watched = Number(item.episodesWatched) || 0;
-  if (action === 'status' && event.type === 'change') {
-    const label = WATCH_STATUSES.find(status => status.id === control.value)?.label;
-    await patch(item, { watchStatus: control.value }, `Moved to ${label}`);
-  } else if (action === 'plus') {
-    const changes = { episodesWatched: watched + 1 };
-    if (normalizeWatchStatus(item.watchStatus) === 'plan_to_watch') changes.watchStatus = 'watching';
-    await patch(item, changes);
-  } else if (action === 'minus') {
-    await patch(item, { episodesWatched: Math.max(0, watched - 1) });
-  } else if (action === 'reminder') {
-    try {
-      setAnimeReminderEnabled(control.dataset.key, !isAnimeReminderEnabled(control.dataset.key, userId), userId);
-      render();
-    } catch {
-      toast('Could not save the reminder on this device. Check browser storage settings.');
-    }
-  } else if (action === 'favourite') {
-    try {
-      const { list: next, favorite } = await toggleFavorite(item);
-      favourites = next;
-      render();
-      toast(favorite ? 'Added to favourites' : 'Removed from favourites');
-    } catch (error) {
-      toast(getMyListActionErrorMessage(error));
-    }
-  } else if (action === 'remove') {
-    control.disabled = true;
-    try {
-      await removeFromMyList(item);
-      list = list.filter(entry => getListKey(entry) !== row.dataset.key);
-      render();
-      toast(`Removed ${item.title}`);
-    } catch (error) {
-      control.disabled = false;
-      toast(getMyListActionErrorMessage(error));
-    }
-  }
-}
-
-function setupControls() {
-  const container = $('myListContainer');
-  container.addEventListener('click', onAction);
-  container.addEventListener('change', onAction);
-  const tabs = $('listTabs');
-  tabs.addEventListener('click', event => {
-    const tab = event.target.closest('[data-tab]');
-    if (!tab) return;
-    view.tab = tab.dataset.tab;
-    writeView();
-    render();
-    $(`tab-${view.tab}`)?.focus();
-  });
-  tabs.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const index = TABS.findIndex(tab => tab.id === view.tab);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1
-      : (index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-    view.tab = TABS[next].id;
-    writeView();
-    render();
-    $(`tab-${view.tab}`)?.focus();
-  });
-  const search = $('listSearch');
-  search.value = view.q;
-  search.addEventListener('input', debounce(() => { view.q = search.value.trim(); writeView(); render(); }, 150));
-  $('listSearchForm').addEventListener('submit', event => event.preventDefault());
-  const sort = $('listSort');
-  sort.value = view.sort;
-  sort.addEventListener('change', () => { view.sort = sort.value; writeView(); render(); });
-}
-
-/* ---------- Reminders (unchanged behaviour, new markup) ---------- */
-function checkReminders() {
-  if (!userId || !list.length) return;
-  const now = Date.now();
-  const area = $('animeReminderNotifications');
-  for (const item of list) {
-    const key = getListKey(item);
-    if (!isAnimeReminderEnabled(key, userId)) continue;
-    const reminder = getNextAnimeReminder(withSchedule(item), new Date(now));
-    if (!reminder?.canRemind || reminder.eventAt <= now || reminder.remindAt > now) continue;
-    const occurrence = String(reminder.eventAt);
-    if (getAnimeReminderLastNotified(key, userId) === occurrence) continue;
-    markAnimeReminderNotified(key, occurrence, userId);
-    area.append(el('p', { className: 'my-list-reminder-notice', text: reminder.kind === 'broadcast'
-      ? `${item.title}: a listed weekly broadcast is coming up at ${reminder.label}.`
-      : `${item.title}: the listed release-date reminder for ${reminder.label} is due now.` }));
-  }
-}
-
-async function loadSchedules() {
-  if (!list.some(item => (item.kind || 'anime') === 'anime' && !item.broadcast?.day && getMalId(item))) return;
-  try {
-    const result = await getAllAnimeSchedules({ limit: 100, maxPages: 10 });
-    scheduleByMalId = new Map(result.items.filter(item => item.malId && item.broadcast).map(item => [item.malId, item]));
-    render();
-  } catch (error) {
-    console.warn('Weekly schedules for reminders could not be loaded.', error);
-  }
-}
-
-/* ---------- Boot ---------- */
-function withTimeout(promise, ms, operation) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = window.setTimeout(() => reject(Object.assign(new Error(`${operation} timed out.`), { code: 'my-list/timeout' })), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
+function showLoadError(error) {
+  console.error('My List library failed to load.', error);
+  $('myListContainer').innerHTML = `<div class="empty-state library-empty-state" role="alert"><h2 class="empty-state-title">Your library could not be loaded</h2><p class="empty-state-desc">${escapeHtml(getMyListActionErrorMessage(error))}</p><button class="btn btn-ghost" type="button" data-action="retry">Retry</button></div>`;
+  $('myListContainer').removeAttribute('aria-busy');
+  setStatus(getMyListActionErrorMessage(error), true);
 }
 
 function showGate() {
@@ -350,58 +384,255 @@ function showGate() {
   const redirect = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
   gate.querySelector('a.btn-primary').href = `/login.html?redirect=${redirect}`;
   gate.querySelector('a.btn-ghost').href = `/register.html?redirect=${redirect}`;
+  $('myListContainer').replaceChildren();
+  $('listStats').replaceChildren();
+  clearCollectionData();
 }
 
-function showLoadError(error) {
-  const message = error?.code === 'my-list/timeout'
-    ? 'Loading your list took too long. Check your connection and try again.'
-    : /permission/.test(error?.code || '') ? 'Your list could not be read because of a permissions problem. Sign out and back in, then retry.'
-      : 'Your list could not be loaded. Check your connection and try again.';
-  showState($('myListContainer'), { kind: 'error', title: 'List unavailable', message, actionLabel: 'Retry', onAction: boot });
+async function loadMore() {
+  try {
+    $('libraryLoadMore').disabled = true;
+    $('libraryLoadMore').textContent = 'Loading…';
+    await Promise.all(currentCollectionKeys().map(key => loadCollectionPage(key)));
+    render();
+  } catch (error) {
+    setStatus(getMyListActionErrorMessage(error), true);
+    console.error('Could not load more library items.', error);
+  } finally {
+    $('libraryLoadMore').disabled = false;
+    $('libraryLoadMore').textContent = 'Load more';
+  }
+}
+
+async function refreshCounts() {
+  counts = await getLibraryCounts(auth.currentUser);
+  favorites = getFavorites();
+  render();
+}
+
+async function refreshAfterAction(keys = currentCollectionKeys()) {
+  await refreshCounts();
+  for (const key of keys) {
+    const state = collectionState(key);
+    state.items = [];
+    state.cursor = null;
+    state.loaded = false;
+    state.complete = false;
+    state.hasMore = true;
+  }
+  await prepareView();
+  render();
+}
+
+async function onAction(event) {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === 'clear-search') {
+    $('listSearch').value = '';
+    view.query = '';
+    writeView();
+    await refreshActiveView({ reset: false });
+    return;
+  }
+  if (action === 'retry') {
+    await boot();
+    return;
+  }
+  const card = button.closest('.library-card');
+  const item = card
+    ? currentItems().find(entry => String(entry.slug) === card.dataset.key && (entry.kind === 'article') === card.classList.contains('article-library-card'))
+    : null;
+  if (!item) return;
+
+  button.disabled = true;
+  setStatus('');
+  try {
+    if (action === 'favorite') {
+      if (item.kind === 'article') await toggleArticleLibraryAction(item, 'favorite');
+      else await toggleFavorite(item);
+      await refreshAfterAction(['favourites', ...currentCollectionKeys()]);
+      toast('Favourites updated.');
+    } else if (action === 'remove') {
+      await removeFromMyList(item);
+      await refreshAfterAction(['anime']);
+      toast('Removed from My Anime.');
+    } else if (action === 'remove-article') {
+      await toggleArticleLibraryAction(item, 'saved');
+      await refreshAfterAction(['articles']);
+      toast('Removed from Saved Articles.');
+    } else if (action === 'remove-read-later') {
+      await toggleArticleLibraryAction(item, 'readLater');
+      await refreshAfterAction(['readLater']);
+      toast('Removed from Read Later.');
+    } else if (action === 'mark-read') {
+      await markArticleAsRead(item);
+      await refreshAfterAction(['readLater', 'history']);
+      toast('Marked as read.');
+    }
+  } catch (error) {
+    console.error(`Could not perform library action "${action}".`, error);
+    setStatus(getMyListActionErrorMessage(error), true);
+    button.disabled = false;
+  }
+}
+
+async function refreshActiveView({ reset = false } = {}) {
+  const container = $('myListContainer');
+  container.setAttribute('aria-busy', 'true');
+  try {
+    await prepareView({ reset });
+    setStatus('');
+    render();
+  } catch (error) {
+    showLoadError(error);
+  }
+}
+
+function writeView() {
+  const params = new URLSearchParams();
+  if (view.tab !== 'all') params.set('tab', view.tab);
+  if (view.query) params.set('q', view.query);
+  if (view.sort !== 'recent-added') params.set('sort', view.sort);
+  if (view.type !== 'all') params.set('type', view.type);
+  const query = params.toString();
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+}
+
+function readView() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  view.tab = MY_LIST_TABS.some(item => item.id === tab) ? tab : 'all';
+  view.query = String(params.get('q') || '').slice(0, 80);
+  view.type = ['all', 'anime', 'article'].includes(params.get('type')) ? params.get('type') : 'all';
+  view.sort = ['recent-added', 'recent-updated', 'alphabetical', 'publication-date'].includes(params.get('sort'))
+    ? params.get('sort')
+    : 'recent-added';
+}
+
+function setupControls() {
+  const tabs = $('listTabs');
+  tabs.addEventListener('click', async event => {
+    const tab = event.target.closest('[data-tab]');
+    if (!tab) return;
+    view.tab = tab.dataset.tab;
+    writeView();
+    await refreshActiveView();
+    $(`tab-${view.tab}`)?.focus();
+  });
+  tabs.addEventListener('keydown', async event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const index = MY_LIST_TABS.findIndex(tab => tab.id === view.tab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? MY_LIST_TABS.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + MY_LIST_TABS.length) % MY_LIST_TABS.length;
+    view.tab = MY_LIST_TABS[next].id;
+    writeView();
+    await refreshActiveView();
+    $(`tab-${view.tab}`)?.focus();
+  });
+  $('myListContainer').addEventListener('click', event => { void onAction(event); });
+  $('libraryLoadMore').addEventListener('click', () => { void loadMore(); });
+  $('listSearchForm').addEventListener('submit', event => event.preventDefault());
+  const search = $('listSearch');
+  search.value = view.query;
+  search.addEventListener('input', debounce(() => {
+    view.query = search.value.trim().slice(0, 80);
+    writeView();
+    void refreshActiveView({ reset: Boolean(view.query) });
+  }, 250));
+  const type = $('listType');
+  type.value = view.type;
+  type.addEventListener('change', () => {
+    view.type = type.value;
+    writeView();
+    void refreshActiveView({ reset: view.type !== 'all' });
+  });
+  const sort = $('listSort');
+  sort.value = view.sort;
+  sort.addEventListener('change', () => {
+    view.sort = sort.value;
+    writeView();
+    void refreshActiveView({ reset: view.sort !== 'recent-added' });
+  });
 }
 
 async function boot() {
   document.documentElement.classList.remove('auth-checking');
-  if (!isConfigured || !auth) { showLoadError(new Error('Authentication is unavailable.')); return; }
+  if (!isConfigured || !auth) {
+    showLoadError(Object.assign(new Error('Authentication is unavailable.'), { code: 'firebase/not-configured' }));
+    return;
+  }
+  if (booting) return;
+  booting = true;
   try {
-    await withTimeout(auth.authStateReady(), AUTH_TIMEOUT_MS, 'Authentication');
+    let timer;
+    await Promise.race([
+      auth.authStateReady(),
+      new Promise((_, reject) => {
+        timer = window.setTimeout(() => reject(Object.assign(new Error('Authentication timed out.'), { code: 'auth/timeout' })), AUTH_TIMEOUT_MS);
+      }),
+    ]).finally(() => window.clearTimeout(timer));
     const user = auth.currentUser;
-    if (!user) { showGate(); return; }
+    if (!user) {
+      userId = '';
+      showGate();
+      return;
+    }
     userId = user.uid;
     $('listGate').hidden = true;
     $('listApp').hidden = false;
     renderProfile(user);
-    showPendingMyListActionNotice($('myListNotice'), next => { list = next; render(); });
-    const [listResult, favResult] = await Promise.allSettled([
-      withTimeout(readUserList(user), LIST_TIMEOUT_MS, 'Loading your list'),
-      readFavorites(user),
-    ]);
-    if (listResult.status === 'rejected') throw listResult.reason;
-    list = listResult.value;
-    favourites = favResult.status === 'fulfilled' ? favResult.value : [];
+    $('myListContainer').setAttribute('aria-busy', 'true');
+    showPendingMyListActionNotice($('myListNotice'), async () => {
+      await refreshAfterAction(['anime']);
+    });
+
+    try {
+      const migration = await migrateLocalArticleBookmarks(user);
+      if (migration.migrated) setStatus(`Imported ${migration.migrated} saved article${migration.migrated === 1 ? '' : 's'} from this browser.`);
+      if (migration.remaining) setStatus('Some older browser-only article bookmarks could not be imported; they remain stored on this device.', true);
+    } catch (error) {
+      console.error('Could not migrate existing article bookmarks.', error);
+      setStatus('Some older browser-only article bookmarks could not be imported.', true);
+    }
+
+    counts = await getLibraryCounts(user);
+    favorites = getFavorites();
+    await prepareView({ reset: true });
+    setStatus('');
     render();
-    void loadSchedules();
-    window.clearInterval(reminderTimer);
-    reminderTimer = window.setInterval(checkReminders, 30000);
   } catch (error) {
-    console.error('My List failed to load.', error);
     showLoadError(error);
+  } finally {
+    booting = false;
   }
 }
 
 function init() {
   if (started) return;
   started = true;
-  setupMobileNav();
   readView();
   setupControls();
   watchAuthState(user => {
-    if (!user && userId) { userId = ''; window.clearInterval(reminderTimer); showGate(); }
+    if (!user && userId) {
+      userId = '';
+      showGate();
+    } else if (user && user.uid !== userId) {
+      userId = user.uid;
+      clearCollectionData();
+      void boot();
+    }
   });
-  document.addEventListener('animoro-my-list-change', event => {
-    if (Array.isArray(event.detail?.list)) { list = event.detail.list; render(); }
+  document.addEventListener('animoro-library-change', event => {
+    if (event.detail?.kind === 'article' || event.detail?.kind === 'favorite' || event.detail?.kind === 'anime') {
+      void refreshCounts().catch(error => {
+        console.error('Could not refresh personal library counts.', error);
+        setStatus(getMyListActionErrorMessage(error), true);
+      });
+    }
   });
-  boot();
+  void boot();
 }
 
 init();

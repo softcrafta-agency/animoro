@@ -12,9 +12,11 @@ import {
   getDocs,
   query,
   setDoc,
+  serverTimestamp,
   updateDoc,
   where,
   deleteDoc,
+  getCountFromServer,
 } from 'firebase/firestore';
 
 const projectId = 'demo-animoro-live';
@@ -147,6 +149,74 @@ try {
 
   const adminDb = testEnv.authenticatedContext('admin-user').firestore();
   const unauthorizedDb = testEnv.authenticatedContext('unauthorized-user').firestore();
+  const ownerUid = 'library-owner';
+  const ownerDb = testEnv.authenticatedContext(ownerUid).firestore();
+  const animeRecord = {
+    kind: 'anime',
+    slug: 'akira--47',
+    malId: 47,
+    title: 'Akira',
+    coverImage: 'https://example.test/akira.jpg',
+    genres: ['Sci-Fi'],
+    releaseYear: '1988',
+    rating: 8,
+    type: 'Movie',
+    addedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const articleRecord = {
+    kind: 'article',
+    slug: 'reading-guide',
+    title: 'Reading Guide',
+    path: '/blog/reading-guide',
+    coverImage: 'https://example.test/guide.jpg',
+    excerpt: 'A short summary',
+    categories: ['Guides'],
+    readingTime: 5,
+    publishedAt: '2026-05-01T00:00:00.000Z',
+    addedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const ownerAnimeRef = doc(ownerDb, 'users', ownerUid, 'myList', 'anime:akira--47');
+  const ownerFavoriteRef = doc(ownerDb, 'users', ownerUid, 'favorites', 'anime:akira--47');
+  const ownerSavedArticleRef = doc(ownerDb, 'users', ownerUid, 'savedArticles', 'reading-guide');
+  const ownerReadLaterRef = doc(ownerDb, 'users', ownerUid, 'readLater', 'reading-guide');
+  const ownerHistoryRef = doc(ownerDb, 'users', ownerUid, 'readingHistory', 'reading-guide');
+  await assertSucceeds(setDoc(ownerAnimeRef, { ...animeRecord, animeId: 'akira--47' }));
+  await assertSucceeds(setDoc(ownerFavoriteRef, animeRecord));
+  await assertSucceeds(setDoc(ownerSavedArticleRef, articleRecord));
+  await assertSucceeds(setDoc(ownerReadLaterRef, articleRecord));
+  await assertSucceeds(setDoc(ownerHistoryRef, {
+    ...articleRecord,
+    lastOpenedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(ownerHistoryRef, {
+    lastOpenedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDocs(collection(ownerDb, 'users', ownerUid, 'savedArticles')));
+  const sameAccountOnSecondDevice = testEnv.authenticatedContext(ownerUid).firestore();
+  const persistedArticle = await assertSucceeds(getDoc(doc(sameAccountOnSecondDevice, 'users', ownerUid, 'savedArticles', 'reading-guide')));
+  if (!persistedArticle.exists()) throw new Error('The saved article did not persist for the same user on a second client.');
+  const readingCount = await assertSucceeds(getCountFromServer(collection(sameAccountOnSecondDevice, 'users', ownerUid, 'readingHistory')));
+  if (readingCount.data().count !== 1) throw new Error('Reading history count does not match the saved user data.');
+  await assertFails(setDoc(doc(ownerDb, 'users', ownerUid, 'savedArticles', 'unbounded'), {
+    ...articleRecord,
+    slug: 'unbounded',
+    path: '/blog/unbounded',
+    content: 'Article body must not be stored in the personal library.',
+  }));
+  for (const otherDb of [unauthorizedDb, adminDb, publicDb]) {
+    await assertFails(getDoc(doc(otherDb, 'users', ownerUid, 'myList', 'anime:akira--47')));
+    await assertFails(getDocs(collection(otherDb, 'users', ownerUid, 'favorites')));
+    await assertFails(getDoc(doc(otherDb, 'users', ownerUid, 'savedArticles', 'reading-guide')));
+    await assertFails(setDoc(doc(otherDb, 'users', ownerUid, 'readLater', 'other'), articleRecord));
+  }
+  await assertSucceeds(deleteDoc(ownerAnimeRef));
+  await assertSucceeds(deleteDoc(ownerFavoriteRef));
+  await assertSucceeds(deleteDoc(ownerReadLaterRef));
+  await assertSucceeds(deleteDoc(ownerSavedArticleRef));
+
   const adminPosts = await assertSucceeds(getDocs(collection(adminDb, 'posts')));
   if (adminPosts.docs.length !== 2) {
     throw new Error(`Document-based admin should list published and draft posts; received ${adminPosts.docs.length}`);

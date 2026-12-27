@@ -13,10 +13,10 @@ import { shouldSkipPublicArticleView } from './article-view-policy.js';
 import { trackArticlePageView } from './visitor-analytics.js';
 import { getArticleCategories } from './article-editor-fields.js';
 import { formatAuthorDisplayName } from './author-data.js';
+import { attachArticleLibraryActions, trackArticleOpened } from './my-list.js';
 
 const VISITOR_ID_KEY = 'animoro_visitor_id';
 const THEME_STORAGE_KEY = 'animoro-theme';
-const ARTICLE_BOOKMARKS_STORAGE_KEY = 'animoro_article_bookmarks';
 const VIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 let firestoreRuntimePromise = null;
 
@@ -300,7 +300,8 @@ async function hydrateServerRenderedArticle({ id, canonicalUrl }) {
     image.decoding = 'async';
   });
 
-  initArticleInteractions(container);
+  const article = articleMetadataFromContainer(container);
+  initArticleInteractions(container, article);
 
   void recordCooldownArticleView(id);
 }
@@ -533,8 +534,14 @@ function renderArticleBreadcrumbs(post) {
 function renderArticleActions(title, canonicalUrl, slug) {
   const attributes = `data-article-slug="${escapeHtml(slug)}" data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}"`;
   return `<div class="article-actions">
-    <button class="article-action-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${attributes}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
+    <button class="article-action-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-library-action="saved" ${attributes}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-article-action-label>Save</span>
+    </button>
+    <button class="article-action-btn" type="button" aria-label="Add to Read Later" aria-pressed="false" data-article-library-action="readLater" ${attributes}>
+      <span data-article-action-label>Read Later</span>
+    </button>
+    <button class="article-action-btn" type="button" aria-label="Add to favourites" aria-pressed="false" data-article-library-action="favorite" ${attributes}>
+      <span data-article-action-label>Favourite</span>
     </button>
     <button class="article-action-btn" type="button" data-share-article data-article-title="${escapeHtml(title)}" data-article-url="${escapeHtml(canonicalUrl)}" aria-label="Share article">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.6 6.8-4.2m-6.8 7 6.8 4.2"></path></svg><span>Share</span>
@@ -552,8 +559,8 @@ function renderArticleFooter(title, canonicalUrl, slug) {
       <button class="share-btn" id="copyShareBtn" type="button" aria-label="Copy article link" data-article-url="${escapeHtml(canonicalUrl)}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span id="copyBtnText">Copy link</span>
       </button>
-      <button class="share-btn article-bookmark-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-bookmark ${attributes}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-bookmark-label>Save</span>
+      <button class="share-btn" type="button" aria-label="Save article" aria-pressed="false" data-article-library-action="saved" ${attributes}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"></path></svg><span data-article-action-label>Save</span>
       </button>
     </div>
   </footer>`;
@@ -648,7 +655,7 @@ function renderArticle(container, post, canonicalUrl) {
           <span class="article-reading-time">${readingTime} min read</span>
         </div>
         ${renderArticleActions(title, currentUrl, articleSlug)}
-        <p class="article-action-status" id="articleActionStatus" role="status" aria-live="polite" hidden></p>
+        <p class="article-action-status" id="articleActionStatus" data-article-action-status role="status" aria-live="polite" hidden></p>
       </div>
     </header>
     <div class="article-reading-progress" role="progressbar" aria-label="Article reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% read">
@@ -683,10 +690,27 @@ function renderArticle(container, post, canonicalUrl) {
     image.decoding = 'async';
   });
   enhanceArticleLayout(container);
-  initArticleInteractions(container);
+  initArticleInteractions(container, { ...post, readingTime });
 }
 
-function initArticleInteractions(container) {
+function articleMetadataFromContainer(container) {
+  const action = container.querySelector('[data-article-library-action="saved"]');
+  const title = action?.dataset.articleTitle || container.querySelector('.article-page-title')?.textContent?.trim() || '';
+  const slug = action?.dataset.articleSlug || '';
+  const readingTimeText = container.querySelector('.article-reading-time')?.textContent || '';
+  const publishedAt = container.querySelector('.article-published-date time')?.getAttribute('datetime') || '';
+  return {
+    slug,
+    title,
+    coverImage: container.querySelector('.article-cover-img')?.getAttribute('src') || '',
+    excerpt: container.querySelector('.article-excerpt-lead')?.textContent?.trim() || '',
+    categories: [...container.querySelectorAll('.article-breadcrumbs li a')].map(link => link.textContent.trim()).slice(2),
+    readingTime: Number(readingTimeText.match(/\d+/)?.[0]) || 0,
+    publishedAt,
+  };
+}
+
+function initArticleInteractions(container, article) {
   if (container.dataset.articleInteractionsReady === 'true') return;
   container.dataset.articleInteractionsReady = 'true';
 
@@ -696,52 +720,10 @@ function initArticleInteractions(container) {
     status.textContent = message;
     status.hidden = !message;
   };
-  const updateBookmarkButtons = saved => {
-    container.querySelectorAll('[data-article-bookmark]').forEach(button => {
-      button.setAttribute('aria-pressed', String(saved));
-      button.setAttribute('aria-label', saved ? 'Remove article from saved articles' : 'Save article');
-      const label = button.querySelector('[data-bookmark-label]');
-      if (label) label.textContent = saved ? 'Saved' : 'Save';
-    });
-  };
-
-  try {
-    const storedValue = window.localStorage.getItem(ARTICLE_BOOKMARKS_STORAGE_KEY);
-    const bookmarks = storedValue ? JSON.parse(storedValue) : [];
-    if (!Array.isArray(bookmarks)) throw new TypeError('Saved article data is not a list.');
-    const currentUrl = container.querySelector('[data-article-bookmark]')?.dataset.articleUrl;
-    updateBookmarkButtons(bookmarks.some(bookmark => bookmark?.url === currentUrl));
-  } catch (error) {
-    console.error('Could not read Animoro article bookmarks:', error);
-    setStatus('Saved articles are unavailable in this browser.');
-  }
-
-  container.querySelectorAll('[data-article-bookmark]').forEach(button => {
-    button.addEventListener('click', () => {
-      try {
-        const storedValue = window.localStorage.getItem(ARTICLE_BOOKMARKS_STORAGE_KEY);
-        const bookmarks = storedValue ? JSON.parse(storedValue) : [];
-        if (!Array.isArray(bookmarks)) throw new TypeError('Saved article data is not a list.');
-        const url = button.dataset.articleUrl;
-        const existingIndex = bookmarks.findIndex(bookmark => bookmark?.url === url);
-        const isSaved = existingIndex !== -1;
-        if (isSaved) {
-          bookmarks.splice(existingIndex, 1);
-        } else {
-          bookmarks.push({
-            slug: button.dataset.articleSlug,
-            title: button.dataset.articleTitle,
-            url,
-          });
-        }
-        window.localStorage.setItem(ARTICLE_BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarks));
-        updateBookmarkButtons(!isSaved);
-        setStatus(isSaved ? 'Removed from saved articles.' : 'Added to saved articles on this device.');
-      } catch (error) {
-        console.error('Could not update Animoro article bookmarks:', error);
-        setStatus('Could not update saved articles. Check browser storage and try again.');
-      }
-    });
+  attachArticleLibraryActions(container, article);
+  void trackArticleOpened(article).catch(error => {
+    console.error('Could not update article reading history.', error);
+    setStatus('Reading history could not be updated.');
   });
 
   container.querySelectorAll('[data-share-article]').forEach(button => {

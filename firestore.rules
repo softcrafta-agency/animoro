@@ -159,6 +159,56 @@ service cloud.firestore {
               !data.poster.matches('(?i)^data:image/.*'));
     }
 
+    function isValidPrivateArticle(data, articleId, requiresOpenTimestamp) {
+      return data.keys().hasOnly([
+               'kind', 'slug', 'title', 'path', 'coverImage', 'excerpt',
+               'categories', 'readingTime', 'publishedAt', 'addedAt',
+               'updatedAt', 'lastOpenedAt'
+             ]) &&
+             data.kind == 'article' &&
+             data.slug is string &&
+             data.slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$') &&
+             data.slug == articleId &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+             data.path == '/blog/' + data.slug &&
+             data.coverImage is string && data.coverImage.size() <= 2048 &&
+             !data.coverImage.matches('(?i)^data:image/.*') &&
+             data.excerpt is string && data.excerpt.size() <= 500 &&
+             data.categories is list && data.categories.size() <= 10 &&
+             data.readingTime is number && data.readingTime >= 0 && data.readingTime <= 600 &&
+             data.publishedAt is string && data.publishedAt.size() <= 40 &&
+             data.addedAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt == request.time &&
+             (requiresOpenTimestamp
+               ? data.lastOpenedAt is timestamp && data.lastOpenedAt == request.time
+               : !('lastOpenedAt' in data));
+    }
+
+    function isValidAnimeFavorite(data) {
+      return data.keys().hasOnly([
+               'kind', 'slug', 'malId', 'title', 'coverImage', 'genres',
+               'releaseYear', 'rating', 'type', 'addedAt', 'updatedAt'
+             ]) &&
+             data.kind in ['anime', 'upcoming', 'comic'] &&
+             data.slug is string && data.slug.size() > 0 && data.slug.size() <= 220 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+             data.coverImage is string && data.coverImage.size() <= 2048 &&
+             !data.coverImage.matches('(?i)^data:image/.*') &&
+             data.genres is list && data.genres.size() <= 20 &&
+             data.releaseYear is string && data.releaseYear.size() <= 20 &&
+             data.type is string && data.type.size() <= 40 &&
+             (data.rating is string || data.rating is number);
+    }
+
+    function isValidFavorite(data, favoriteId) {
+      return data.kind == 'article'
+        ? favoriteId == 'article:' + data.slug &&
+          isValidPrivateArticle(data, data.slug, false)
+        : isValidAnimeFavorite(data) &&
+          data.addedAt is timestamp &&
+          data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     match /users/{userId} {
       allow get, list: if isOwner(userId) || isSuperOrDocAdmin();
       allow create, update: if (isOwner(userId) || isSuperOrDocAdmin()) && isValidUserProfile(incoming(), userId);
@@ -166,11 +216,27 @@ service cloud.firestore {
     }
 
     match /users/{userId}/myList/{animeId} {
-      allow get, list, create, update, delete: if isOwner(userId) || isSuperOrDocAdmin();
+      allow get, list, create, update, delete: if isOwner(userId);
     }
 
-    match /users/{userId}/favorites/{animeId} {
-      allow get, list, create, update, delete: if isOwner(userId) || isSuperOrDocAdmin();
+    match /users/{userId}/favorites/{favoriteId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidFavorite(incoming(), favoriteId);
+    }
+
+    match /users/{userId}/savedArticles/{articleId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidPrivateArticle(incoming(), articleId, false);
+    }
+
+    match /users/{userId}/readLater/{articleId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidPrivateArticle(incoming(), articleId, false);
+    }
+
+    match /users/{userId}/readingHistory/{articleId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidPrivateArticle(incoming(), articleId, true);
     }
 
     match /users/{userId}/recentlyViewed/{animeId} {

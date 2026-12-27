@@ -8,6 +8,7 @@ import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { formatUpcomingReleaseDate, getUpcomingReleaseDescription } from './upcoming-date.js';
 import { getArticleCategories } from './article-editor-fields.js';
 import { formatAuthorDisplayName } from './author-data.js';
+import { attachArticleBookmark } from './my-list.js';
 
 initializeVisitorAnalytics();
 
@@ -72,10 +73,15 @@ export function createArticleCard(id, post) {
     ? `<a href="/author/${encodeURIComponent(authorSlug)}">${authorName}</a>`
     : authorName}</span>` : ''}
         </div>
-        <a href="${articlePath}" class="card-read" aria-label="Read ${title}">Read</a>
+        <div class="article-card-actions">
+          <button class="article-card-save" type="button" aria-label="Save article" aria-pressed="false" data-article-library-action="saved"><span data-article-action-label>Save</span></button>
+          <a href="${articlePath}" class="card-read" aria-label="Read ${title}">Read Article</a>
+        </div>
       </div>
+      <p class="article-card-action-status" data-article-action-status role="status" aria-live="polite" hidden></p>
     </div>
   `;
+  attachArticleBookmark(card.querySelector('[data-article-library-action="saved"]'), post);
   return card;
 }
 
