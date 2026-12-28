@@ -26,9 +26,9 @@ const sample = (overrides = {}) => ({
   ...overrides,
 });
 
-test('all ten collection definitions have unique canonical paths and ranking explanations', () => {
-  assert.equal(ANIME_COLLECTIONS.length, 10);
-  assert.equal(new Set(ANIME_COLLECTIONS.map(item => item.path)).size, 10);
+test('all collection definitions have unique canonical paths and ranking explanations', () => {
+  assert.equal(ANIME_COLLECTIONS.length, 18);
+  assert.equal(new Set(ANIME_COLLECTIONS.map(item => item.path)).size, 18);
   assert.ok(ANIME_COLLECTIONS.every(item => item.path.endsWith('/') && item.criterion && item.ranking));
   assert.equal(COLLECTION_INDEX_MIN_ITEMS, 12);
   assert.equal(COLLECTION_PAGE_SIZE, 24);
@@ -67,6 +67,41 @@ test('Hindi collection includes only evidence-backed Hindi audio and rejects sub
     }).map(item => item.title),
     ['AniList keyed record']
   );
+});
+
+test('status and theme collections require explicit provider or editorial evidence', () => {
+  assert.deepEqual(rankAnimeCollection('completed-anime', [
+    sample({ malId: 20, status: 'Finished Airing' }),
+    sample({ malId: 21, status: 'Airing' }),
+  ]).map(item => item.malId), [20]);
+  assert.deepEqual(rankAnimeCollection('ongoing-anime', [
+    sample({ malId: 22, status: 'Currently Airing' }),
+    sample({ malId: 23, status: 'Finished Airing' }),
+  ]).map(item => item.malId), [22]);
+  assert.deepEqual(rankAnimeCollection('multiple-seasons-anime', [
+    sample({ malId: 24, seasonCount: 3 }),
+    sample({ malId: 25, seasonCount: 1 }),
+  ]).map(item => item.malId), [24]);
+  assert.deepEqual(rankAnimeCollection('overpowered-mc-anime', [
+    sample({ malId: 26, editorialThemes: ['Overpowered Main Character'] }),
+    sample({ malId: 27, editorialThemes: [] }),
+  ]).map(item => item.malId), [26]);
+});
+
+test('2026 and 2027 landing collections use explicit year and status evidence', () => {
+  const ranked2026 = rankAnimeCollection('best-anime-2026', [
+    sample({ malId: 1, releaseYear: '2026', scoredBy: 999, members: 0 }),
+    sample({ malId: 2, releaseYear: '2026', scoredBy: 1200, rating: 8.4 }),
+    sample({ malId: 3, releaseYear: '2025', scoredBy: 5000, rating: 9 }),
+  ]);
+  assert.deepEqual(ranked2026.map(item => item.malId), [2]);
+
+  const rankedUpcoming = rankAnimeCollection('upcoming-anime-2027', [
+    sample({ malId: 10, releaseYear: '2027', status: 'Not yet aired', releaseDate: '2027-04-01' }),
+    sample({ malId: 11, releaseYear: '2027', status: 'Finished Airing', releaseDate: '2027-04-01' }),
+    sample({ malId: 12, releaseYear: '2026', status: 'Not yet aired', releaseDate: '2026-10-01' }),
+  ]);
+  assert.deepEqual(rankedUpcoming.map(item => item.malId), [10]);
 });
 
 test('rankers require provider evidence for vote thresholds, exact source material, genres, and movie format', () => {

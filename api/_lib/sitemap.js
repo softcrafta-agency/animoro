@@ -40,6 +40,18 @@ const STATIC_PATHS = [
   '/schedule',
   '/news',
   '/live',
+  '/best-anime-2026/',
+  '/upcoming-anime-2027/',
+  '/hindi-dubbed-anime/',
+  '/anime-movies/',
+  '/anime-status/completed/',
+  '/anime-status/ongoing/',
+  '/anime-status/multiple-seasons/',
+  '/anime-by-theme/overpowered-mc/',
+  '/best-anime-articles-2026/',
+  '/hidden-gems/',
+  '/most-read-anime-articles/',
+  '/trending-anime-articles/',
   ...GENRES.map(getGenrePath),
 ];
 const MAX_SITEMAP_URLS = 50000;

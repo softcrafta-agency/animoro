@@ -126,6 +126,54 @@
       "destination": "/api/seo-page?type=collection&slug=collections"
     },
     {
+      "source": "/best-anime-2026/",
+      "destination": "/api/seo-page?type=collection&slug=best-anime-2026"
+    },
+    {
+      "source": "/upcoming-anime-2027/",
+      "destination": "/api/seo-page?type=collection&slug=upcoming-anime-2027"
+    },
+    {
+      "source": "/hindi-dubbed-anime/",
+      "destination": "/api/seo-page?type=collection&slug=hindi-dubbed-anime"
+    },
+    {
+      "source": "/anime-movies/",
+      "destination": "/api/seo-page?type=collection&slug=anime-movies"
+    },
+    {
+      "source": "/anime-status/completed/",
+      "destination": "/api/seo-page?type=collection&slug=completed-anime"
+    },
+    {
+      "source": "/anime-status/ongoing/",
+      "destination": "/api/seo-page?type=collection&slug=ongoing-anime"
+    },
+    {
+      "source": "/anime-status/multiple-seasons/",
+      "destination": "/api/seo-page?type=collection&slug=multiple-seasons-anime"
+    },
+    {
+      "source": "/anime-by-theme/overpowered-mc/",
+      "destination": "/api/seo-page?type=collection&slug=overpowered-mc-anime"
+    },
+    {
+      "source": "/best-anime-articles-2026/",
+      "destination": "/api/blogs?discovery=best-anime-articles-2026"
+    },
+    {
+      "source": "/hidden-gems/",
+      "destination": "/api/blogs?discovery=hidden-gems"
+    },
+    {
+      "source": "/most-read-anime-articles/",
+      "destination": "/api/blogs?discovery=most-read-anime-articles"
+    },
+    {
+      "source": "/trending-anime-articles/",
+      "destination": "/api/blogs?discovery=trending-anime-articles"
+    },
+    {
       "source": "/best-anime-in-hindi/",
       "destination": "/api/seo-page?type=collection&slug=best-anime-in-hindi"
     },
@@ -230,6 +278,66 @@
     }
   },
   "redirects": [
+    {
+      "source": "/anime-movies",
+      "destination": "/anime-movies/",
+      "statusCode": 301
+    },
+    {
+      "source": "/anime-status/completed",
+      "destination": "/anime-status/completed/",
+      "statusCode": 301
+    },
+    {
+      "source": "/anime-status/ongoing",
+      "destination": "/anime-status/ongoing/",
+      "statusCode": 301
+    },
+    {
+      "source": "/anime-status/multiple-seasons",
+      "destination": "/anime-status/multiple-seasons/",
+      "statusCode": 301
+    },
+    {
+      "source": "/anime-by-theme/overpowered-mc",
+      "destination": "/anime-by-theme/overpowered-mc/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-anime-articles-2026",
+      "destination": "/best-anime-articles-2026/",
+      "statusCode": 301
+    },
+    {
+      "source": "/hidden-gems",
+      "destination": "/hidden-gems/",
+      "statusCode": 301
+    },
+    {
+      "source": "/most-read-anime-articles",
+      "destination": "/most-read-anime-articles/",
+      "statusCode": 301
+    },
+    {
+      "source": "/trending-anime-articles",
+      "destination": "/trending-anime-articles/",
+      "statusCode": 301
+    },
+    {
+      "source": "/best-anime-2026",
+      "destination": "/best-anime-2026/",
+      "statusCode": 301
+    },
+    {
+      "source": "/upcoming-anime-2027",
+      "destination": "/upcoming-anime-2027/",
+      "statusCode": 301
+    },
+    {
+      "source": "/hindi-dubbed-anime",
+      "destination": "/hindi-dubbed-anime/",
+      "statusCode": 301
+    },
     {
       "source": "/collections",
       "destination": "/collections/",

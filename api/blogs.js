@@ -11,6 +11,10 @@ import { getCategoryMetadata } from '../js/category-seo.js';
 import { escapeHtml } from '../js/html-utils.js';
 import { renderArticleList } from './_lib/article-list-html.js';
 import { renderArticleCard } from './_lib/article-list-html.js';
+import {
+  ARTICLE_DISCOVERY_DEFINITIONS,
+  buildArticleDiscoveryModel,
+} from './_lib/article-discovery.js';
 
 const BLOGS_TEMPLATE_PATH = resolve(process.cwd(), 'dist', 'blogs.html');
 const BLOG_ARTICLES_MARKER = '<!-- BLOG_ARTICLES -->';
@@ -168,6 +172,13 @@ function isNewsRequest(request) {
     : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('news') === '1';
 }
 
+function getArticleDiscoverySlug(request) {
+  const direct = typeof request.query?.discovery === 'string'
+    ? request.query.discovery
+    : new URL(request.url || '/', 'https://www.animoro.in').searchParams.get('discovery');
+  return typeof direct === 'string' && ARTICLE_DISCOVERY_DEFINITIONS[direct] ? direct : '';
+}
+
 function toPostDocumentDate(post) {
   if (post.publishedAt?.toDate) return post.publishedAt.toDate();
   const date = new Date(post.publishedAt || post.createdAt || 0);
@@ -219,6 +230,97 @@ export function createBlogsHandler({
 
     let stage = 'initialize_firebase';
     try {
+      const discoverySlug = getArticleDiscoverySlug(request);
+      if (discoverySlug) {
+        stage = 'query_article_discovery';
+        const { firestore } = getServices();
+        const postsSnapshot = await firestore.collection('posts')
+          .where('status', '==', 'published')
+          .limit(500)
+          .get();
+        const posts = postsSnapshot.docs.map(document => ({ id: document.id, ...document.data() }));
+        const now = new Date();
+        let events = [];
+        try {
+          const eventsSnapshot = await firestore.collection('analytics_events')
+            .where('timestamp', '>=', new Date(now.getTime() - 60 * 86400000))
+            .limit(5000)
+            .get();
+          events = eventsSnapshot.docs.map(document => document.data());
+        } catch (error) {
+          logger.warn('Article discovery could not load recent analytics events.', {
+            error: error?.message || String(error),
+          });
+        }
+        const definition = ARTICLE_DISCOVERY_DEFINITIONS[discoverySlug];
+        const ranked = buildArticleDiscoveryModel({
+          posts,
+          events,
+          now,
+          mode: definition.mode,
+          eligibleYear: definition.eligibleYear,
+        }).slice(0, 50);
+        if (!ranked.length) {
+          response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          return sendHtml(response, 404, request.method === 'HEAD' ? '' : getErrorDocument());
+        }
+        stage = 'load_article_discovery_template';
+        const template = await loadTemplate();
+        const canonical = `https://www.animoro.in/${discoverySlug}/`;
+        let html = template
+          .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(definition.title)} | Animoro</title>`)
+          .replace(/(<h1\b[^>]*\bid=["']blogArchiveTitle["'][^>]*>)[\s\S]*?(<\/h1>)/i,
+            `$1${escapeHtml(definition.title)}$2`)
+          .replace(BLOG_ARTICLES_MARKER, renderArticleList(ranked))
+          .replace(BLOG_PAGINATION_MARKER, '');
+        html = setArchiveCanonical(html, 1, 'all');
+        html = setArchiveMeta(html, 'name', 'description', definition.description);
+        html = setArchiveMeta(html, 'property', 'og:description', definition.description);
+        html = setArchiveMeta(html, 'name', 'twitter:description', definition.description);
+        html = setArchiveMeta(html, 'property', 'og:url', canonical);
+        html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/i,
+          `<link rel="canonical" href="${escapeHtml(canonical)}" />`);
+        html = setArchiveMeta(html, 'name', 'robots', 'index, follow');
+        const data = {
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'CollectionPage',
+              '@id': `${canonical}#page`,
+              name: definition.title,
+              description: definition.description,
+              url: canonical,
+              isPartOf: { '@type': 'WebSite', name: 'Animoro', url: 'https://www.animoro.in/' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.animoro.in/' },
+                { '@type': 'ListItem', position: 2, name: 'Articles', item: 'https://www.animoro.in/blogs.html' },
+                { '@type': 'ListItem', position: 3, name: definition.title, item: canonical },
+              ],
+            },
+            {
+              '@type': 'ItemList',
+              name: definition.title,
+              itemListElement: ranked.map((post, index) => ({
+                '@type': 'ListItem',
+                position: index + 1,
+                name: post.title,
+                url: `https://www.animoro.in/blog/${encodeURIComponent(post.slug)}`,
+              })),
+            },
+          ],
+        };
+        html = html.replace(/<\/head>/i,
+          `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n</head>`);
+        return sendHtml(
+          response,
+          200,
+          request.method === 'HEAD' ? '' : html,
+          CACHE_CONTROL
+        );
+      }
       if (isNewsRequest(request)) {
         stage = 'query_news_articles';
         const { firestore } = getServices();

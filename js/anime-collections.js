@@ -3,6 +3,102 @@ export const COLLECTION_INDEX_MIN_ITEMS = 12;
 
 export const ANIME_COLLECTIONS = Object.freeze([
   {
+    id: 'best-anime-2026',
+    slug: 'best-anime-2026',
+    path: '/best-anime-2026/',
+    title: 'Best Anime 2026',
+    description: 'Explore 2026 anime ranked by provider-supplied ratings and substantial vote or popularity evidence.',
+    introduction: 'This collection includes 2026 releases with a provider score and meaningful community evidence. Animoro ranks scores with vote count and provider reach; it does not promote a high rating with too few votes.',
+    criterion: 'The anime must have a supplied release year of 2026 and a score plus at least 1,000 supplied votes or 10,000 members/popularity entries.',
+    ranking: 'Provider score descending, vote count descending, community reach descending, release year descending, then title.',
+    sourceQuery: { year: '2026', orderBy: 'score', sort: 'desc' },
+    strategy: 'year-rated',
+  },
+  {
+    id: 'upcoming-anime-2027',
+    slug: 'upcoming-anime-2027',
+    path: '/upcoming-anime-2027/',
+    title: 'Upcoming Anime 2027',
+    description: 'Explore anime announced for 2027 with provider release metadata and only the dates confirmed by the source.',
+    introduction: 'This collection lists provider records associated with 2027 that are not yet completed. Confirmed dates, seasons, and announcements are shown only when present in source metadata.',
+    criterion: 'The record must have a supplied 2027 release year and a non-completed upcoming or unreleased status.',
+    ranking: 'Provider release/announced information first, then popularity, score, and title. Unconfirmed dates are never presented as confirmed.',
+    sourceQuery: { year: '2027', status: 'upcoming', orderBy: 'popularity', sort: 'asc' },
+    strategy: 'upcoming-year',
+  },
+  {
+    id: 'anime-movies',
+    slug: 'anime-movies',
+    path: '/anime-movies/',
+    title: 'Anime Movies',
+    description: 'Browse anime identified as movies by the catalogue provider.',
+    introduction: 'This collection includes only titles whose provider format is Movie.',
+    criterion: 'The provider format must be Movie.',
+    ranking: 'Provider score descending, vote count descending, popularity/member signal, then title.',
+    sourceQuery: { type: 'movie', orderBy: 'score', sort: 'desc' },
+    strategy: 'movies',
+  },
+  {
+    id: 'completed-anime',
+    slug: 'completed-anime',
+    path: '/anime-status/completed/',
+    title: 'Completed Anime',
+    description: 'Find anime with completed or finished-airing status supplied by the catalogue provider.',
+    introduction: 'Only records with an explicit completed provider status are listed.',
+    criterion: 'Status must be Finished Airing, Completed, or Ended.',
+    ranking: 'Provider score descending, popularity/member signal, then title.',
+    sourceQuery: { status: 'completed', orderBy: 'score', sort: 'desc' },
+    strategy: 'completed',
+  },
+  {
+    id: 'ongoing-anime',
+    slug: 'ongoing-anime',
+    path: '/anime-status/ongoing/',
+    title: 'Ongoing Anime',
+    description: 'Discover anime explicitly identified as currently airing or ongoing.',
+    introduction: 'Only explicit ongoing provider statuses are shown.',
+    criterion: 'Status must be Airing, Currently Airing, or Ongoing.',
+    ranking: 'Provider popularity and score, then title.',
+    sourceQuery: { status: 'airing', orderBy: 'popularity', sort: 'asc' },
+    strategy: 'ongoing',
+  },
+  {
+    id: 'multiple-seasons-anime',
+    slug: 'multiple-seasons-anime',
+    path: '/anime-status/multiple-seasons/',
+    title: 'Anime with Multiple Seasons',
+    description: 'Explore anime with explicit multiple-season metadata.',
+    introduction: 'This collection uses only explicitly supplied season-count metadata and does not infer separate seasons.',
+    criterion: 'An explicit seasonCount or numberOfSeasons value greater than one is required.',
+    ranking: 'Season count descending, provider score, popularity, then title.',
+    sourceQuery: { orderBy: 'popularity', sort: 'asc' },
+    strategy: 'multiple-seasons',
+  },
+  {
+    id: 'overpowered-mc-anime',
+    slug: 'overpowered-mc-anime',
+    path: '/anime-by-theme/overpowered-mc/',
+    title: 'Overpowered MC Anime',
+    description: 'Browse anime with an editorially verified overpowered-main-character theme.',
+    introduction: 'This collection uses only explicit editorial tags and never guesses story themes from titles or genres.',
+    criterion: 'The anime must have an editorially verified overpowered-main-character tag.',
+    ranking: 'Provider score and popularity, then title.',
+    sourceQuery: { orderBy: 'score', sort: 'desc' },
+    strategy: 'editorial-theme',
+  },
+  {
+    id: 'hindi-dubbed-anime',
+    slug: 'hindi-dubbed-anime',
+    path: '/hindi-dubbed-anime/',
+    title: 'Hindi Dubbed Anime',
+    description: 'Find anime with explicitly verified Hindi audio, never inferred from popularity or subtitle availability.',
+    introduction: 'Only anime with an explicit, dated Hindi audio-verification record appears here. Unknown, subtitle-only, and not-available records are excluded.',
+    criterion: 'A Hindi audio record must be verified, include Hindi in the audio-language list, and identify a verification source and date.',
+    ranking: 'Verified Hindi audio first, then provider popularity as a stable discovery order.',
+    sourceQuery: { orderBy: 'popularity', sort: 'asc' },
+    strategy: 'hindi-verified',
+  },
+  {
     id: 'best-anime-in-hindi',
     slug: 'best-anime-in-hindi',
     path: '/best-anime-in-hindi/',
@@ -201,6 +297,18 @@ function compareByMembers(left, right) {
     compareText(left, right);
 }
 
+function compareByConfirmedUpcoming(left, right) {
+  const leftDate = Date.parse(left?.releaseDate || '');
+  const rightDate = Date.parse(right?.releaseDate || '');
+  const leftConfirmed = Number.isFinite(leftDate);
+  const rightConfirmed = Number.isFinite(rightDate);
+  if (leftConfirmed !== rightConfirmed) return leftConfirmed ? -1 : 1;
+  if (leftConfirmed && leftDate !== rightDate) return leftDate - rightDate;
+  return popularityValue(right) - popularityValue(left) ||
+    scoreOf(right) - scoreOf(left) ||
+    compareText(left, right);
+}
+
 function animeIdentity(anime) {
   if (numeric(anime?.malId)) return `mal:${Number(anime.malId)}`;
   if (numeric(anime?.anilistId)) return `anilist:${Number(anime.anilistId)}`;
@@ -297,6 +405,15 @@ export function rankAnimeCollection(collectionOrSlug, items, { audioAvailability
       case 'hindi-verified': {
         return Boolean(getVerifiedAudioRecord(anime, audioAvailability));
       }
+      case 'year-rated':
+        return numeric(anime?.releaseYear || anime?.year) === 2026 &&
+          score > 0 &&
+          hasVoteOrMemberThreshold(anime);
+      case 'upcoming-year': {
+        const status = text(anime?.status || anime?.releaseStatus).toLowerCase();
+        return numeric(anime?.releaseYear || anime?.year) === 2027 &&
+          ['upcoming', 'not yet aired', 'not_yet_aired', 'airing'].includes(status);
+      }
       case 'all-time':
         return score > 0 && hasVoteOrMemberThreshold(anime);
       case 'popular':
@@ -314,6 +431,19 @@ export function rankAnimeCollection(collectionOrSlug, items, { audioAvailability
         return hasGenre(anime, 'fantasy');
       case 'movies':
         return text(anime?.type).toLowerCase() === 'movie';
+      case 'completed': {
+        const status = text(anime?.status || anime?.releaseStatus).toLowerCase();
+        return ['finished airing', 'completed', 'ended'].includes(status);
+      }
+      case 'ongoing': {
+        const status = text(anime?.status || anime?.releaseStatus).toLowerCase();
+        return ['airing', 'currently airing', 'ongoing'].includes(status);
+      }
+      case 'multiple-seasons':
+        return numeric(anime?.seasonCount || anime?.numberOfSeasons) > 1;
+      case 'editorial-theme':
+        return Array.isArray(anime?.editorialThemes) &&
+          anime.editorialThemes.some(value => text(value).toLowerCase() === 'overpowered main character');
       default:
         return false;
     }
@@ -321,6 +451,10 @@ export function rankAnimeCollection(collectionOrSlug, items, { audioAvailability
 
   const compare = collection.strategy === 'all-time'
     ? compareAllTime
+    : collection.strategy === 'year-rated'
+    ? compareAllTime
+    : collection.strategy === 'upcoming-year'
+    ? compareByConfirmedUpcoming
     : collection.strategy === 'popular'
     ? compareByPopularity
     : collection.strategy === 'watched-proxy'
