@@ -173,33 +173,92 @@ export async function syncUserProfile(user = getCurrentUser()) {
  * Check if the given authenticated user is authorized as an administrator.
  * Access follows Firestore rules: an admin document or an existing super-admin identity.
  */
+// Keep this list synchronized with the explicit UID allowlist in firestore.rules.
+// These identities are authorized directly and do not depend on an admins/{uid}
+// document being readable. All other administrators must have role == 'admin'
+// in their own Firestore admin document.
+const EXPLICIT_ADMIN_UIDS = new Set([
+  'IzZqRLyH5BYCoCVJdYxkO4ADXzh2',
+  'X5WFM4C88cecVqry3wr4luIIVAv1',
+]);
+
 async function getAdminAuthorizationStatus(user, { forceServerRead = false } = {}) {
   const firebaseProjectId = auth?.app?.options?.projectId || null;
   let diagnostic = {
     firebaseProjectId,
-    firestoreProjectId: null,
+    firestoreProjectId: firebaseApp?.options?.projectId || null,
     authenticatedUid: user?.uid || null,
     adminDocumentExists: null,
     adminRoleIsAdmin: null,
+    authorizationSource: null,
     authorizationFailureReason: null,
   };
-  const deny = authorizationFailureReason => {
+
+  const deny = (authorizationFailureReason, error = null) => {
     console.warn('[admin-auth] Browser authorization check', {
       ...diagnostic,
       authorizationFailureReason,
+      errorName: error?.name || null,
+      errorCode: typeof error?.code === 'string' ? error.code : null,
+      errorMessage: error?.message || (error ? String(error) : null),
     });
+    if (error) console.error('[admin-auth] Authorization check exception:', error);
     return { ...diagnostic, authorized: false, authorizationFailureReason };
   };
+
   if (!user || !isConfigured || !auth) return deny('firebase_auth_unavailable');
-  if (firebaseProjectId !== EXPECTED_FIREBASE_PROJECT_ID) return deny('firebase_project_mismatch');
+  if (firebaseProjectId !== EXPECTED_FIREBASE_PROJECT_ID) {
+    return deny('firebase_project_mismatch');
+  }
+
   try {
     const { doc, getDoc, getDocFromServer, db } = await getProfileFirestore();
     if (!db) return deny('firestore_unavailable');
-    const firestoreProjectId = firebaseApp?.options?.projectId || null;
+
+    const firestoreProjectId = db.app?.options?.projectId || firebaseApp?.options?.projectId || null;
     diagnostic = { ...diagnostic, firestoreProjectId };
-    if (firestoreProjectId !== EXPECTED_FIREBASE_PROJECT_ID || firestoreProjectId !== firebaseProjectId) {
+
+    if (
+      firestoreProjectId !== EXPECTED_FIREBASE_PROJECT_ID ||
+      firestoreProjectId !== firebaseProjectId
+    ) {
       return deny('firebase_project_mismatch');
     }
+
+    // Explicit UID administrators must not be blocked by a missing or
+    // temporarily unreadable admins/{uid} document.
+    if (EXPLICIT_ADMIN_UIDS.has(user.uid)) {
+      return {
+        ...diagnostic,
+        authorized: true,
+        authorizationSource: 'explicit_uid',
+        authorizationFailureReason: null,
+      };
+    }
+
+    // Mirror the Firestore rule's verified-email path using a freshly
+    // refreshed ID token, so the client and Security Rules agree.
+    if (String(user.email || '').trim().toLowerCase() === 'softcrafta@gmail.com') {
+      try {
+        const tokenResult = await user.getIdTokenResult(true);
+        const claims = tokenResult?.claims || {};
+        const tokenEmail = String(claims.email || user.email || '').trim().toLowerCase();
+        if (claims.email_verified === true && tokenEmail === 'softcrafta@gmail.com') {
+          return {
+            ...diagnostic,
+            authorized: true,
+            authorizationSource: 'verified_email',
+            authorizationFailureReason: null,
+          };
+        }
+      } catch (tokenError) {
+        console.warn('[admin-auth] Could not refresh verified-email token; checking admin document instead.', {
+          code: tokenError?.code || null,
+          message: tokenError?.message || String(tokenError),
+        });
+      }
+    }
+
     const getAdminDocument = forceServerRead ? getDocFromServer : getDoc;
     const adminDoc = await getAdminDocument(doc(db, 'admins', user.uid));
     const status = evaluateAdminDocument({
@@ -209,13 +268,19 @@ async function getAdminAuthorizationStatus(user, { forceServerRead = false } = {
       email: user.email,
       emailVerified: user.emailVerified,
     });
+
     if (!status.authorized) {
       return deny(status.authorizationFailureReason);
     }
-    return { ...diagnostic, ...status };
+
+    return {
+      ...diagnostic,
+      ...status,
+      authorizationSource: 'firestore_admin_document',
+    };
   } catch (error) {
     const errorCode = typeof error?.code === 'string' ? error.code : 'unknown';
-    return deny(`admin_document_read_failed:${errorCode}`);
+    return deny(`admin_document_read_failed:${errorCode}`, error);
   }
 }
 
