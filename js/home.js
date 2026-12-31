@@ -17,6 +17,7 @@ import { getProfile, getProfilesByGroup, getProfileRecommendations, getSimilarAn
 import { loadPublishedPosts, postsInCategory } from './editorial-data.js';
 import { escapeHtml, getSafeImageUrl } from './html-utils.js';
 import { formatDate } from './ui.js';
+import { initializeAdaptiveTheme } from './adaptive-theme.js';
 
 const $ = id => document.getElementById(id);
 let trendingCache = [];
@@ -447,6 +448,7 @@ function setupLazySections() {
 }
 
 function init() {
+  initializeAdaptiveTheme();
   setupMobileNav();
   attachSuggestions($('homeSearchInput'), { onSubmit: query => window.location.assign(query ? `/search.html?q=${encodeURIComponent(query)}` : '/search.html') });
   renderMoods();

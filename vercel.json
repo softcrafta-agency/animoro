@@ -55,7 +55,7 @@
     },
     {
       "source": "/live/:slug*",
-      "destination": "/live.html"
+      "destination": "/api/analytics?service=live-event-page&slug=:slug*"
     },
     {
       "source": "/blogs.html",
@@ -267,6 +267,9 @@
     }
   ],
   "functions": {
+    "api/analytics.js": {
+      "includeFiles": "dist/live.html,dist/404.html,dist/live-historical-events.json"
+    },
     "api/blogs.js": {
       "includeFiles": "dist/blogs.html,dist/index.html"
     },

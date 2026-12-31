@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { PRIMARY_NAV, SHELL_PAGES, renderShell } from '../scripts/shell-template.mjs';
+import { DISCOVERY_NAV, PRIMARY_NAV, SHELL_PAGES, renderShell } from '../scripts/shell-template.mjs';
 
 const root = new URL('../', import.meta.url);
 const pageFiles = Object.keys(SHELL_PAGES);
@@ -9,6 +9,7 @@ const pages = await Promise.all(pageFiles.map(async file => [file, await readFil
 const css = await readFile(new URL('css/animoro.css', root), 'utf8');
 const livePage = await readFile(new URL('live.html', root), 'utf8');
 const shellScript = await readFile(new URL('js/shell.js', root), 'utf8');
+const vercelConfig = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 
 test('every shell page has one header search link to /search.html with an accessible name', () => {
   for (const [file, html] of pages) {
@@ -23,19 +24,50 @@ test('every shell page has one header search link to /search.html with an access
 
 test('primary navigation lists all required links once each, in order', () => {
   assert.deepEqual(PRIMARY_NAV.map(item => item.label),
-    ['Home', 'Discover', 'LIVE', 'Anime', 'Genres', 'Recommendations', 'Schedule', 'Articles']);
+    ['Home', 'Discover', 'LIVE', 'Anime', 'Manhwa', 'Genres', 'Recommendations', 'Schedule', 'Articles']);
   for (const [file, html] of pages) {
     const nav = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
     const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
     const drawer = html.match(/<nav class="drawer-nav" aria-label="Mobile navigation">[\s\S]*?<\/nav>/)?.[0] || '';
     const account = html.match(/<nav class="drawer-nav" aria-label="Account">[\s\S]*?<\/nav>/)?.[0] || '';
     assert.equal(new Set(hrefs).size, hrefs.length, `${file} has duplicate nav links`);
-    assert.equal(hrefs.length, 8, `${file} should have 8 primary links`);
+    assert.equal(hrefs.length, 9, `${file} should have 9 primary links`);
+    assert.equal((nav.match(/href="\/manhwa\/"/g) || []).length, 1, `${file} desktop navigation should have one Manhwa link`);
+    assert.equal((drawer.match(/href="\/manhwa\/"/g) || []).length, 1, `${file} mobile navigation should have one Manhwa link`);
     assert.equal((nav.match(/href="\/live"/g) || []).length, 1, `${file} desktop navigation should have one LIVE link`);
     assert.equal((drawer.match(/href="\/live"/g) || []).length, 1, `${file} mobile navigation should have one LIVE link`);
     assert.doesNotMatch(account, /href="\/live"|>LIVE</, `${file} should not place LIVE in Your Account`);
     assert.doesNotMatch(nav, /data-nav="news"|href="\/news"/, `${file} should not link to News in the primary navigation`);
     assert.doesNotMatch(drawer, /data-nav="news"|href="\/news"/, `${file} should not link to News in the mobile drawer`);
+  }
+});
+
+test('the More drawer contains categorized discovery links with configured destinations', () => {
+  const { header } = renderShell();
+  const anime = header.match(/<nav class="drawer-nav" aria-label="Anime discovery">([\s\S]*?)<\/nav>/)?.[1] || '';
+  const articles = header.match(/<nav class="drawer-nav" aria-label="Article discovery">([\s\S]*?)<\/nav>/)?.[1] || '';
+  const rewriteSources = new Set(vercelConfig.rewrites.map(rewrite => rewrite.source));
+
+  for (const [items, markup] of [[DISCOVERY_NAV.anime, anime], [DISCOVERY_NAV.articles, articles]]) {
+    const links = [...markup.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+    assert.deepEqual(links.map(([, href, label]) => ({ href, label })), items);
+    for (const { href } of items) assert.ok(rewriteSources.has(href), `${href} should have a configured route`);
+  }
+  assert.match(header, /SEO Pages \/ Discover/);
+  assert.match(header, /Anime Discovery/);
+  assert.match(header, /Article Discovery/);
+});
+
+test('Manhwa is active in the shared desktop and mobile navigation', () => {
+  const { header } = renderShell({ active: SHELL_PAGES['manhwa.html'].active });
+  assert.match(header, /<a href="\/manhwa\/" data-nav="manhwa" aria-current="page">Manhwa<\/a>/);
+  assert.match(shellScript, /pathname\.startsWith\('\/manhwa'\)\) return 'manhwa'/);
+  assert.ok(vercelConfig.rewrites.some(rewrite => rewrite.source === '/manhwa/'));
+  for (const file of ['manhwa.html']) {
+    const html = pages.find(([name]) => name === file)?.[1] || '';
+    const nav = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)?.[0] || '';
+    const drawer = html.match(/<nav class="drawer-nav" aria-label="Mobile navigation">[\s\S]*?<\/nav>/)?.[0] || '';
+    for (const markup of [nav, drawer]) assert.match(markup, /href="\/manhwa\/" data-nav="manhwa" aria-current="page">Manhwa<\/a>/);
   }
 });
 
@@ -119,6 +151,10 @@ test('the Search page keeps its working form', async () => {
 test('the footer links to Terms and Privacy and shows no invented social profiles', () => {
   const { footer } = renderShell({ active: '' });
   assert.match(footer, /href="\/terms"/);
-  assert.match(footer, /href="\/privacy\.html"/);
+  assert.match(footer, /href="\/privacy"/);
+  assert.match(footer, /href="\/about"/);
+  assert.match(footer, /href="\/contact"/);
+  assert.match(footer, /href="\/editorial-policy"/);
+  assert.match(footer, /href="\/copyright"/);
   assert.doesNotMatch(footer, /instagram\.com|twitter\.com|x\.com|discord\.gg/);
 });

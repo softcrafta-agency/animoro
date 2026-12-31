@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import {rename} from 'node:fs/promises';
+import {copyFile, rename} from 'node:fs/promises';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -84,6 +84,16 @@ export default defineConfig(() => {
               ],
             };
           },
+        },
+      },
+      {
+        name: 'copy-published-anime-fallback',
+        async writeBundle(options) {
+          const outputDirectory = path.resolve(__dirname, options.dir || 'dist');
+          await copyFile(
+            path.resolve(__dirname, 'anime.json'),
+            path.join(outputDirectory, 'anime.json'),
+          );
         },
       },
       {

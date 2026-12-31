@@ -31,7 +31,14 @@ test('Live route serves the events frontend instead of episode schedules', async
   }
   assert.doesNotMatch(html, /anime-calendar\.js|liveSchedule|animeCalendarContainer|broadcast listings|episode schedules/i);
   assert.ok(vercel.rewrites.some(route => route.source === '/live' && route.destination === '/live.html'));
-  assert.ok(vercel.rewrites.some(route => route.source === '/live/:slug*' && route.destination === '/live.html'));
+  assert.ok(vercel.rewrites.some(route =>
+    route.source === '/live/:slug*' &&
+    route.destination === '/api/analytics?service=live-event-page&slug=:slug*'
+  ));
+  assert.equal(
+    vercel.functions['api/analytics.js'].includeFiles,
+    'dist/live.html,dist/404.html,dist/live-historical-events.json'
+  );
   assert.ok(vercel.rewrites.some(route => route.source === '/live/' && route.destination === '/live.html'));
   assert.ok(vercel.rewrites.some(route => route.source === '/live-discovery.json'));
   assert.ok(firebase.hosting.rewrites.some(route => route.source === '/live' && route.destination === '/live.html'));
@@ -45,4 +52,12 @@ test('Live route serves the events frontend instead of episode schedules', async
   assert.match(shell, /pathname\.startsWith\('\/live'\).*return 'live'/);
   assert.match(shell, /discoverLink\.after\(liveLink\)/);
   assert.doesNotMatch(html, /<a href="\/live"/);
+});
+
+test('invalid Live detail slugs render a noindex not-found state', async () => {
+  const script = await readFile(new URL('../js/live.js', import.meta.url), 'utf8');
+  assert.match(script, /response\.status === 404/);
+  assert.match(script, /robots\.content = 'noindex, nofollow'/);
+  assert.match(script, /document\.title = 'Live Event Not Found \| Animoro'/);
+  assert.match(script, /<h1>Event not found<\/h1>/);
 });

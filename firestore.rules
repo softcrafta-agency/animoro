@@ -8,7 +8,10 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
+        // Explicit Animoro super-admin accounts.
+        request.auth.uid == 'IzZqRLyH5BYCoCVJdYxkO4ADXzh2' ||
         request.auth.uid == 'X5WFM4C88cecVqry3wr4luIIVAv1' ||
+        // Verified Softcrafta administrator email.
         (request.auth.token.get('email_verified', false) == true &&
          request.auth.token.email is string &&
          request.auth.token.email.lower() == 'softcrafta@gmail.com')

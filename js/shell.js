@@ -15,6 +15,7 @@ function activeKeyForPath(pathname) {
   if (pathname.startsWith('/search')) return 'search';
   if (pathname.startsWith('/discover')) return 'discover';
   if (pathname.startsWith('/anime-list') || pathname.startsWith('/anime/') || pathname.startsWith('/anime.html')) return 'anime';
+  if (pathname.startsWith('/manhwa')) return 'manhwa';
   if (pathname.startsWith('/genre')) return 'genres';
   if (pathname.startsWith('/recommendations')) return 'recommendations';
   if (pathname.startsWith('/schedule') || pathname.startsWith('/upcoming-anime') || pathname.startsWith('/anime-calendar') || pathname.startsWith('/anime-airing-today')) return 'schedule';

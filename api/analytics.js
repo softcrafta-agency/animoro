@@ -7,6 +7,7 @@ import { runNewsAutomation } from './_lib/news-automation.js';
 import { createLiveDiscoveryHandler, createScheduledAutomationHandler } from './_lib/live-discovery-handler.js';
 import { runLiveDiscovery } from './_lib/live-discovery.js';
 import { createLivePublicApiHandler } from './_lib/live-public-api.js';
+import { createLiveEventPageHandler } from './_lib/live-event-page.js';
 import { createLiveDiscoveryStatusHandler } from './_lib/live-discovery-status.js';
 import { createAdminStatusHandler } from './_lib/admin-status.js';
 import { createLivePublicationHandler } from './_lib/live-publication-handler.js';
@@ -711,6 +712,7 @@ const seoCopilotHandler = createSeoCopilotHandler();
 const newsAutomationHandler = createNewsAutomationHandler();
 const liveDiscoveryHandler = createLiveDiscoveryHandler();
 const livePublicApiHandler = createLivePublicApiHandler();
+const liveEventPageHandler = createLiveEventPageHandler();
 const liveDiscoveryStatusHandler = createLiveDiscoveryStatusHandler();
 const scheduledAutomationHandler = createScheduledAutomationHandler({
   runNews: runNewsAutomation,
@@ -723,6 +725,9 @@ const liveReviewHandler = createLiveReviewHandler();
 const mangaDexHandler = createMangaDexHandler();
 
 export default function handler(request, response) {
+  if (request.query?.service === 'live-event-page') {
+    return liveEventPageHandler(request, response);
+  }
   if (request.query?.service === 'mangadex') {
     return mangaDexHandler(request, response);
   }

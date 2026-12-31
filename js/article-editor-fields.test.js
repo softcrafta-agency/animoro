@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   getArticlePostRuleViolations,
   getArticleCategories,
+  hasExternalArticleSourceLink,
   isValidArticleCategory,
   isValidArticleCategories,
   isValidFeaturedOrder,
@@ -10,6 +11,7 @@ import {
   normalizeArticleCategories,
   normalizeArticleKeywords,
   normalizeArticleTags,
+  requiresExternalArticleSource,
   getArticleKeywordCoverage,
   getArticleKeywordFields,
   getArticleSecondaryKeywords,
@@ -154,6 +156,33 @@ test('validates selected categories while preserving saved categories not in the
   assert.equal(isValidArticleCategories(['Saved Legacy'], registeredCategories, ['Saved Legacy']), true);
   assert.equal(isValidArticleCategories(['Unsupported'], registeredCategories), false);
   assert.equal(isValidArticleCategories([], registeredCategories), false);
+});
+
+test('detects HTTPS source links without treating internal or insecure links as citations', () => {
+  assert.equal(hasExternalArticleSourceLink('<a href="https://publisher.example/news">Source</a>'), true);
+  assert.equal(hasExternalArticleSourceLink('<a href="/blog/related">Internal</a>'), false);
+  assert.equal(hasExternalArticleSourceLink('<a href="http://publisher.example/news">Insecure</a>'), false);
+  assert.equal(hasExternalArticleSourceLink('<a href="https://www.animoro.in/about">About</a>'), false);
+  assert.equal(hasExternalArticleSourceLink('<a href="https://animoro.in/about">About</a>'), false);
+  assert.equal(hasExternalArticleSourceLink('<a href="https://www.animoro.in.evil.test/news">External</a>'), true);
+});
+
+test('requires source links when news is first scheduled or published, not on legacy edits', () => {
+  assert.equal(requiresExternalArticleSource({ categories: ['Anime News'], status: 'published' }), true);
+  assert.equal(requiresExternalArticleSource({ categories: ['Anime News'], status: 'scheduled' }), true);
+  assert.equal(requiresExternalArticleSource({
+    categories: ['Anime News'],
+    status: 'published',
+    originalPostStatus: 'published',
+    originalPostCategories: ['Anime News'],
+  }), false);
+  assert.equal(requiresExternalArticleSource({
+    categories: ['Anime News'],
+    status: 'published',
+    originalPostStatus: 'published',
+    originalPostCategories: ['Reviews'],
+  }), true);
+  assert.equal(requiresExternalArticleSource({ categories: ['Reviews'], status: 'published' }), false);
 });
 
 test('accepts non-negative whole slider orders only', () => {

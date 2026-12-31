@@ -29,10 +29,11 @@ test('Live detail pages include core event sections and unavailable states', () 
   assert.match(liveJs, /Official YouTube trailer information is not available/);
 });
 
-test('Live route rewrites deep event URLs to the Live template', async () => {
+test('Live detail route uses the server-rendered event route', async () => {
   const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
   assert.ok(vercel.rewrites.some(rewrite =>
-    rewrite.source === '/live/:slug*' && rewrite.destination === '/live.html'
+    rewrite.source === '/live/:slug*' &&
+    rewrite.destination === '/api/analytics?service=live-event-page&slug=:slug*'
   ));
 });
 

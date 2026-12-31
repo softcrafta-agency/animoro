@@ -40,6 +40,35 @@ export function isValidArticleCategories(values, registeredCategories, savedCate
     categories.every(category => registeredCategories.includes(category) || saved.has(category));
 }
 
+export function hasExternalArticleSourceLink(content) {
+  const links = String(content || '').matchAll(/<a\b[^>]*\bhref\s*=\s*(["'])(.*?)\1[^>]*>/gi);
+  for (const [, , href] of links) {
+    try {
+      const url = new URL(href, 'https://www.animoro.in');
+      const isAnimoroDomain = url.hostname === 'animoro.in' || url.hostname.endsWith('.animoro.in');
+      if (url.protocol === 'https:' && !isAnimoroDomain) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+export function requiresExternalArticleSource({
+  categories = [],
+  status,
+  originalPostStatus = 'draft',
+  originalPostCategories = [],
+}) {
+  const isNews = values => normalizeArticleCategories(values)
+    .some(value => value.toLowerCase() === 'anime news');
+  return isNews(categories) && (
+    status === 'scheduled' ||
+    (status === 'published' &&
+      (originalPostStatus !== 'published' || !isNews(originalPostCategories)))
+  );
+}
+
 export function getArticlePostRuleViolations(data, { isCreate = false } = {}) {
   const violations = [];
   data = data && typeof data === 'object' && !Array.isArray(data) ? data : {};

@@ -6,11 +6,9 @@ import {
   doc,
   getDocFromServer
 } from 'firebase/firestore';
-import { firebaseConfig } from './firebase-config.js';
 import { app, isConfigured } from './firebase-app-init.js';
 
 let dbInstance = null;
-let analyticsInstancePromise = null;
 
 if (isConfigured && app) {
   try {
@@ -33,21 +31,6 @@ if (isConfigured && app) {
 
 export { app, isConfigured, storage } from './firebase-app-init.js';
 export const db = dbInstance;
-export const analyticsReady = initializeAnalytics();
-
-async function initializeAnalytics() {
-  if (!app || !firebaseConfig.measurementId) return null;
-  if (!analyticsInstancePromise) {
-    analyticsInstancePromise = import('firebase/analytics')
-      .then(({ getAnalytics, isSupported }) => isSupported()
-        .then(supported => supported ? getAnalytics(app) : null))
-      .catch(() => {
-        console.warn('Firebase Analytics is unavailable in this browser.');
-        return null;
-      });
-  }
-  return analyticsInstancePromise;
-}
 
 function safeFirestorePath(path) {
   if (typeof path !== 'string') return '';

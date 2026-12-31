@@ -1604,3 +1604,84 @@ html.is-loading .page-loader {
   .home-page .mood-grid { grid-template-columns: minmax(0, 1fr); }
   .home-page .mood-tile { min-height: 110px; }
 }
+/* Homepage hero and overlaid navigation adapt to sampled artwork only. */
+.home-page.has-adaptive-theme .site-header {
+  background: var(--adaptive-nav-surface);
+  border-color: var(--adaptive-border);
+}
+.home-page.has-adaptive-theme .main-nav a,
+.home-page.has-adaptive-theme .header-mylist,
+.home-page.has-adaptive-theme .site-header .icon-btn {
+  color: var(--adaptive-muted);
+}
+.home-page.has-adaptive-theme .main-nav a:hover,
+.home-page.has-adaptive-theme .main-nav a[aria-current="page"],
+.home-page.has-adaptive-theme .header-mylist:hover,
+.home-page.has-adaptive-theme .header-mylist[aria-current="page"] {
+  color: var(--adaptive-foreground);
+}
+.home-page.has-adaptive-theme .main-nav a:hover,
+.home-page.has-adaptive-theme .header-mylist:hover {
+  background: var(--adaptive-panel);
+}
+.home-page.has-adaptive-theme .hero::before { background: var(--adaptive-overlay); }
+.home-page.has-adaptive-theme .hero h1 { color: var(--adaptive-foreground); }
+.home-page.has-adaptive-theme .hero-lede { color: var(--adaptive-muted); }
+.home-page.has-adaptive-theme .hero-search .searchbar {
+  background: var(--adaptive-panel);
+  border-color: var(--adaptive-border);
+}
+.home-page.has-adaptive-theme .hero-search .searchbar:focus-within,
+.home-page.has-adaptive-theme .hero-feature:hover { border-color: var(--adaptive-accent); }
+.home-page.has-adaptive-theme .hero-search .searchbar > svg,
+.home-page.has-adaptive-theme .hero-search .searchbar input { color: var(--adaptive-foreground); }
+.home-page.has-adaptive-theme .hero-search .searchbar > svg {
+  color: var(--adaptive-muted);
+  stroke: currentColor;
+}
+.home-page.has-adaptive-theme .hero-search .searchbar input::placeholder { color: var(--adaptive-muted); }
+.home-page.has-adaptive-theme .hero-prompts .chip {
+  color: var(--adaptive-foreground);
+  background: var(--adaptive-panel);
+  border-color: var(--adaptive-border);
+}
+.home-page.has-adaptive-theme .hero-prompts .chip:hover {
+  color: var(--adaptive-foreground);
+  border-color: var(--adaptive-accent);
+}
+.home-page.has-adaptive-theme .hero-feature {
+  color: var(--adaptive-foreground);
+  background: var(--adaptive-panel);
+  border-color: var(--adaptive-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+}
+.home-page.has-adaptive-theme .hero-feature small { color: var(--adaptive-muted); }
+.home-page.has-adaptive-theme[data-adaptive-transition] .site-header,
+.home-page.has-adaptive-theme[data-adaptive-transition] .main-nav a,
+.home-page.has-adaptive-theme[data-adaptive-transition] .header-mylist,
+.home-page.has-adaptive-theme[data-adaptive-transition] .site-header .icon-btn,
+.home-page.has-adaptive-theme[data-adaptive-transition] .hero h1,
+.home-page.has-adaptive-theme[data-adaptive-transition] .hero-lede,
+.home-page.has-adaptive-theme[data-adaptive-transition] .hero-search .searchbar,
+.home-page.has-adaptive-theme[data-adaptive-transition] .hero-feature,
+.home-page.has-adaptive-theme[data-adaptive-transition] .hero-prompts .chip {
+  transition: color .24s ease, background-color .24s ease, border-color .24s ease;
+}
+
+@media (max-width: 760px) {
+  .home-page.has-adaptive-theme .hero::before { background: var(--adaptive-mobile-overlay); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page.has-adaptive-theme[data-adaptive-transition] .site-header,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .main-nav a,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .header-mylist,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .site-header .icon-btn,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .hero h1,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .hero-lede,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .hero-search .searchbar,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .hero-feature,
+  .home-page.has-adaptive-theme[data-adaptive-transition] .hero-prompts .chip {
+    transition: none;
+  }
+}

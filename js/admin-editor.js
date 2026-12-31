@@ -31,6 +31,7 @@ import { sanitizeArticleEditorHtml } from './article-content.js';
 import { ImageUploadField } from './image-upload-field.js';
 import {
   getArticleCategories,
+  hasExternalArticleSourceLink,
   getArticlePostRuleViolations,
   isValidArticleCategories,
   isValidFeaturedOrder,
@@ -38,6 +39,7 @@ import {
   normalizeArticleCategories,
   normalizeArticleKeywords,
   normalizeArticleTags,
+  requiresExternalArticleSource,
 } from './article-editor-fields.js';
 import {
   getArticleSeo,
@@ -3410,6 +3412,21 @@ async function submitArticle(e) {
     originalPostCategories
   )) {
     showFeedback(feedbackEl, "Choose at least one registered article category.", "error");
+    return;
+  }
+  if (requiresExternalArticleSource({
+    categories,
+    status,
+    originalPostStatus,
+    originalPostCategories,
+  }) && !hasExternalArticleSourceLink(content)) {
+    showFeedback(
+      feedbackEl,
+      'Publishing blocked: Anime News articles must include at least one HTTPS link to an external source. Verify that the source supports the article claims.',
+      'error'
+    );
+    submitBtn.disabled = false;
+    submitBtn.textContent = editingPostId ? 'Save Changes' : 'Publish Article';
     return;
   }
   if (!isValidArticleSlug(normalizeArticleSlug(requestedSlug))) {

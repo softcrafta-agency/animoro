@@ -4,6 +4,11 @@
   z-index: 1;
 }
 
+.christmas-background,
+.christmas-sleighs {
+  display: none;
+}
+
 .christmas-background {
   position: fixed;
   inset: 0;
@@ -24,7 +29,7 @@
 }
 
 .christmas-background::before {
-  background: url('/assets/images/christmas-night.webp') center top / cover no-repeat;
+  background: none;
 }
 
 .christmas-background::after {

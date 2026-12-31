@@ -1,4 +1,5 @@
 html[data-festival-theme] body::after {
+  display: none;
   content: '';
   position: fixed;
   inset: 0;

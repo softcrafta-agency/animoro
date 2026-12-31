@@ -679,7 +679,21 @@ async function loadLiveData() {
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(payload?.error || `Live service returned HTTP ${response.status}.`);
+      if (!response.ok) {
+        if (eventSlug && response.status === 404) {
+          let robots = document.querySelector('meta[name="robots"]');
+          if (!robots) {
+            robots = document.createElement('meta');
+            robots.name = 'robots';
+            document.head.append(robots);
+          }
+          robots.content = 'noindex, nofollow';
+          document.title = 'Live Event Not Found | Animoro';
+          $('#liveDashboard').innerHTML = `<section class="live-detail"><h1>Event not found</h1><p>This live event may no longer be available or may not be published.</p><a href="/live">Back to LIVE</a></section>`;
+          return;
+        }
+        throw new Error(payload?.error || `Live service returned HTTP ${response.status}.`);
+      }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         throw new Error('Live service returned an invalid response. Please retry.');
       }

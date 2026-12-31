@@ -8,11 +8,30 @@ export const PRIMARY_NAV = [
   { key: 'discover', href: '/discover', label: 'Discover' },
   { key: 'live', href: '/live', label: 'LIVE' },
   { key: 'anime', href: '/anime-list', label: 'Anime' },
+  { key: 'manhwa', href: '/manhwa/', label: 'Manhwa' },
   { key: 'genres', href: '/genres', label: 'Genres' },
   { key: 'recommendations', href: '/recommendations', label: 'Recommendations' },
   { key: 'schedule', href: '/schedule', label: 'Schedule' },
   { key: 'articles', href: '/blogs.html', label: 'Articles' },
 ];
+
+export const DISCOVERY_NAV = {
+  anime: [
+    { href: '/best-anime-2026/', label: 'Best Anime 2026' },
+    { href: '/upcoming-anime-2027/', label: 'Upcoming Anime 2027' },
+    { href: '/hindi-dubbed-anime/', label: 'Hindi Dubbed Anime' },
+    { href: '/anime-movies/', label: 'Anime Movies' },
+    { href: '/anime-status/completed/', label: 'Completed Anime' },
+    { href: '/anime-status/ongoing/', label: 'Ongoing Anime' },
+    { href: '/anime-status/multiple-seasons/', label: 'Multiple Seasons Anime' },
+  ],
+  articles: [
+    { href: '/best-anime-articles-2026/', label: 'Best Anime Articles 2026' },
+    { href: '/hidden-gems/', label: 'Hidden Gems' },
+    { href: '/most-read-anime-articles/', label: 'Most Read Articles' },
+    { href: '/trending-anime-articles/', label: 'Trending Articles' },
+  ],
+};
 
 /**
  * Add real profile URLs here, e.g. { label: 'Instagram', href: 'https://instagram.com/animoro' }.
@@ -41,7 +60,7 @@ export const SHELL_PAGES = {
   'account.html': { active: 'profile' },
   'login.html': { active: 'login' },
   'register.html': { active: 'login' },
-  'manhwa.html': { active: '' },
+  'manhwa.html': { active: 'manhwa' },
   'about.html': { active: '' },
   'contact.html': { active: '' },
   'privacy.html': { active: '' },
@@ -67,6 +86,10 @@ function navLinks(active) {
   return PRIMARY_NAV.map(item =>
     `<a href="${item.href}" data-nav="${item.key}"${item.key === active ? ' aria-current="page"' : ''}>${esc(item.label)}</a>`
   ).join('');
+}
+
+function discoveryLinks(items) {
+  return items.map(item => `<a href="${item.href}">${esc(item.label)}</a>`).join('');
 }
 
 export function renderShell({ active = '' } = {}) {
@@ -105,6 +128,13 @@ export function renderShell({ active = '' } = {}) {
       <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="Close menu">${ICONS.close}</button>
     </div>
     <nav class="drawer-nav" aria-label="Mobile navigation">${navLinks(primaryActive)}</nav>
+    <section aria-labelledby="drawerDiscoveryHeading">
+      <p class="drawer-label" id="drawerDiscoveryHeading">SEO Pages / Discover</p>
+      <p class="drawer-sub-label">Anime Discovery</p>
+      <nav class="drawer-nav" aria-label="Anime discovery">${discoveryLinks(DISCOVERY_NAV.anime)}</nav>
+      <p class="drawer-sub-label">Article Discovery</p>
+      <nav class="drawer-nav" aria-label="Article discovery">${discoveryLinks(DISCOVERY_NAV.articles)}</nav>
+    </section>
     <p class="drawer-label">Your account</p>
     <nav class="drawer-nav" aria-label="Account">
       <a href="/my-list" data-nav="my-list"${active === 'my-list' ? ' aria-current="page"' : ''}>My List</a>
@@ -138,6 +168,7 @@ export function renderShell({ active = '' } = {}) {
         <ul>
           <li><a href="/discover">Discover</a></li>
           <li><a href="/anime-list">Anime catalogue</a></li>
+          <li><a href="/collections/">Anime collections</a></li>
           <li><a href="/genres">Genres</a></li>
           <li><a href="/recommendations">Recommendations</a></li>
           <li><a href="/schedule">Schedule</a></li>
@@ -158,12 +189,12 @@ export function renderShell({ active = '' } = {}) {
       <div class="footer-col">
         <h2>Animoro</h2>
         <ul>
-          <li><a href="/about.html">About Animoro</a></li>
-          <li><a href="/contact.html">Contact</a></li>
-          <li><a href="/privacy.html">Privacy</a></li>
+          <li><a href="/about">About Animoro</a></li>
+          <li><a href="/contact">Contact</a></li>
+          <li><a href="/privacy">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>
-          <li><a href="/editorial-policy.html">Editorial policy</a></li>
-          <li><a href="/copyright.html">Copyright &amp; DMCA</a></li>
+          <li><a href="/editorial-policy">Editorial policy</a></li>
+          <li><a href="/copyright">Copyright &amp; DMCA</a></li>
           <li><a href="/my-list">My List</a></li>
         </ul>
       </div>
