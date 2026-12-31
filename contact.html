@@ -237,7 +237,11 @@
           email,
           subject,
           message,
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
+          retentionPolicyVersion: '2026-12-31-v1',
+          retentionStatus: 'disabled-unconfigured',
+          deletionEligible: false,
+          auditStatus: 'retention-disabled'
         });
 
         form.reset();

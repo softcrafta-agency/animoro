@@ -1584,16 +1584,32 @@ html.is-loading .page-loader {
 
 @media (max-width: 380px) {
   .home-page .container { --gutter: 14px; }
-  .home-page .hero-copy { padding-top: 48px; padding-bottom: 28px; }
-  .home-page .hero h1 { max-width: 11ch; font-size: clamp(2.05rem, 9.7vw, 2.45rem); }
+  .home-page .hero-copy { padding-top: 38px; padding-bottom: 24px; }
+  .home-page .hero h1 { max-width: 11ch; font-size: clamp(1.95rem, 9.4vw, 2.25rem); }
+  .home-page .hero-lede { margin-top: 12px; font-size: .92rem; line-height: 1.48; }
+  .home-page .hero-search { margin-top: 16px; }
+  .home-page .hero-search .searchbar { min-height: 54px; }
+  .home-page .hero-prompts { margin-top: 12px; gap: 6px; }
+  .home-page .hero-prompts .chip { padding: 6px 9px; font-size: .76rem; }
   .home-page .hero-search .searchbar { gap: 6px; padding-left: 11px; }
   .home-page .hero-search .searchbar > svg { width: 19px; height: 19px; }
   .home-page .hero-search .searchbar input { font-size: .88rem; }
   .home-page .hero-search .searchbar .btn { padding-inline: 9px; }
   .home-page .mood-grid { gap: 8px; }
   .home-page .mood-tile { min-height: 118px; padding: 11px; }
-  .home-page .rail.is-ranked .rail-track { grid-auto-columns: 48%; }
+  .home-page .rail.is-ranked .rail-track { grid-auto-columns: 46%; }
   .home-page .section-link { font-size: .73rem; }
+  .home-page .section { padding-block: 28px; }
+  .home-page .section + .section { padding-top: 0; }
+  .analytics-consent-banner {
+    inset: auto 8px calc(8px + 60px);
+    gap: 8px;
+    padding: 11px 12px;
+  }
+  .analytics-consent-copy p { margin-top: 3px; font-size: .76rem; line-height: 1.38; }
+  .analytics-consent-actions { gap: 6px; }
+  .analytics-consent-actions .action-btn-sm,
+  .analytics-consent-actions .btn-cta { min-height: 38px; padding-inline: 12px; }
 }
 
 @media (max-width: 340px) {

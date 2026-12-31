@@ -118,7 +118,9 @@ service cloud.firestore {
 
     function isValidImageAsset(data) {
       return data.keys().hasOnly([
-               'url', 'fileName', 'mimeType', 'width', 'height', 'articleId', 'alt', 'createdAt'
+               'url', 'fileName', 'mimeType', 'width', 'height', 'articleId', 'alt', 'createdAt',
+               'sourceUrl', 'rightsHolder', 'licenseType', 'permissionEvidence',
+               'commercialUseStatus', 'attributionText', 'rightsReviewStatus'
              ]) &&
              data.keys().hasAll(['url', 'fileName', 'mimeType', 'createdAt']) &&
              data.url is string && data.url.matches('^https://[^ ]+$') && data.url.size() <= 2048 &&
@@ -128,7 +130,14 @@ service cloud.firestore {
              (!('width' in data) || (data.width is int && data.width > 0 && data.width <= 10000)) &&
              (!('height' in data) || (data.height is int && data.height > 0 && data.height <= 10000)) &&
              (!('articleId' in data) || (data.articleId is string && data.articleId.size() <= 200)) &&
-             (!('alt' in data) || (data.alt is string && data.alt.size() <= 500));
+             (!('alt' in data) || (data.alt is string && data.alt.size() <= 500)) &&
+             (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 2048)) &&
+             (!('rightsHolder' in data) || (data.rightsHolder is string && data.rightsHolder.size() <= 500)) &&
+             (!('licenseType' in data) || (data.licenseType is string && data.licenseType.size() <= 200)) &&
+             (!('permissionEvidence' in data) || (data.permissionEvidence is string && data.permissionEvidence.size() <= 4000)) &&
+             (!('commercialUseStatus' in data) || data.commercialUseStatus in ['UNVERIFIED', 'APPROVED', 'PROHIBITED']) &&
+             (!('attributionText' in data) || (data.attributionText is string && data.attributionText.size() <= 1000)) &&
+             (!('rightsReviewStatus' in data) || data.rightsReviewStatus in ['FLAGGED_FOR_REVIEW', 'REVIEWED', 'NOT_REQUIRED']);
     }
 
     function isValidEpisodeSchedule(data) {
@@ -353,13 +362,18 @@ service cloud.firestore {
     }
 
     match /contacts/{contactId} {
-      allow create: if incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
-                       incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
+      allow create: if incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt', 'retentionPolicyVersion', 'retentionStatus', 'deletionEligible', 'deleteAfter', 'auditStatus']) &&
+                       incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'retentionPolicyVersion', 'retentionStatus', 'deletionEligible', 'auditStatus']) &&
                        incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 100 &&
                        incoming().email is string && incoming().email.size() > 0 && incoming().email.size() <= 200 &&
                        incoming().subject in ['Editorial Tip', 'Review Request', 'Correction', 'Press / Business', 'Other'] &&
                        incoming().message is string && incoming().message.size() > 0 && incoming().message.size() <= 5000 &&
-                       incoming().createdAt == request.time;
+                       incoming().createdAt == request.time &&
+                       incoming().retentionPolicyVersion is string &&
+                       incoming().retentionStatus in ['disabled-unconfigured', 'configured'] &&
+                       incoming().deletionEligible is bool &&
+                       incoming().auditStatus is string &&
+                       (!('deleteAfter' in incoming()) || incoming().deleteAfter is timestamp);
       allow get, list, update, delete: if isSuperOrDocAdmin();
     }
 

@@ -2217,6 +2217,11 @@ async function loadArticleImageLibrary() {
       name.className = 'article-image-filename';
       name.textContent = asset.fileName || 'Saved image';
 
+      const rights = document.createElement('p');
+      rights.className = 'article-image-modal-status';
+      const rightsStatus = asset.commercialUseStatus || 'UNVERIFIED';
+      rights.textContent = `Rights: ${rightsStatus}${asset.rightsReviewStatus === 'FLAGGED_FOR_REVIEW' ? ' — review required' : ''}`;
+
       const actions = document.createElement('div');
       actions.className = 'article-image-library-actions';
       const insertButton = document.createElement('button');
@@ -2275,7 +2280,7 @@ async function loadArticleImageLibrary() {
       });
 
       actions.append(insertButton, deleteButton);
-      card.append(image, name, actions);
+      card.append(image, name, rights, actions);
       list.appendChild(card);
     });
   } catch (error) {
@@ -2423,6 +2428,13 @@ function setupArticleImageModal() {
             articleId,
             ...item.uploaded,
             createdAt: serverTimestamp(),
+                sourceUrl: '',
+                rightsHolder: '',
+                licenseType: '',
+                permissionEvidence: '',
+                commercialUseStatus: 'UNVERIFIED',
+                attributionText: '',
+                rightsReviewStatus: 'FLAGGED_FOR_REVIEW',
           });
           item.assetSaved = true;
         }
@@ -2915,6 +2927,13 @@ async function migrateEmbeddedArticleImages(content, articleId) {
       createdAt: serverTimestamp(),
       ...(articleId ? { articleId } : {}),
       ...dimensions,
+      sourceUrl: '',
+      rightsHolder: '',
+      licenseType: '',
+      permissionEvidence: '',
+      commercialUseStatus: 'UNVERIFIED',
+      attributionText: '',
+      rightsReviewStatus: 'FLAGGED_FOR_REVIEW',
     };
     await addDoc(collection(db, 'imageAssets'), metadata);
     image.setAttribute('src', url);
