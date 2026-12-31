@@ -81,6 +81,10 @@ test('Anime List build entry, canonical metadata, internal links, and sitemap us
   assert.match(animeHtml, /href="\/anime-list"/);
   assert.match(sitemap, /'\/anime-list'/);
   assert.doesNotMatch(sitemap, /'\/anime\.html'/);
+  assert.doesNotMatch(sitemap, /'\/hidden-gems\/'/);
+  assert.doesNotMatch(sitemap, /'\/hindi-dubbed-anime\/'/);
+  assert.doesNotMatch(sitemap, /'\/anime-status\/multiple-seasons\/'/);
+  assert.doesNotMatch(sitemap, /'\/anime-by-theme\/overpowered-mc\/'/);
   assert.match(animeUrl, /return `\/anime\//);
   assert.match(animeHtml, /What is the Animoro Anime List\?/);
   assert.match(animeClient, /setJsonLd\('animeListJsonLd', createAnimeListStructuredData\(items\)\)/);

@@ -219,9 +219,7 @@ export default async function animeDiscoveryHandler(request, response) {
   }
   const requestUrl = new URL(request.url || '/', ORIGIN);
   const internalQueryKeys = new Set(['kind', 'slug', 'page']);
-  if ([...requestUrl.searchParams.keys()].some(key => !internalQueryKeys.has(key))) {
-    response.setHeader('X-Robots-Tag', 'noindex, follow');
-  }
+  const hasUnknownQuery = [...requestUrl.searchParams.keys()].some(key => !internalQueryKeys.has(key));
   const parts = getRequestParts(request);
   const definition = parts ? pageDefinition(parts) : null;
   if (!definition) return send(response, 404);
@@ -248,6 +246,8 @@ export default async function animeDiscoveryHandler(request, response) {
   if (page > 1 && entries.length === 0) return send(response, 404);
 
   let html = await readFile(TEMPLATE, 'utf8');
+  html = setMeta(html, 'name', 'robots', hasUnknownQuery ? 'noindex, follow' : 'index, follow');
+  response.setHeader('X-Robots-Tag', hasUnknownQuery ? 'noindex, follow' : 'index, follow');
   const pageTitle = page === 1 ? definition.title : `${definition.heading} - Page ${page} | Animoro`;
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`);
   html = setMeta(html, 'name', 'description', definition.description);

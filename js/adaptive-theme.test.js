@@ -42,3 +42,31 @@ test('normal and secondary hero text keep AA contrast over representative anime 
     }
   }
 });
+
+test('mobile adaptive overlay reveals artwork while retaining image-aware text contrast', () => {
+  const backgrounds = [
+    [[12, 15, 22], [22, 24, 30], [8, 10, 18]],
+    [[238, 242, 248], [250, 252, 255], [220, 226, 236]],
+    [[246, 190, 210], [250, 220, 230], [180, 88, 125]],
+  ];
+
+  for (const colors of backgrounds) {
+    const palette = createAdaptivePalette(analyzeColors(colors));
+    const alphaStops = [...palette.mobileOverlay.matchAll(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/g)]
+      .map(match => Number(match[1]));
+    assert.equal(alphaStops.length, 4);
+    assert.ok(alphaStops[0] < 0.72);
+    assert.ok(alphaStops[1] < 0.85);
+    assert.ok(alphaStops[2] > alphaStops[1]);
+
+    const base = palette.mode === 'light' ? [250, 248, 252] : [8, 10, 16];
+    const overlayAlpha = alphaStops[0] + alphaStops[3] * (1 - alphaStops[0]);
+    for (const artworkColor of [[0, 0, 0], [255, 255, 255]]) {
+      const wallPixel = blend(artworkColor, [10, 12, 18], 0.52);
+      const protectedBackground = blend(base, wallPixel, overlayAlpha);
+      assert.ok(contrastRatio(palette.foreground, protectedBackground) >= 4.5);
+      assert.ok(contrastRatio(palette.muted, protectedBackground) >= 4.5);
+      assert.ok((1 - overlayAlpha) * 0.52 > 0.1);
+    }
+  }
+});

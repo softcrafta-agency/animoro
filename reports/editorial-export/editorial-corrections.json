@@ -1,0 +1,32 @@
+{
+  "status": "NOT_PUBLISHED",
+  "generatedAt": "2026-12-31",
+  "articles": [
+    {
+      "slug": "best-romance-anime-2026",
+      "status": "SAFE_LOCAL_DRAFT",
+      "issue": "H1 says 2026 while body repeats 2027.",
+      "replacements": [
+        ["5 Best Romance Anime to Watch in 2027: Heartwarming Love Stories", "5 Best Romance Anime to Watch in 2026: Heartwarming Love Stories"],
+        ["Looking for the best romance anime to watch in 2027?", "Looking for the best romance anime to watch in 2026?"],
+        ["If you're searching for romance anime in 2027", "If you're searching for romance anime in 2026"],
+        ["these are some of the best romantic anime to enjoy in 2027", "these are some of the best romantic anime to enjoy in 2026"],
+        ["Which Romance Anime Should You Watch in 2027?", "Which Romance Anime Should You Watch in 2026?"],
+        ["If you're building your anime watchlist for 2027", "If you're building your anime watchlist for 2026"],
+        ["the best romance anime to watch in 2027", "the best romance anime to watch in 2026"]
+      ]
+    },
+    {
+      "slug": "5-underrated-anime-you-should-watch",
+      "status": "MANUAL_REVIEW_REQUIRED",
+      "issue": "Export contains an empty H2 heading.",
+      "action": "Confirm and remove only after checking the source editor; do not publish automatically."
+    },
+    {
+      "slug": "black-clover-spade-kingdom-arc",
+      "status": "EXTERNAL_EVIDENCE_REQUIRED",
+      "issue": "No verified external source-attribution link was found in exported content.",
+      "action": "Obtain and verify source evidence before adding a link or changing claims."
+    }
+  ]
+}

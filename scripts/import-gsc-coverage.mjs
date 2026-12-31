@@ -172,6 +172,12 @@ function validateUrl(value) {
 
 export function classifyGscCoverageRows(source, { defaultIssue = '' } = {}) {
   const parsedRows = parseCsvRecords(source);
+  const hasUrlHeader = parsedRows.length > 0
+    ? parsedRows[0].headers.some(header => URL_HEADERS.has(normalizeHeader(header)))
+    : false;
+  if (!hasUrlHeader) {
+    throw new Error('CSV is an aggregate summary or coverage report without affected URL/Page rows. It cannot be used for URL-level classification.');
+  }
   const classified = parsedRows.flatMap(record => {
     const url = getColumn(record, URL_HEADERS);
     if (!url) return [];
@@ -228,7 +234,7 @@ export function serializeGscCoverageRows(rows) {
 
 function printUsage() {
   console.log([
-    'Usage: node scripts/import-gsc-coverage.mjs <input.csv> [--issue "<GSC issue>"] [--out <output.csv>]',
+    'Usage: node scripts/import-gsc-coverage.mjs <input.csv> [<input-2.csv> ...] [--issue "<GSC issue>"] [--out <output.csv>]',
     '',
     'Input CSV must include a URL, Page, Affected URL, or Landing page column.',
     `Supported issue categories: ${GSC_ISSUE_CATEGORIES.join('; ')}`,
@@ -238,7 +244,7 @@ function printUsage() {
 }
 
 function parseArguments(args) {
-  let input = '';
+  const inputPaths = [];
   let output = '';
   let defaultIssue = '';
   for (let index = 0; index < args.length; index += 1) {
@@ -252,14 +258,12 @@ function parseArguments(args) {
       index += 1;
     } else if (argument.startsWith('--')) {
       throw new Error(`Unknown option: ${argument}`);
-    } else if (!input) {
-      input = argument;
     } else {
-      throw new Error(`Unexpected argument: ${argument}`);
+      inputPaths.push(argument);
     }
   }
-  if (!input) throw new Error('An input CSV path is required.');
-  return { input, output, defaultIssue, help: false };
+  if (!inputPaths.length) throw new Error('At least one input CSV path is required.');
+  return { inputPaths, output, defaultIssue, help: false };
 }
 
 async function run(args) {
@@ -268,15 +272,35 @@ async function run(args) {
     printUsage();
     return;
   }
-  const inputPath = resolve(options.input);
-  const outputPath = resolve(options.output || (() => {
-    const extension = extname(inputPath);
-    return resolve(dirname(inputPath), `${basename(inputPath, extension)}.classified.csv`);
-  })());
-  if (inputPath === outputPath) throw new Error('Output path must differ from the input path.');
+  const inputPaths = options.inputPaths.map(input => resolve(input));
+  const outputPath = resolve(options.output || (
+    inputPaths.length === 1
+      ? (() => {
+          const extension = extname(inputPaths[0]);
+          return resolve(dirname(inputPaths[0]), `${basename(inputPaths[0], extension)}.classified.csv`);
+        })()
+      : resolve(process.cwd(), 'gsc-exports', 'combined-coverage.classified.csv')
+  ));
+  if (inputPaths.some(inputPath => inputPath === outputPath)) {
+    throw new Error('Output path must differ from every input path.');
+  }
 
-  const source = await readFile(inputPath, 'utf8');
-  const rows = classifyGscCoverageRows(source, { defaultIssue: options.defaultIssue });
+  const rows = [];
+  for (const inputPath of inputPaths) {
+    const source = await readFile(inputPath, 'utf8');
+    const imported = classifyGscCoverageRows(source, { defaultIssue: options.defaultIssue });
+    rows.push(...imported);
+  }
+  const occurrences = new Map();
+  for (const row of rows) {
+    if (!row.normalized_url) continue;
+    occurrences.set(row.normalized_url, (occurrences.get(row.normalized_url) || 0) + 1);
+  }
+  for (const row of rows) {
+    if (row.normalized_url && occurrences.get(row.normalized_url) > 1) {
+      row.duplicate_url = 'true';
+    }
+  }
   const file = await open(outputPath, 'wx');
   try {
     await file.writeFile(serializeGscCoverageRows(rows), 'utf8');

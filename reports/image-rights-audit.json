@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-31T11:43:51.979Z",
+  "total": null,
+  "status": "NOT_VERIFIED",
+  "reason": "A local imageAssets JSON export was not provided. Production image records were not queried or modified.",
+  "codeEvidence": [
+    "New embedded/article/cover uploads default commercialUseStatus=UNVERIFIED.",
+    "New embedded/article/cover uploads default rightsReviewStatus=FLAGGED_FOR_REVIEW.",
+    "Existing imageAssets records cannot be enumerated without authenticated local read access."
+  ]
+}

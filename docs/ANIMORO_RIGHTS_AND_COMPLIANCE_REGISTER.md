@@ -37,3 +37,28 @@ New `imageAssets` records include:
 - `rightsReviewStatus`
 
 New uploads default to `UNVERIFIED` and `FLAGGED_FOR_REVIEW`. Existing assets are not replaced or deleted and should be reviewed record by record.
+
+## Exact evidence inventory
+
+The repository contains:
+
+- Existing provider UI attribution links in the Manhwa and Anime pages.
+- Existing provider API implementation and proxy code.
+- Existing AdSense script tags and `ads.txt`.
+- Existing `imageAssets` schema fields and upload defaults.
+- Provider permission request drafts under `docs/provider-permission/`.
+
+The repository does not contain:
+
+- Signed provider approvals or commercial licences.
+- A provider terms snapshot establishing commercial permission.
+- A live export of `imageAssets` with per-record `commercialUseStatus`.
+- Google-certified CMP certification evidence.
+- EEA/UK/Switzerland consent configuration evidence.
+
+## Outstanding external requirements
+
+1. Obtain written or published provider evidence for MangaDex, AniList, Jikan/MAL and Tenrai.
+2. Obtain image-source and licence evidence for existing external CDN/poster/cover assets.
+3. Configure a real contact-record retention period before automated deletion.
+4. Use a Google-certified CMP with applicable regional consent settings before claiming personalized-ad compliance.

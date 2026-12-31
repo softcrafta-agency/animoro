@@ -99,6 +99,13 @@ test('rejects malformed CSV structure and files with no URLs', () => {
   );
 });
 
+test('rejects aggregate GSC exports that contain issue counts but no URL column', () => {
+  assert.throws(
+    () => classifyGscCoverageRows('Reason,Source,Validation,Pages\nExcluded by noindex,Website,Failed,1524\n'),
+    /aggregate summary|without affected URL/
+  );
+});
+
 test('CLI writes a separate classified CSV and does not overwrite existing output', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'animoro-gsc-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -129,4 +136,26 @@ test('CLI writes a separate classified CSV and does not overwrite existing outpu
     ]),
     /EEXIST|already exists/i
   );
+});
+
+test('CLI imports multiple URL CSV files into one classified output and preserves duplicate detection', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'animoro-gsc-multiple-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const firstPath = join(directory, 'noindex.csv');
+  const secondPath = join(directory, 'redirects.csv');
+  const outputPath = join(directory, 'combined.classified.csv');
+  await writeFile(firstPath, 'issue_category,url\nExcluded by noindex,https://www.animoro.in/account.html\n');
+  await writeFile(secondPath, 'issue_category,url\nPage with redirect,https://www.animoro.in/about.html\n');
+
+  const result = await execFileAsync(process.execPath, [
+    scriptPath,
+    firstPath,
+    secondPath,
+    '--out',
+    outputPath,
+  ]);
+  const output = await readFile(outputPath, 'utf8');
+  assert.match(result.stdout, /Imported 2 URL rows/);
+  assert.match(output, /excluded_by_noindex/);
+  assert.match(output, /page_with_redirect/);
 });

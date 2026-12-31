@@ -3,6 +3,57 @@
 Date: 2026-12-31
 Repository: `softcrafta-agency/animoro`
 
+## Phase 2 remaining blockers — continuation update
+
+This section records work completed after the initial implementation report.
+
+### Article export and editorial audit
+
+- Added `npm run articles:export-local`, backed by `scripts/export-articles-local.mjs`.
+- Export mode is read-only, local-only and does not use Firebase credentials or service-account keys.
+- Export source: public sitemap and public article routes.
+- Export result: 53 of 53 published article URLs exported successfully; 0 failures.
+- Complete article snapshots are stored under `reports/editorial-export/`:
+  - `articles.json`
+  - `editorial-audit.md`
+  - `editorial-corrections.md`
+  - `editorial-corrections.json`
+
+Automated findings:
+
+- 1 title/H1 alignment issue: `best-romance-anime-2026`.
+- 1 verified romance 2026/2027 year inconsistency in the exported article body.
+- 1 empty H2 heading in `5-underrated-anime-you-should-watch`.
+- 2 October/older-news context reviews.
+- 2 Black Clover/source-attribution reviews.
+- 6 upcoming 2027 status reviews.
+
+The romance replacement file proposes changing repeated 2027 body wording to 2026. It is draft-only and has not been applied to Firestore or production.
+
+### Rights evidence
+
+- Rights register updated with exact repository evidence and outstanding requirements.
+- Provider permission request drafts created for:
+  - `docs/provider-permission/MangaDex.md`
+  - `docs/provider-permission/AniList.md`
+  - `docs/provider-permission/MyAnimeList-Jikan.md`
+  - `docs/provider-permission/Tenrai.md`
+- Drafts were not sent and no provider was contacted.
+
+### Image rights
+
+- Added `npm run image-rights:audit`.
+- The audit does not query or modify production Firestore.
+- New cover, article and embedded image uploads default to `UNVERIFIED` and `FLAGGED_FOR_REVIEW`.
+- Existing `imageAssets` records could not be enumerated without authenticated local read access. Exact per-record UNVERIFIED asset URLs remain an external blocker.
+
+### Advertising and privacy
+
+- Completed repository review in `docs/ANIMORO_ADVERTISING_CONSENT_REVIEW.md`.
+- Analytics consent remains separate from advertising consent.
+- Existing AdSense scripts and `ads.txt` remain unchanged.
+- No CMP certification, TCF compliance or regional activation was claimed.
+
 ## 1. Initial Git state
 
 - Branch: `main`
@@ -163,6 +214,9 @@ The default state is `disabled-unconfigured`; deletion is not scheduled until a 
 | `git diff --check` | Passed |
 | `npm run test:firestore-rules` | Passed; Firestore, publication and Storage emulator rules tests passed |
 | Local route smoke checks | `/`, `/anime-list`, `/manhwa/`, `/discover`, `/search.html`, `/contact`, `/privacy`, `/sitemap.xml`, `/robots.txt`, `/live` returned HTTP 200 |
+| Final continuation `npm test` | 672 tests passed, 0 failed after export/audit tests were fixed |
+| Local article export | 53 discovered, 53 exported, 0 failures |
+| Local image-rights audit | Generated status report; production `imageAssets` records not queried |
 
 ## 11. Build and lint results
 

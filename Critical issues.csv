@@ -1,0 +1,10 @@
+Reason,Source,Validation,Pages
+Excluded by ‘noindex’ tag,Website,Failed,1524
+Page with redirect,Website,Failed,25
+Not found (404),Website,Not Started,42
+Alternative page with proper canonical tag,Website,Not Started,21
+Crawled - currently not indexed,Google systems,Not Started,5
+"Duplicate, Google chose different canonical than user",Google systems,Not Started,1
+Soft 404,Website,Started,1
+Discovered – currently not indexed,Google systems,Started,15
+Duplicate without user-selected canonical,Website,Passed,0

@@ -130,7 +130,7 @@ export function createAdaptivePalette(analysis) {
     border: lightMode ? 'rgba(35, 28, 48, 0.22)' : 'rgba(248, 244, 255, 0.24)',
     navSurface: lightMode ? 'rgba(250, 248, 252, 0.94)' : 'rgba(8, 10, 16, 0.9)',
     overlay: `linear-gradient(90deg, rgba(${base}, ${strength}) 0%, rgba(${base}, ${strength - 0.04}) 36%, rgba(${base}, 0.68) 56%, rgba(${base}, 0.12) 100%), linear-gradient(0deg, var(--void) 0%, rgba(${base}, 0) 36%), radial-gradient(60% 60% at 20% 40%, hsla(${hueTint} / 0.13), transparent 70%)`,
-    mobileOverlay: `linear-gradient(180deg, rgba(${base}, 0.78) 0%, rgba(${base}, 0.88) 62%, rgba(${base}, 0.94) 100%), linear-gradient(90deg, rgba(${base}, 0.18), transparent 100%)`,
+    mobileOverlay: `linear-gradient(180deg, rgba(${base}, 0.68) 0%, rgba(${base}, 0.82) 62%, rgba(${base}, 0.94) 100%), linear-gradient(90deg, rgba(${base}, 0.18), transparent 100%)`,
   };
 }
 
