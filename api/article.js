@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import { renderArticleDocument } from './_lib/article-html.js';
 import { isValidArticleSlug } from '../js/article-url.js';
+import { isPublicPublishedArticle } from '../js/article-visibility.js';
 import { isValidAnimeSlug } from '../js/anime-url.js';
 import { isValidAuthorSlug } from '../js/author-data.js';
 import {
@@ -26,20 +27,6 @@ function getRequestId(request) {
   return typeof requestId === 'string' && requestId.length <= 200
     ? requestId.replace(/[\r\n]/g, '')
     : undefined;
-}
-
-function isPublicPublishedPost(post) {
-  return post?.status === 'published' &&
-    post.deleted !== true &&
-    post.isDeleted !== true &&
-    post.isPrivate !== true &&
-    post.private !== true &&
-    post.isPublic !== false &&
-    post.public !== false &&
-    post.deletedAt == null &&
-    post.visibility !== 'draft' &&
-    post.visibility !== 'private' &&
-    post.visibility !== 'deleted';
 }
 
 function logArticleFailure(logger, error, stage, requestId) {
@@ -142,7 +129,7 @@ export async function loadRelatedPosts(firestore, currentPost, currentId) {
       const snapshot = await load();
       snapshot.docs.forEach(document => {
         const post = document.data();
-        if (document.id === currentId || post.status !== 'published') return;
+        if (document.id === currentId || !isPublicPublishedArticle(post)) return;
         const existing = candidates.get(document.id);
         if (!existing || priority > existing.priority) {
           candidates.set(document.id, { id: document.id, ...post, priority });
@@ -162,7 +149,7 @@ export async function loadRelatedPosts(firestore, currentPost, currentId) {
         .get();
       snapshot.docs.forEach(document => {
         const post = document.data();
-        if (document.id === currentId || post.status !== 'published' || candidates.has(document.id)) return;
+        if (document.id === currentId || !isPublicPublishedArticle(post) || candidates.has(document.id)) return;
         candidates.set(document.id, { id: document.id, ...post, priority: 1 });
       });
     } catch (error) {
@@ -181,7 +168,7 @@ export async function loadRelatedPosts(firestore, currentPost, currentId) {
           .get();
         snapshot.docs.forEach(document => {
           const post = document.data();
-          if (document.id !== currentId && post.status === 'published' && post.slug === selected.slug) {
+          if (document.id !== currentId && isPublicPublishedArticle(post) && post.slug === selected.slug) {
             candidates.set(document.id, { id: document.id, ...post, priority: 100 });
           }
         });
@@ -281,7 +268,7 @@ export function createArticleHandler({
         throw new TypeError('Firestore returned an invalid article query result.');
       }
       const articleDocument = snapshot.docs.find(document =>
-        isPublicPublishedPost(document?.data()) &&
+        isPublicPublishedArticle(document?.data()) &&
         document.data().slug === slug
       );
       if (!articleDocument) {

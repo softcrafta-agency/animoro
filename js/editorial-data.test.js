@@ -18,4 +18,7 @@ test('public article filtering excludes non-public and deleted posts', () => {
   assert.equal(isPublicPost({ status: 'draft' }), false);
   assert.equal(isPublicPost({ status: 'published', deleted: true }), false);
   assert.equal(isPublicPost({ status: 'published', isPrivate: true }), false);
+  assert.equal(isPublicPost({ status: 'published', visibility: 'private' }), false);
+  assert.equal(isPublicPost({ status: 'published', public: false }), false);
+  assert.equal(isPublicPost({ status: 'published', deletedAt: new Date() }), false);
 });

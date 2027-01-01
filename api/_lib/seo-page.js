@@ -4,6 +4,7 @@ import { getAdminServices } from './firebase-admin.js';
 import { renderArticleList } from './article-list-html.js';
 import { getCategoryMetadata } from '../../js/category-seo.js';
 import { isValidArticleSlug } from '../../js/article-url.js';
+import { isPublicPublishedArticle } from '../../js/article-visibility.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
 import {
   getAnimeCanonicalUrl,
@@ -425,14 +426,7 @@ async function loadPublishedCategoryPage(firestore, category, page) {
   const orderedPosts = [];
   for (const document of snapshot.docs) {
     const post = document.data();
-    if (post.status !== 'published' ||
-        post.deleted === true ||
-        post.isDeleted === true ||
-        post.deletedAt != null ||
-        post.isPrivate === true ||
-        post.private === true ||
-        post.isPublic === false ||
-        post.public === false ||
+    if (!isPublicPublishedArticle(post) ||
         !isValidArticleSlug(post.slug) ||
         !getArticleCategories(post).includes(category)) continue;
     orderedPosts.push({ id: document.id, ...post });
@@ -834,14 +828,7 @@ async function loadAuthorArticles(firestore, author) {
   const postsById = new Map();
   snapshots.flatMap(snapshot => snapshot.docs).forEach(document => {
     const post = document.data();
-    if (post.status !== 'published' ||
-        post.deleted === true ||
-        post.isDeleted === true ||
-        post.deletedAt != null ||
-        post.isPrivate === true ||
-        post.private === true ||
-        post.isPublic === false ||
-        post.public === false ||
+    if (!isPublicPublishedArticle(post) ||
         !isValidArticleSlug(post.slug)) return;
     if (post.authorSlug && post.authorSlug !== author.slug) return;
     postsById.set(document.id, { id: document.id, ...post });

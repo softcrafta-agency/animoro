@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { getAdminServices } from './_lib/firebase-admin.js';
 import { isValidArticleSlug } from '../js/article-url.js';
+import { isPublicPublishedArticle } from '../js/article-visibility.js';
 import {
   articleMatchesCategory,
   normalizeBlogCategory,
@@ -66,7 +67,7 @@ async function loadPublishedPosts(firestore, category, page) {
   }
   const orderedPosts = sortBlogArticles(snapshot.docs
     .map(document => document.data())
-    .filter(post => post.status === 'published' &&
+    .filter(post => isPublicPublishedArticle(post) &&
       isValidArticleSlug(post.slug) &&
       articleMatchesCategory(post, category)), 'latest');
   const start = (page - 1) * PAGE_SIZE;
@@ -193,14 +194,8 @@ async function loadHomepagePosts(firestore) {
     .get();
   return snapshot.docs
     .map(document => ({ id: document.id, ...document.data() }))
-    .filter(post => post.status === 'published' &&
-      isValidArticleSlug(post.slug) &&
-      post.deleted !== true &&
-      post.isDeleted !== true &&
-      post.isPrivate !== true &&
-      post.visibility !== 'draft' &&
-      post.visibility !== 'private' &&
-      post.visibility !== 'deleted')
+    .filter(post => isPublicPublishedArticle(post) &&
+      isValidArticleSlug(post.slug))
     .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
 }
 
@@ -238,7 +233,9 @@ export function createBlogsHandler({
           .where('status', '==', 'published')
           .limit(500)
           .get();
-        const posts = postsSnapshot.docs.map(document => ({ id: document.id, ...document.data() }));
+        const posts = postsSnapshot.docs
+          .map(document => ({ id: document.id, ...document.data() }))
+          .filter(post => isPublicPublishedArticle(post) && isValidArticleSlug(post.slug));
         const now = new Date();
         let events = [];
         try {
@@ -334,7 +331,7 @@ export function createBlogsHandler({
             .get();
           posts = snapshot.docs
             .map(document => ({ id: document.id, ...document.data() }))
-            .filter(post => post.status === 'published' && isValidArticleSlug(post.slug))
+            .filter(post => isPublicPublishedArticle(post) && isValidArticleSlug(post.slug))
             .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
         }
         stage = 'load_news_template';
@@ -371,7 +368,7 @@ export function createBlogsHandler({
             .get();
           posts = snapshot.docs
             .map(document => ({ id: document.id, ...document.data() }))
-            .filter(post => post.status === 'published' && isValidArticleSlug(post.slug))
+            .filter(post => isPublicPublishedArticle(post) && isValidArticleSlug(post.slug))
             .sort((left, right) => toPostDocumentDate(right) - toPostDocumentDate(left));
         }
         stage = 'load_homepage_template';

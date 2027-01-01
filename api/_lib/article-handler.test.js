@@ -47,6 +47,7 @@ test('prioritizes anime and tag matches, deduplicates results, and excludes the 
     { id: 'tag-match-newer', title: 'Newer Tag Match', slug: 'newer-tag-match', status: 'published', tags: ['analysis'], publishedAt: new Date('2026-10-07') },
     { id: 'category-match', title: 'Category Match', slug: 'category-match', status: 'published', category: 'Reviews', publishedAt: new Date('2026-10-04') },
     { id: 'draft-match', title: 'Draft Match', slug: 'draft-match', status: 'draft', animeSlug: 'linked-anime' },
+    { id: 'private-match', title: 'Private Match', slug: 'private-match', status: 'published', private: true, animeSlug: 'linked-anime' },
   ];
   const firestore = {
     collection() {
@@ -90,7 +91,7 @@ test('prioritizes anime and tag matches, deduplicates results, and excludes the 
     'category-match',
   ]);
   assert.equal(new Set(related.map(post => post.id)).size, related.length);
-  assert.ok(related.every(post => post.status === 'published'));
+  assert.ok(related.every(post => post.status === 'published' && post.private !== true));
 });
 
 test('finds related posts through every assigned category and the legacy category field', async () => {

@@ -1,3 +1,5 @@
+import { isPublicPublishedArticle } from '../../js/article-visibility.js';
+
 export const DISCOVERY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const ARTICLE_MODES = new Set([
@@ -83,11 +85,7 @@ export function rankArticles(
   }
 
   const published = (Array.isArray(articles) ? articles : []).filter(article =>
-    article?.status === 'published' &&
-    !article.deleted &&
-    !article.isDeleted &&
-    !article.isPrivate &&
-    !article.private &&
+    isPublicPublishedArticle(article) &&
     uniqueArticleIdentity(article)
   );
 

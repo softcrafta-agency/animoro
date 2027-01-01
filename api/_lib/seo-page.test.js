@@ -442,6 +442,20 @@ test('category metadata and H1 are rendered before client JavaScript runs', asyn
           status: 'published',
           categories: ['Reviews'],
           publishedAt: '2026-11-15T12:00:00.000Z',
+        }, {
+          id: 'private-review',
+          title: 'Private Review',
+          slug: 'private-review',
+          status: 'published',
+          private: true,
+          categories: ['Reviews'],
+        }, {
+          id: 'hidden-review',
+          title: 'Hidden Review',
+          slug: 'hidden-review',
+          status: 'published',
+          isPublic: false,
+          categories: ['Reviews'],
         }],
       }, query => queries.push(query)),
     }),
@@ -467,6 +481,7 @@ test('category metadata and H1 are rendered before client JavaScript runs', asyn
   assert.match(response.body, /category\.html\?category=Reviews/);
   assert.match(response.body, /Critical analyses/);
   assert.match(response.body, /href="\/blog\/review"/);
+  assert.doesNotMatch(response.body, /Private Review|Hidden Review/);
   const breadcrumb = response.body.match(/<script id="categoryBreadcrumbJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
   assert.deepEqual(JSON.parse(breadcrumb).itemListElement.map(item => item.name), ['Home', 'Articles', 'Reviews']);
   assert.match(response.body, /<meta name="twitter:title" content="Reviews — Animoro"/);
@@ -669,6 +684,8 @@ test('author pages render published articles, unique SEO metadata, and Person st
         posts: [
           { id: 'amit-article', title: 'Amit Article', slug: 'amit-article', status: 'published', authorId: author.id, authorSlug: author.slug },
           { id: 'amit-draft', title: 'Draft', slug: 'amit-draft', status: 'draft', authorId: author.id, authorSlug: author.slug },
+          { id: 'amit-private', title: 'Private Article', slug: 'amit-private', status: 'published', private: true, authorId: author.id, authorSlug: author.slug },
+          { id: 'amit-hidden', title: 'Hidden Article', slug: 'amit-hidden', status: 'published', visibility: 'private', authorId: author.id, authorSlug: author.slug },
         ],
       }),
     }),
@@ -686,7 +703,7 @@ test('author pages render published articles, unique SEO metadata, and Person st
   assert.match(response.body, /Amit writes anime guides and recommendations\./);
   assert.match(response.body, /1 published article/);
   assert.match(response.body, /href="\/blog\/amit-article"/);
-  assert.doesNotMatch(response.body, /amit-draft/);
+  assert.doesNotMatch(response.body, /amit-draft|amit-private|amit-hidden/);
   const person = JSON.parse(response.body.match(/<script id="authorPersonJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(person['@type'], 'Person');
   assert.equal(person.name, 'Amit');

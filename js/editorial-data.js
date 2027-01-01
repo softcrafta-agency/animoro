@@ -3,6 +3,7 @@
  * Read-only; reuses the same public-visibility rules as the server renderers.
  */
 import { getArticleCategories } from './article-editor-fields.js';
+import { isPublicPublishedArticle } from './article-visibility.js';
 
 let runtimePromise = null;
 let postsPromise = null;
@@ -16,12 +17,7 @@ export function getFirestoreRuntime() {
   return runtimePromise;
 }
 
-export function isPublicPost(post) {
-  return post?.status === 'published' &&
-    post.deleted !== true && post.isDeleted !== true && post.deletedAt == null &&
-    post.isPrivate !== true && post.private !== true &&
-    post.isPublic !== false && post.public !== false;
-}
+export const isPublicPost = isPublicPublishedArticle;
 
 export function requireConfiguredFirestore(runtime) {
   if (!runtime?.isConfigured || !runtime.db) {

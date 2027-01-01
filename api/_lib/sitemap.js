@@ -12,6 +12,7 @@ import {
   normalizeAnimeSlug
 } from '../../js/anime-url.js';
 import { getArticleCategories } from '../../js/article-editor-fields.js';
+import { isPublicPublishedArticle } from '../../js/article-visibility.js';
 import { isValidAuthorSlug } from '../../js/author-data.js';
 import { GENRES, getGenrePath } from '../../js/genre-data.js';
 import { COLLECTION_INDEX_MIN_ITEMS, COLLECTION_DIRECTORY, getAnimeCollectionById } from '../../js/anime-collections.js';
@@ -214,7 +215,7 @@ export function buildSitemap(posts, categories, animeEntries = [], upcomingEntri
   }
 
   const publicPosts = posts.filter(post =>
-    post.status === 'published' &&
+    isPublicPublishedArticle(post) &&
     isPublicRecord(post) &&
     isValidArticleSlug(post.slug) &&
     (() => {

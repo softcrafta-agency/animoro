@@ -33,6 +33,20 @@ test('article ranking only ranks published, deduplicated articles', () => {
       title: 'Draft',
       publishedAt: '2026-11-01T00:00:00.000Z',
     },
+    {
+      slug: 'private',
+      status: 'published',
+      private: true,
+      title: 'Private',
+      publishedAt: '2026-11-01T00:00:00.000Z',
+    },
+    {
+      slug: 'unlisted',
+      status: 'published',
+      isPublic: false,
+      title: 'Unlisted',
+      publishedAt: '2026-11-01T00:00:00.000Z',
+    },
   ], { mode: 'best', now });
 
   assert.equal(ranked.length, 1);
