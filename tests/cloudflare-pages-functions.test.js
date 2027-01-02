@@ -77,6 +77,27 @@ test('Cloudflare Jikan unified routes return the expected list envelopes', async
   assert.equal(searchBody.data[0].title, 'Test Anime');
   assert.equal(calls.length, 3);
   assert.ok(calls.every(call => call.init.method === 'POST'));
+
+  const upcoming = await handler(new Request(
+    'https://animoro.test/api/jikan?provider=unified&resource=upcoming&page=1&limit=20',
+  ));
+  assert.equal(upcoming.status, 200);
+  assert.equal((await upcoming.json()).data[0].malId, 200);
+
+  const now = await handler(new Request(
+    'https://animoro.test/api/jikan?provider=unified&resource=now&page=1&limit=20',
+  ));
+  assert.equal(now.status, 200);
+  assert.equal((await now.json()).data[0].malId, 200);
+
+  const genre = await handler(new Request(
+    'https://animoro.test/api/jikan?provider=unified&resource=anime&page=1&limit=20&genres=1',
+  ));
+  assert.equal(genre.status, 200);
+  assert.equal((await genre.json()).data[0].malId, 200);
+  assert.equal(calls.length, 6);
+  const genreVariables = JSON.parse(calls[5].init.body).variables;
+  assert.deepEqual(genreVariables.genreIn, ['Action']);
 });
 
 test('Cloudflare Jikan validates unsupported resources and supports HEAD', async () => {
@@ -105,11 +126,13 @@ test('Cloudflare Jikan validates unsupported resources and supports HEAD', async
   assert.equal(method.headers.get('allow'), 'GET, HEAD');
 });
 
-test('Cloudflare Jikan falls back to Jikan when AniList is unavailable', async () => {
+test('Cloudflare Jikan falls back to Jikan when AniList times out', async () => {
   const handler = createJikanPagesHandler({
     fetchImpl: async input => {
       if (String(input).includes('graphql.anilist.co')) {
-        return jsonResponse(503, { error: 'unavailable' });
+        const error = new Error('simulated AniList connection timeout');
+        error.name = 'AbortError';
+        throw error;
       }
       return jsonResponse(200, {
         data: [{ mal_id: 654, title: 'Fallback Anime', images: { jpg: {} } }],
@@ -126,6 +149,40 @@ test('Cloudflare Jikan falls back to Jikan when AniList is unavailable', async (
   assert.equal(body.source, 'jikan');
   assert.equal(body.data[0].malId, 654);
   assert.deepEqual(body.diagnostics.attempted, ['anilist', 'jikan']);
+});
+
+test('Cloudflare Jikan logs provider name, safe error details, and HTTP status', async () => {
+  const warnings = [];
+  const handler = createJikanPagesHandler({
+    fetchImpl: async input => {
+      const error = new Error(String(input).includes('graphql.anilist.co')
+        ? 'fetch failed; api_key=do-not-log'
+        : 'connection timed out');
+      error.status = String(input).includes('graphql.anilist.co') ? 502 : 504;
+      throw error;
+    },
+    logger: {
+      info() {},
+      warn(...args) { warnings.push(args); },
+    },
+  });
+  const response = await handler(new Request(
+    'https://animoro.test/api/jikan?provider=unified&resource=global-popular-week&page=1&limit=20',
+  ));
+  assert.equal(response.status, 503);
+  const providerWarnings = warnings.filter(([message]) =>
+    message === 'Anime provider request failed'
+  );
+  assert.deepEqual(providerWarnings.map(([, details]) => ({
+    provider: details.provider,
+    errorName: details.errorName,
+    httpStatus: details.httpStatus,
+  })), [
+    { provider: 'anilist', errorName: 'Error', httpStatus: 502 },
+    { provider: 'jikan', errorName: 'Error', httpStatus: 504 },
+  ]);
+  assert.match(providerWarnings[0][1].errorMessage, /api_key=\[redacted\]/i);
+  assert.doesNotMatch(JSON.stringify(providerWarnings), /do-not-log/);
 });
 
 test('Cloudflare Tenrai validates requests and returns validated anime data', async () => {

@@ -21,6 +21,23 @@ function unusableList(result) {
   return !result || !Array.isArray(result.items) || result.items.length === 0;
 }
 
+function logProviderFailure(logger, provider, error) {
+  const message = String(error?.message || error || 'Unknown provider error')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\b(api[_-]?key|access[_-]?token|secret)\s*[:=]\s*["']?[^,"'\s}]+/gi, '$1=[redacted]')
+    .slice(0, 500);
+  const status = Number(error?.status ?? error?.response?.status);
+
+  logger.warn?.('Anime provider request failed', {
+    provider,
+    errorName: typeof error?.name === 'string' ? error.name.slice(0, 100) : 'Error',
+    errorMessage: message,
+    httpStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+  });
+}
+
 export function createAnimeService({
   anilist,
   jikan,
@@ -28,6 +45,7 @@ export function createAnimeService({
   ttl = ANIME_CACHE_TTL,
   circuitBreaker = new ProviderCircuitBreaker(),
   totalTimeoutMs = 7000,
+  logger = console,
 } = {}) {
   if (!anilist) throw new TypeError('AniList provider is required.');
   if (!jikan) throw new TypeError('Jikan provider is required.');
@@ -92,6 +110,7 @@ export function createAnimeService({
         throw { status: 502, type: 'NoUsableData', message: 'AniList returned unusable data.' };
       } catch (error) {
         if (error?.type === 'InvalidRequest') throw error;
+        logProviderFailure(logger, 'anilist', error);
         if (error?.status !== 400) {
           circuitBreaker.recordFailure('anilist');
           diagnostics.failures.push(`anilist:${error?.type || error?.name || (error?.status ? `http-${error.status}` : 'request')}`);
@@ -114,6 +133,7 @@ export function createAnimeService({
           }
           throw { status: 502, type: 'NoUsableData', message: 'Jikan returned unusable data.' };
         } catch (fallbackError) {
+          logProviderFailure(logger, 'jikan', fallbackError);
           if (fallbackError?.status !== 400) {
             circuitBreaker.recordFailure('jikan');
             diagnostics.failures.push(`jikan:${fallbackError?.type || fallbackError?.name || (fallbackError?.status ? `http-${fallbackError.status}` : 'request')}`);

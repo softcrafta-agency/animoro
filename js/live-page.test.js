@@ -44,7 +44,7 @@ test('Live route serves the events frontend instead of episode schedules', async
   assert.ok(firebase.hosting.rewrites.some(route => route.source === '/live' && route.destination === '/live.html'));
   assert.ok(firebase.hosting.rewrites.some(route => route.source === '/live/**' && route.destination === '/live.html'));
   assert.match(netlifyRedirects, /^\/live\/\* \/live\.html 200/m);
-  assert.match(netlifyRedirects, /^\/live \/live\.html 200/m);
+  assert.doesNotMatch(netlifyRedirects, /^\/live \/live\.html 200/m);
   assert.equal((html.match(/data-nav="discover"/g) || []).length, 2);
   assert.match(html, /href="\/recommendations"/);
   assert.match(html, /href="\/my-list"/);

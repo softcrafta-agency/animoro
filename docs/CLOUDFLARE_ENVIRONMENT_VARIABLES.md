@@ -43,6 +43,13 @@ modify those assets. Do not put a private key or service-account JSON in any
 | `GROQ_API_KEY` | Secret binding for Groq-backed SEO/news generation. | Required only when that feature is enabled. Never expose to browser/build output. |
 | `GSC_SERVICE_ACCOUNT_JSON` | Secret binding for Google Search Console API access. | Optional; required only for Search Console integration. Keep server-only. |
 
+The Cloudflare `/blog/:slug` article renderer does not use
+`FIREBASE_SERVICE_ACCOUNT_JSON` or require a new runtime secret. It queries
+Firestore REST with a `status == published` filter, relying on the existing
+Firestore security rules that allow public reads of published posts. Other
+privileged Firebase-backed routes still require their own compatible server
+implementation and authorization.
+
 Do not invent credentials or copy secret values into project files. Existing
 production secret values must be securely transferred by an authorized project
 operator to the appropriate Cloudflare environment bindings, if and when the

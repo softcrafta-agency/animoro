@@ -8,6 +8,9 @@ import { createRegionalRankingService } from '../../api/_lib/anime-providers/reg
 import { TENRAI_GENRES } from '../../js/tenrai-genres.js';
 
 const UPSTREAM_TIMEOUT_MS = 9000;
+const ANILIST_TIMEOUT_MS = 5500;
+const JIKAN_PROVIDER_TIMEOUT_MS = 7000;
+const UNIFIED_PROVIDER_TIMEOUT_MS = 14000;
 const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const VALID_UNIFIED_ORDER_BY = new Set(['popularity', 'score', 'title', 'start_date', 'members']);
 
@@ -82,10 +85,20 @@ export function createJikanPagesHandler({
   loadAnalytics,
 } = {}) {
   const unifiedService = createAnimeService({
-    anilist: createAniListProvider({ fetchImpl, timeoutMs: 3500, requestGapMs: 0 }),
-    jikan: createJikanProvider({ fetchImpl, timeoutMs: 3500, requestGapMs: 0 }),
+    anilist: createAniListProvider({
+      fetchImpl,
+      timeoutMs: ANILIST_TIMEOUT_MS,
+      requestGapMs: 0,
+    }),
+    jikan: createJikanProvider({
+      fetchImpl,
+      timeoutMs: JIKAN_PROVIDER_TIMEOUT_MS,
+      requestGapMs: 0,
+    }),
     cache: new AnimeCache(),
     ttl: ANIME_CACHE_TTL,
+    totalTimeoutMs: UNIFIED_PROVIDER_TIMEOUT_MS,
+    logger,
   });
   const globalPopularWeekService = createGlobalPopularWeekService({
     animeService: unifiedService,

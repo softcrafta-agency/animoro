@@ -31,7 +31,8 @@ deploy this partial migration as a production replacement.
 | `/api/news-automation` | **Not migrated** | Vercel rewrite to `/api/analytics?service=news-automation`; uses Firebase Admin and Vercel cron authorization. |
 | `/live-discovery.json`, `/live/:slug*`, live operation APIs | **Not migrated** | Vercel rewrites dispatch into `/api/analytics`; live discovery/admin/source/publication operations are not Pages Functions. |
 | `/api/blogs` | **Not migrated** | Firebase-backed homepage/blog/news/category HTML rendering uses filesystem reads from `dist/`; local Pages POST returned 405. GET behavior has not been migrated or verified. |
-| `/api/article` and `/blog/:slug` | **Not migrated** | Firestore-backed article rendering and Vercel rewrite; HTML asset loading must be adapted to Pages assets. |
+| `/blog/:slug` | **Migrated locally; not deployed** | `functions/blog/[slug].js` renders the existing `blog.html` template via the Pages `ASSETS` binding and queries Firestore REST with a `status == published` rule-compatible filter. |
+| `/api/article` | **Vercel-only** | The existing Node/Firebase Admin handler remains for Vercel; Cloudflare serves article URLs through `/blog/:slug` instead. |
 | `/api/seo-page`, `/api/author/:slug`, anime/manhwa/upcoming/taxonomy/collection routes | **Not migrated** | Firebase-backed SSR/SEO route dispatch and Vercel rewrites remain. |
 | `/api/sitemap` and `/sitemap.xml` | **Not migrated** | Firestore-backed route and Vercel rewrite remain. |
 | `/api/featured` | **Not migrated** | Firestore-backed route; no Pages function. |
@@ -46,12 +47,17 @@ deploy this partial migration as a production replacement.
   with that local configuration. This does not establish that Cloudflare
   Preview or Production build variables are configured.
 - Firebase client initialization, Auth, Firestore, Storage rules and browser
-  upload code were inspected. The full Node test suite passes, but no live
-  Firebase Auth login, Firestore write, Storage access, admin authorization,
-  or production Firebase operation was exercised.
+  upload code were inspected. The full Node test suite passes. No live Auth
+  login, Firestore write, Storage access, or admin authorization was exercised;
+  a read-only public Firestore query for published posts was exercised by the
+  Pages article route.
 - Firebase Admin operations are not migrated. Do not expose
   `FIREBASE_SERVICE_ACCOUNT_JSON` in browser code or assume the Admin SDK works
   in a Worker.
+- The `/blog/:slug` Pages Function uses the Firestore REST API without service
+  account credentials. Its query explicitly filters to published posts, and
+  the handler rechecks the public-article visibility fields before rendering.
+  Draft previews remain unavailable to anonymous visitors.
 - The repository's browser editor uploads to Firebase Storage. The separate
   `/api/upload-image` endpoint is R2-backed; preserve existing Firebase Storage
   images and keep reference-protected deletion until an authorized replacement
@@ -62,7 +68,7 @@ deploy this partial migration as a production replacement.
 - `node --test tests\cloudflare-pages-functions.test.js`: **5 tests passed**.
 - `npm run build`: **passed**. Vite emitted its existing large-chunk warning
   for the Firebase initialization chunk; build completed successfully.
-- `npm test`: **316 tests passed, 0 failed**.
+- `npm test`: **322 tests passed, 0 failed**.
 - `npm run lint`: **passed** (`tsc --noEmit`).
 - Local Cloudflare Pages runtime (`wrangler pages dev dist`):
   - `GET /api/jikan?...resource=global-popular-week...`: **200**, 20 items.
@@ -73,6 +79,23 @@ deploy this partial migration as a production replacement.
   - `POST /api/analytics-event`, `/api/analytics`, `/api/blogs`: **405**; those
     functions are not migrated.
 - No deployment or DNS change was made.
+
+Follow-up validation after the article route implementation:
+
+- `node --test tests\cloudflare-article.test.js`: **4 tests passed**.
+- Local `wrangler pages dev dist` read five existing published articles from
+  Firestore and returned **200** for each, with the expected article heading
+  and slug-specific canonical URL. Direct browser navigation rendered the
+  Tokyo Revengers article and its page title.
+- Missing and unpublished article responses return **404** in focused tests.
+- Internal article anchors are retained in the rendered article content.
+- `/live` and `/manhwa/` return **200** locally. Removing the redundant
+  `/live` to `/live.html` rewrite avoids Cloudflare's clean-URL redirect loop.
+- `/anime/hidden-gems` remains **404** because the separate Cloudflare SEO
+  Function has not been migrated; this article-route change does not intercept
+  `/anime/*`.
+- The current production Tokyo Revengers URL still returns **404**. No deploy
+  was performed, so production has not been verified with this implementation.
 
 ## Remaining errors and required manual work
 
