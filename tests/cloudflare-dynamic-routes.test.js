@@ -283,6 +283,36 @@ test('Cloudflare manhwa route handles missing details, malformed slugs, and HEAD
   assert.equal(await head.text(), '');
 });
 
+test('Cloudflare manhwa route falls back to client hydration for unconfirmed provider failures', async () => {
+  const loggedErrors = [];
+  const handler = createManhwaPagesHandler({
+    getDetails: async () => {
+      const error = new Error('provider unavailable');
+      error.status = 404;
+      throw error;
+    },
+    logger: { error(...args) { loggedErrors.push(args); } },
+  });
+  const response = await handler(manhwaContext('falling-for-it--195198', {
+    assetsFetch: async () => new Response(manhwaTemplate),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-manhwa-rendering'), 'client-hydration-fallback');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const html = await response.text();
+  assert.match(html, /<title>Comic Details \| Animoro<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/www\.animoro\.in\/manhwa\/falling-for-it--195198"/);
+  assert.match(html, /id="manhwaLanding"[^>]*hidden/);
+  assert.match(html, /id="manhwaDetailPage" class="manhwa-detail-page" aria-labelledby/);
+  assert.match(html, /js\/manhwa-search\.js/);
+  assert.deepEqual(loggedErrors[0][1], {
+    errorName: 'Error',
+    errorCode: undefined,
+    errorStatus: 404,
+    errorType: undefined,
+  });
+});
+
 test('Cloudflare static redirects preserve legacy anime and manhwa URL aliases', async () => {
   const redirects = await readFile(new URL('../public/_redirects', import.meta.url), 'utf8');
   assert.match(redirects, /^\/anime-list \/anime\.html 200$/m);

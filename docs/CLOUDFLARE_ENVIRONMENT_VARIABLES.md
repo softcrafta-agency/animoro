@@ -50,6 +50,12 @@ Firestore security rules that allow public reads of published posts. Other
 privileged Firebase-backed routes still require their own compatible server
 implementation and authorization.
 
+The Manhwa detail and MangaDex proxy Pages Functions do not require Firebase
+Admin credentials or provider API keys. They use public AniList and MangaDex
+metadata endpoints. Provider-side request failures are not fixed by adding
+Cloudflare secrets; verify the provider response from the deployed Pages
+Function after deployment.
+
 Do not invent credentials or copy secret values into project files. Existing
 production secret values must be securely transferred by an authorized project
 operator to the appropriate Cloudflare environment bindings, if and when the

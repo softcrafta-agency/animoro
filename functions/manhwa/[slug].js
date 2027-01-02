@@ -43,6 +43,33 @@ function logFailure(logger, error) {
     errorCode: typeof error?.code === 'string' || typeof error?.code === 'number'
       ? error.code
       : undefined,
+    errorStatus: Number.isInteger(error?.status) ? error.status : undefined,
+    errorType: typeof error?.type === 'string' ? error.type : undefined,
+  });
+}
+
+async function renderClientHydrationFallback(request, env) {
+  if (typeof env?.ASSETS?.fetch !== 'function') {
+    throw new Error('Cloudflare Pages ASSETS binding is unavailable.');
+  }
+  const templateResponse = await env.ASSETS.fetch(new URL('/manhwa', request.url));
+  if (!templateResponse.ok) {
+    throw new Error(`The manhwa template asset request failed (${templateResponse.status}).`);
+  }
+  let html = await templateResponse.text();
+  if (!html) throw new TypeError('Manhwa template is empty.');
+
+  const canonical = `${SITE_ORIGIN}${new URL(request.url).pathname}`;
+  html = setSeoMetadata(html, {
+    title: 'Comic Details | Animoro',
+    description: 'Explore comic metadata, genres, creators, publication status, and official publishing platforms.',
+    canonical,
+  });
+  html = hideElement(html, 'manhwaLanding');
+  html = revealElement(html, 'manhwaDetailPage');
+  return response(200, request.method === 'HEAD' ? '' : html, {
+    'Cache-Control': 'no-store',
+    'X-Manhwa-Rendering': 'client-hydration-fallback',
   });
 }
 
@@ -60,8 +87,10 @@ export function createManhwaPagesHandler({
       return response(404, request.method === 'HEAD' ? '' : errorDocument(404), { 'Cache-Control': 'no-store' });
     }
 
+    let resolvingDetails = true;
     try {
       const result = await getDetails(slug);
+      resolvingDetails = false;
       const item = result?.item;
       if (!item) {
         return response(404, request.method === 'HEAD' ? '' : errorDocument(404), { 'Cache-Control': 'no-store' });
@@ -115,8 +144,17 @@ export function createManhwaPagesHandler({
       html = setStructuredData(html, 'manhwaJsonLd', createManhwaDetailStructuredData(canonicalItem));
       return response(200, request.method === 'HEAD' ? '' : html, { 'Cache-Control': CACHE_CONTROL });
     } catch (error) {
-      if (error?.notFound === true || Number(error?.status) === 404) {
+      if (error?.notFound === true) {
         return response(404, request.method === 'HEAD' ? '' : errorDocument(404), { 'Cache-Control': 'no-store' });
+      }
+      if (resolvingDetails) {
+        logFailure(logger, error);
+        try {
+          return await renderClientHydrationFallback(request, env);
+        } catch (fallbackError) {
+          logFailure(logger, fallbackError);
+        }
+        return response(503, request.method === 'HEAD' ? '' : errorDocument(503), { 'Cache-Control': 'no-store' });
       }
       logFailure(logger, error);
       return response(503, request.method === 'HEAD' ? '' : errorDocument(503), { 'Cache-Control': 'no-store' });

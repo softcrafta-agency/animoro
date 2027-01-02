@@ -7,28 +7,65 @@ Date: 2027-01-02
 ## Summary
 
 Added root-level Cloudflare Pages Functions for `/api/jikan`, `/api/tenrai`,
-`/blog/:slug`, `/anime/:slug`, and `/manhwa/:slug`. The detail routes use
-Cloudflare Fetch APIs, the Pages `ASSETS` binding, public Firestore REST reads,
-and existing provider/rendering code rather than Vercel handlers or Firebase
-Admin. Local unit tests and Wrangler Pages testing cover dynamic route
-rendering, SEO, visibility, slug validation, missing records, and browser
-hydration.
+`/api/mangadex`, `/blog/:slug`, `/anime/:slug`, and `/manhwa/:slug`. The detail
+routes use Cloudflare Fetch APIs, the Pages `ASSETS` binding, public Firestore
+REST reads, and existing provider/rendering code rather than Vercel handlers
+or Firebase Admin. Local unit tests and Wrangler Pages testing cover dynamic
+route rendering, SEO, visibility, slug validation, missing records, and
+browser hydration.
 
 This is not a complete Vercel migration. `/api/analytics-event`, the
 Firestore-backed/admin API surface, non-detail SEO routes, and image
 management do not yet have Pages Functions. Do not deploy this partial
 migration as a production replacement.
 
-## Root cause
+## Manhwa production diagnosis
 
-`vercel.json` rewrites were the only routing layer connecting clean article,
-anime, and manhwa URLs to the Vercel API handlers. Cloudflare Pages does not
-apply those rewrites, and there were no Pages Functions matching the detail
-routes. Thus requests fell through to the static 404 page. The old
-`api/seo-page.js` is not a drop-in Worker handler: it imports Node filesystem
-and path modules and initializes Firebase Admin. Cloudflare needed native
-Pages route handlers, Fetch `Request`/`Response` APIs, and a credential-free
-public Firestore read path.
+The live request was traced on 2027-01-02:
+
+- `GET /manhwa/falling-for-it--195198` returns **503** with the Manhwa
+  Function's `Comics Temporarily Unavailable` HTML. The Pages Function is
+  therefore executing; this is not a static-route 404.
+- `GET /api/mangadex?...` returns **404**. Vercel previously rewrote
+  `/api/mangadex` to `/api/analytics?service=mangadex`; Cloudflare did not
+  migrate that Vercel rewrite or the corresponding MangaDex handler.
+- Production `GET /api/jikan?...resource=global-popular-week...` returns 503
+  with provider diagnostics `anilist:Error` and `jikan:Error`, while
+  `/api/tenrai?...` returns 200. A direct AniList detail query succeeds from
+  the workstation and from the production browser. The same full Manhwa
+  detail service query succeeds in the local Node runtime.
+- A direct MangaDex API request from the production browser returns **403**
+  with `Bot challenge not passed`. The existing proxy's Animoro `User-Agent`
+  receives **200** from the workstation, and the new Pages Function preserves
+  that header. The deployed Worker still needs an upstream check. AniList-
+  backed Manhwa listing sections render in the browser, with MangaDex metadata
+  marked temporarily unavailable because its Pages route is not deployed.
+
+Together this shows two migration failures: the MangaDex API route was
+missing, and AniList/Jikan server-side provider requests fail in the deployed
+Cloudflare runtime. The public Worker response does not include the underlying AniList/Jikan
+provider HTTP status, and no Cloudflare dashboard/log access was available to
+identify whether the cause is provider-side blocking, an upstream response, or
+another egress issue. MangaDex's browser response explicitly identifies its
+bot challenge, while the existing proxy User-Agent succeeds from the
+workstation; the Pages proxy still needs a post-deployment check to confirm
+how that upstream treats Worker requests. This is not a Firebase, Manhwa ID,
+or static asset binding failure. No API key or Firebase secret is required
+for these public metadata calls.
+
+The Manhwa detail Function now falls back to the existing Manhwa template on
+unconfirmed provider failures, allowing its existing browser client to retry
+the same metadata request from the user's browser. Confirmed missing records
+remain 404. The Pages MangaDex proxy now uses the existing validation,
+normalization, timeout, and cache helpers. These source changes are **not
+deployed yet**.
+
+The broader Vercel migration is still incomplete. `vercel.json` includes
+additional API rewrites, cron jobs, and runtime asset inclusions that Cloudflare
+does not apply automatically. The old `api/seo-page.js` is not a drop-in Worker
+handler: it imports Node filesystem and path modules and initializes Firebase
+Admin. Those other route families still need native Pages Functions and
+Fetch-compatible adapters.
 
 ## Route status
 
@@ -38,7 +75,7 @@ public Firestore read path.
 | `/api/tenrai` | **Migrated and tested** | Focused tests cover valid anime data, query and response validation, method handling. Local Pages runtime returned 200 with 20 rows for the requested URL. Seasonal/upcoming/detail resources are wired through the existing URL/validation helpers but have not each been live-tested. |
 | `/api/analytics-event` | **Not migrated / blocked** | Local Pages POST still returned 405. Consent proofs, Firestore transactions, quota writes, retention, bot filtering and ranking updates require a Cloudflare-compatible privileged Firestore/Auth integration. No such implementation or Cloudflare secret bindings were available to verify. |
 | `/api/analytics` and `/api/ranking` | **Not migrated / blocked** | Analytics dashboards, rankings, admin status and live-event operation dispatch remain Vercel handlers using Firebase Admin. `/api/ranking` is a Vercel rewrite to this route. Local Pages POST returned 405; GET routes were not migrated. |
-| `/api/mangadex` | **Not migrated** | Vercel rewrite to `/api/analytics?service=mangadex`; no Pages route. |
+| `/api/mangadex` | **Implemented locally; not deployed** | New `functions/api/mangadex.js` preserves search/detail requests, validates query and provider responses, applies timeouts, and retains existing cache headers. |
 | `/api/seo-copilot` | **Not migrated** | Vercel rewrite to `/api/analytics?service=seo-copilot`; no Pages route or tested Groq/GSC bindings. |
 | `/api/news-automation` | **Not migrated** | Vercel rewrite to `/api/analytics?service=news-automation`; uses Firebase Admin and Vercel cron authorization. |
 | `/live-discovery.json`, `/live/:slug*`, live operation APIs | **Not migrated** | Vercel rewrites dispatch into `/api/analytics`; live discovery/admin/source/publication operations are not Pages Functions. |
@@ -46,7 +83,7 @@ public Firestore read path.
 | `/blog/:slug` | **Migrated locally; not deployed** | `functions/blog/[slug].js` renders the existing `blog.html` template via the Pages `ASSETS` binding and queries Firestore REST with a `status == published` rule-compatible filter. |
 | `/api/article` | **Vercel-only** | The existing Node/Firebase Admin handler remains for Vercel; Cloudflare serves article URLs through `/blog/:slug` instead. |
 | `/anime/:slug` detail pages | **Migrated locally; not deployed** | `functions/anime/[slug].js` queries only published manual anime records using public Firestore REST, then uses the existing AniList/Jikan providers with the existing Tenrai fallback. It renders `anime.html`, hydrates the existing anime client, and retains canonical metadata and JSON-LD. No Firebase Admin or service-account credential is used. |
-| `/manhwa/:slug` detail pages | **Migrated locally; not deployed** | `functions/manhwa/[slug].js` uses the existing AniList/MangaDex service and renderers with `manhwa.html`, preserving canonical metadata, client hydration, recommendations, and structured data. |
+| `/manhwa/:slug` detail pages | **Implemented locally; not deployed** | `functions/manhwa/[slug].js` server-renders when providers work and returns the existing browser-hydrated template on transient provider errors. Confirmed missing records remain 404. |
 | `/anime.html/:slug*`, `/manhwa.html/:slug*` | **Alias redirects added; not deployed** | Cloudflare `_redirects` maps legacy HTML paths to clean detail URLs. |
 | `/anime/genre/:slug`, `/anime/year/:year`, `/anime/season/:slug`, `/anime/type/:slug`, `/anime/top-rated`, `/anime/most-popular`, `/anime/hidden-gems` | **Not migrated** | These are separate Vercel discovery routes, not anime detail slugs. For example, `/anime/hidden-gems` still returns 404 locally. |
 | `/api/seo-page`, `/api/author/:slug`, upcoming anime details, genre and collection routes | **Not migrated** | These remain Vercel rewrites/handlers. The anime detail Function does not port the separate discovery/collection handlers. |
@@ -90,6 +127,13 @@ public Firestore read path.
   for the Firebase initialization chunk; build completed successfully.
 - `npm test`: **329 tests passed, 0 failed**.
 - `npm run lint`: **passed** (`tsc --noEmit`).
+- `node --test tests/cloudflare-mangadex.test.js tests/cloudflare-dynamic-routes.test.js`:
+  **11 tests passed**, including MangaDex search/detail validation, upstream
+  errors, timeout, HEAD, Manhwa SSR, provider-error fallback, canonical paths,
+  and SEO.
+- Latest `npm test`: **333 tests passed, 0 failed**.
+- Latest `npm run build`: **passed**; Vite emitted its existing large-chunk
+  warning for the Firebase initialization chunk.
 - Local Cloudflare Pages runtime (`wrangler pages dev dist`):
   - `GET /api/jikan?...resource=global-popular-week...`: **200**, 20 items.
   - `GET /api/jikan?...resource=regional-trending&region=IN...`: **200**, 25 items.
@@ -99,6 +143,23 @@ public Firestore read path.
   - `POST /api/analytics-event`, `/api/analytics`, `/api/blogs`: **405**; those
     functions are not migrated.
 - No deployment or DNS change was made.
+
+Live request checks performed during this continuation:
+
+- Production `/manhwa/falling-for-it--195198`: **503** before these changes.
+- Production `/api/mangadex`: **404** before these changes.
+- Production `/api/jikan` AniList/Jikan provider request: **503** with both
+  upstreams reported unavailable.
+- Production `/api/tenrai`: **200**.
+- AniList GraphQL detail query from the production browser: **200**.
+- MangaDex API call from the production browser: **403**, bot challenge.
+- Production Manhwa listing browser check: AniList-backed title sections load;
+  the UI reports MangaDex metadata as temporarily unavailable.
+- MangaDex request with the existing Animoro proxy User-Agent from the
+  workstation: **200**, valid JSON.
+- No deployment was made, so the new Pages MangaDex route and browser fallback
+  cannot yet be confirmed against production. Wrangler is not a direct
+  dependency in this repository; the focused Fetch API tests were run locally.
 
 Dynamic-route follow-up validation:
 
@@ -128,8 +189,11 @@ Dynamic-route follow-up validation:
   matching canonical URLs in local Wrangler Pages and on production.
 - No deployment was made by this session, so the live article behavior cannot
   be attributed to these source changes or taken as proof that every published
-  article works. Production `/anime/one-piece` and the featured manhwa URL
-  still returned **404**. Overall dynamic routing is not fixed in production.
+  article works. At that earlier follow-up checkpoint, production
+  `/anime/one-piece` and the featured manhwa URL returned **404**. The
+  2027-01-02 continuation above rechecked them: `/anime/one-piece` returns
+  **200**, while the Manhwa example returns **503** before the current source
+  fix is deployed.
 
 ## Remaining errors and required manual work
 
