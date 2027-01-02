@@ -1,4 +1,8 @@
 /live/* /live.html 200
+/anime-list /anime.html 200
+/anime.html/* /anime/:splat 301
+/manhwa.html /manhwa/ 301
+/manhwa.html/* /manhwa/:splat 301
 /about /about.html 200
 /contact /contact.html 200
 /privacy /privacy.html 200

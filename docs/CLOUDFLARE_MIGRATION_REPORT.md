@@ -6,17 +6,29 @@ Date: 2027-01-02
 
 ## Summary
 
-Added root-level Cloudflare Pages Functions for `/api/jikan` and
-`/api/tenrai`. Both use Fetch API `Request`/`Response`, reuse the existing
-provider/query-validation code, and have automated tests. Local Wrangler Pages
-testing verified the four reported anime-list URLs return HTTP 200 with
-non-empty data, and the built homepage returns HTTP 200.
+Added root-level Cloudflare Pages Functions for `/api/jikan`, `/api/tenrai`,
+`/blog/:slug`, `/anime/:slug`, and `/manhwa/:slug`. The detail routes use
+Cloudflare Fetch APIs, the Pages `ASSETS` binding, public Firestore REST reads,
+and existing provider/rendering code rather than Vercel handlers or Firebase
+Admin. Local unit tests and Wrangler Pages testing cover dynamic route
+rendering, SEO, visibility, slug validation, missing records, and browser
+hydration.
 
 This is not a complete Vercel migration. `/api/analytics-event`, the
-Firestore-backed/admin API surface, SEO HTML routes, and image management do
-not yet have Pages Functions. The current local runtime still returns 405 for
-POSTs to `/api/analytics-event`, `/api/analytics`, and `/api/blogs`. Do not
-deploy this partial migration as a production replacement.
+Firestore-backed/admin API surface, non-detail SEO routes, and image
+management do not yet have Pages Functions. Do not deploy this partial
+migration as a production replacement.
+
+## Root cause
+
+`vercel.json` rewrites were the only routing layer connecting clean article,
+anime, and manhwa URLs to the Vercel API handlers. Cloudflare Pages does not
+apply those rewrites, and there were no Pages Functions matching the detail
+routes. Thus requests fell through to the static 404 page. The old
+`api/seo-page.js` is not a drop-in Worker handler: it imports Node filesystem
+and path modules and initializes Firebase Admin. Cloudflare needed native
+Pages route handlers, Fetch `Request`/`Response` APIs, and a credential-free
+public Firestore read path.
 
 ## Route status
 
@@ -33,7 +45,11 @@ deploy this partial migration as a production replacement.
 | `/api/blogs` | **Not migrated** | Firebase-backed homepage/blog/news/category HTML rendering uses filesystem reads from `dist/`; local Pages POST returned 405. GET behavior has not been migrated or verified. |
 | `/blog/:slug` | **Migrated locally; not deployed** | `functions/blog/[slug].js` renders the existing `blog.html` template via the Pages `ASSETS` binding and queries Firestore REST with a `status == published` rule-compatible filter. |
 | `/api/article` | **Vercel-only** | The existing Node/Firebase Admin handler remains for Vercel; Cloudflare serves article URLs through `/blog/:slug` instead. |
-| `/api/seo-page`, `/api/author/:slug`, anime/manhwa/upcoming/taxonomy/collection routes | **Not migrated** | Firebase-backed SSR/SEO route dispatch and Vercel rewrites remain. |
+| `/anime/:slug` detail pages | **Migrated locally; not deployed** | `functions/anime/[slug].js` queries only published manual anime records using public Firestore REST, then uses the existing AniList/Jikan providers with the existing Tenrai fallback. It renders `anime.html`, hydrates the existing anime client, and retains canonical metadata and JSON-LD. No Firebase Admin or service-account credential is used. |
+| `/manhwa/:slug` detail pages | **Migrated locally; not deployed** | `functions/manhwa/[slug].js` uses the existing AniList/MangaDex service and renderers with `manhwa.html`, preserving canonical metadata, client hydration, recommendations, and structured data. |
+| `/anime.html/:slug*`, `/manhwa.html/:slug*` | **Alias redirects added; not deployed** | Cloudflare `_redirects` maps legacy HTML paths to clean detail URLs. |
+| `/anime/genre/:slug`, `/anime/year/:year`, `/anime/season/:slug`, `/anime/type/:slug`, `/anime/top-rated`, `/anime/most-popular`, `/anime/hidden-gems` | **Not migrated** | These are separate Vercel discovery routes, not anime detail slugs. For example, `/anime/hidden-gems` still returns 404 locally. |
+| `/api/seo-page`, `/api/author/:slug`, upcoming anime details, genre and collection routes | **Not migrated** | These remain Vercel rewrites/handlers. The anime detail Function does not port the separate discovery/collection handlers. |
 | `/api/sitemap` and `/sitemap.xml` | **Not migrated** | Firestore-backed route and Vercel rewrite remain. |
 | `/api/featured` | **Not migrated** | Firestore-backed route; no Pages function. |
 | `/api/article-slug` | **Not migrated** | Firestore read/write route; no Pages function. |
@@ -58,6 +74,10 @@ deploy this partial migration as a production replacement.
   account credentials. Its query explicitly filters to published posts, and
   the handler rechecks the public-article visibility fields before rendering.
   Draft previews remain unavailable to anonymous visitors.
+- The `/anime/:slug` Function uses Firestore REST only for the public manual
+  anime collection and rechecks published visibility/deletion/private flags.
+  Provider-backed public catalogue data uses existing AniList/Jikan code and
+  the existing Tenrai fallback; no credentials are exposed to clients.
 - The repository's browser editor uploads to Firebase Storage. The separate
   `/api/upload-image` endpoint is R2-backed; preserve existing Firebase Storage
   images and keep reference-protected deletion until an authorized replacement
@@ -68,7 +88,7 @@ deploy this partial migration as a production replacement.
 - `node --test tests\cloudflare-pages-functions.test.js`: **5 tests passed**.
 - `npm run build`: **passed**. Vite emitted its existing large-chunk warning
   for the Firebase initialization chunk; build completed successfully.
-- `npm test`: **322 tests passed, 0 failed**.
+- `npm test`: **329 tests passed, 0 failed**.
 - `npm run lint`: **passed** (`tsc --noEmit`).
 - Local Cloudflare Pages runtime (`wrangler pages dev dist`):
   - `GET /api/jikan?...resource=global-popular-week...`: **200**, 20 items.
@@ -80,22 +100,36 @@ deploy this partial migration as a production replacement.
     functions are not migrated.
 - No deployment or DNS change was made.
 
-Follow-up validation after the article route implementation:
+Dynamic-route follow-up validation:
 
-- `node --test tests\cloudflare-article.test.js`: **4 tests passed**.
-- Local `wrangler pages dev dist` read five existing published articles from
-  Firestore and returned **200** for each, with the expected article heading
-  and slug-specific canonical URL. Direct browser navigation rendered the
-  Tokyo Revengers article and its page title.
-- Missing and unpublished article responses return **404** in focused tests.
-- Internal article anchors are retained in the rendered article content.
-- `/live` and `/manhwa/` return **200** locally. Removing the redundant
-  `/live` to `/live.html` rewrite avoids Cloudflare's clean-URL redirect loop.
-- `/anime/hidden-gems` remains **404** because the separate Cloudflare SEO
-  Function has not been migrated; this article-route change does not intercept
-  `/anime/*`.
-- The current production Tokyo Revengers URL still returns **404**. No deploy
-  was performed, so production has not been verified with this implementation.
+- `node --test tests\cloudflare-article.test.js tests\cloudflare-dynamic-routes.test.js`:
+  **11 focused tests passed**.
+- Tests cover five published blog slugs, three provider-backed anime details,
+  published Firestore editorial records, unpublished/missing records,
+  canonical redirects, SEO tags, JSON-LD, client hydration data, and manhwa
+  rendering.
+- Local `wrangler pages dev dist` returned **200** for both requested blog
+  examples, `/anime/one-piece`, `/anime/bleach`, `/anime/naruto`, the featured
+  manhwa detail, `/anime-list`, `/upcoming-anime`, `/manhwa/`, and `/live`.
+  Existing published article HTML and canonical URLs were present. Deliberately
+  nonexistent blog and anime slugs returned **404**.
+- Browser validation opened `/anime/one-piece` directly, refreshed it, and
+  confirmed the hydrated detail view remained visible. Clicking an internal
+  anime link navigated to `/anime/naruto` and rendered its detail. Direct
+  navigation to the featured manhwa rendered its title and detail section.
+- `npm test`: **329 tests passed, 0 failed**; `npm run lint` and
+  `npm run build`: **passed**. Vite retains the existing large-chunk warning.
+- A read-only query of the currently published Firestore posts supplied five
+  live test slugs: `best-romance-anime-2026`,
+  `rebuild-of-evangelion-movies-netflix-december-18`,
+  `dan-da-dan-season-3-space-globalists-arc`,
+  `undead-unluck-season-2-2028-teaser-visual`, and
+  `top-strongest-anime-villains-of-all-time`. All five returned **200** with
+  matching canonical URLs in local Wrangler Pages and on production.
+- No deployment was made by this session, so the live article behavior cannot
+  be attributed to these source changes or taken as proof that every published
+  article works. Production `/anime/one-piece` and the featured manhwa URL
+  still returned **404**. Overall dynamic routing is not fixed in production.
 
 ## Remaining errors and required manual work
 
@@ -107,9 +141,10 @@ Follow-up validation after the article route implementation:
 2. Add and test `/api/analytics-event` as a Pages Function, including consent
    grant/revoke, all accepted event types, invalid inputs, bot/replay/quota
    cases and database writes. Until then, analytics ingestion is unavailable.
-3. Migrate the other route families and all Vercel rewrites. Adapt HTML template
-   reads to Cloudflare's Pages asset mechanism, and preserve status codes,
-   canonical URLs and existing redirect behavior.
+3. Migrate the remaining route families and Vercel rewrites, including author,
+   upcoming anime, anime taxonomy/discovery, collection, live, sitemap, and
+   article-list endpoints. Adapt HTML template reads to Cloudflare's Pages
+   asset mechanism, and preserve status codes, canonical URLs, and redirects.
 4. Replace Vercel cron configuration with Cloudflare Cron Triggers only after
    scheduled handlers and `CRON_SECRET` validation are migrated and tested.
 5. Migrate R2-backed image upload behavior to Firebase Storage without
@@ -126,7 +161,7 @@ Follow-up validation after the article route implementation:
 
 ## Deployment preparation
 
-After all remaining routes and Firebase tests pass, configure Pages with:
+After the remaining routes and Firebase tests pass, configure Pages with:
 
 - Build command: `npm run build`
 - Build output directory: `dist`
@@ -137,4 +172,4 @@ After all remaining routes and Firebase tests pass, configure Pages with:
 Local Pages Functions can be exercised with
 `npx wrangler pages dev dist`. **Do not deploy this partial state to
 Production**: multiple current Vercel-backed routes are absent from
-`functions/`, and the analytics endpoint still fails its local POST test.
+`functions/`, and the analytics endpoint is still not migrated.

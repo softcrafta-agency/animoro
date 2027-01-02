@@ -1,64 +1,35 @@
 import { renderArticleDocument } from '../../api/_lib/article-html.js';
 import { isPublicPublishedArticle } from '../../js/article-visibility.js';
 import { isValidArticleSlug } from '../../js/article-url.js';
+import { queryFirestoreDocuments } from '../_lib/firestore-rest.js';
 
-const FIREBASE_PROJECT_ID = 'animoro-b9268';
-const FIRESTORE_PARENT = `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 const ARTICLE_CACHE_CONTROL = 'public, max-age=0, s-maxage=60, must-revalidate';
 const FIRESTORE_TIMEOUT_MS = 8000;
 
-function decodeFirestoreValue(value) {
-  if (Object.prototype.hasOwnProperty.call(value, 'stringValue')) return value.stringValue;
-  if (Object.prototype.hasOwnProperty.call(value, 'integerValue')) return Number(value.integerValue);
-  if (Object.prototype.hasOwnProperty.call(value, 'doubleValue')) return value.doubleValue;
-  if (Object.prototype.hasOwnProperty.call(value, 'booleanValue')) return value.booleanValue;
-  if (Object.prototype.hasOwnProperty.call(value, 'nullValue')) return null;
-  if (Object.prototype.hasOwnProperty.call(value, 'timestampValue')) return new Date(value.timestampValue);
-  if (Object.prototype.hasOwnProperty.call(value, 'arrayValue')) {
-    return (value.arrayValue.values || []).map(decodeFirestoreValue);
-  }
-  if (Object.prototype.hasOwnProperty.call(value, 'mapValue')) {
-    return decodeFirestoreFields(value.mapValue.fields || {});
-  }
-  if (Object.prototype.hasOwnProperty.call(value, 'geoPointValue')) return value.geoPointValue;
-  if (Object.prototype.hasOwnProperty.call(value, 'referenceValue')) return value.referenceValue;
-  if (Object.prototype.hasOwnProperty.call(value, 'bytesValue')) return value.bytesValue;
-  return undefined;
-}
-
-function decodeFirestoreFields(fields) {
-  return Object.fromEntries(
-    Object.entries(fields).map(([key, value]) => [key, decodeFirestoreValue(value)]),
-  );
-}
-
 function firestoreQuery(slug) {
   return {
-    structuredQuery: {
-      from: [{ collectionId: 'posts' }],
-      where: {
-        compositeFilter: {
-          op: 'AND',
-          filters: [
-            {
-              fieldFilter: {
-                field: { fieldPath: 'slug' },
-                op: 'EQUAL',
-                value: { stringValue: slug },
-              },
+    where: {
+      compositeFilter: {
+        op: 'AND',
+        filters: [
+          {
+            fieldFilter: {
+              field: { fieldPath: 'slug' },
+              op: 'EQUAL',
+              value: { stringValue: slug },
             },
-            {
-              fieldFilter: {
-                field: { fieldPath: 'status' },
-                op: 'EQUAL',
-                value: { stringValue: 'published' },
-              },
+          },
+          {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'published' },
             },
-          ],
-        },
+          },
+        ],
       },
-      limit: 1,
     },
+    limit: 1,
   };
 }
 
@@ -113,26 +84,10 @@ export function createArticlePagesHandler({
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FIRESTORE_TIMEOUT_MS);
     try {
-      const firestoreResponse = await fetchImpl(
-        `https://firestore.googleapis.com/v1/${FIRESTORE_PARENT}:runQuery`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(firestoreQuery(slug)),
-          signal: controller.signal,
-        },
-      );
-      if (!firestoreResponse.ok) {
-        const error = new Error(`Firestore article query failed (${firestoreResponse.status}).`);
-        error.status = firestoreResponse.status;
-        throw error;
-      }
-      const results = await firestoreResponse.json();
-      if (!Array.isArray(results)) {
-        throw new TypeError('Firestore returned an invalid article query result.');
-      }
-      const document = results.find(result => result?.document)?.document;
-      const post = document ? decodeFirestoreFields(document.fields || {}) : null;
+      const [post] = await queryFirestoreDocuments('posts', firestoreQuery(slug), {
+        fetchImpl,
+        signal: controller.signal,
+      });
       if (!post || !isPublicPublishedArticle(post) || post.slug !== slug) {
         return response(404, request.method === 'HEAD' ? '' : errorDocument(404), {
           'Cache-Control': 'no-store',
@@ -151,8 +106,7 @@ export function createArticlePagesHandler({
       if (!template) throw new TypeError('Article template is empty.');
 
       stage = 'render_article';
-      const id = document.name?.split('/').pop() || '';
-      const html = renderArticleDocument(template, { ...post, id });
+      const html = renderArticleDocument(template, post);
       return response(200, request.method === 'HEAD' ? '' : html, {
         'Cache-Control': ARTICLE_CACHE_CONTROL,
       });
